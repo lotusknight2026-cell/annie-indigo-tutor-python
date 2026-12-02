@@ -1,0 +1,1730 @@
+{
+ "LANG": {
+  "spanish": {
+   "label": "Spanish",
+   "flag": "🇪🇸",
+   "code": "es-ES",
+   "week": "STEEL WHEEL Week 1",
+   "hello": "¡Hola!",
+   "thanks": "Gracias",
+   "start": "¡Empecemos!",
+   "wellDone": "¡Muy bien!",
+   "numbers": [
+    [
+     "1",
+     "uno"
+    ],
+    [
+     "2",
+     "dos"
+    ],
+    [
+     "3",
+     "tres"
+    ],
+    [
+     "4",
+     "cuatro"
+    ],
+    [
+     "5",
+     "cinco"
+    ],
+    [
+     "6",
+     "seis"
+    ],
+    [
+     "7",
+     "siete"
+    ],
+    [
+     "8",
+     "ocho"
+    ],
+    [
+     "9",
+     "nueve"
+    ],
+    [
+     "10",
+     "diez"
+    ]
+   ],
+   "build": [
+    [
+     "bridge",
+     "puente"
+    ],
+    [
+     "tower",
+     "torre"
+    ],
+    [
+     "paper",
+     "papel"
+    ],
+    [
+     "water",
+     "agua"
+    ],
+    [
+     "to float",
+     "flotar"
+    ],
+    [
+     "to sink",
+     "hundirse"
+    ],
+    [
+     "strong",
+     "fuerte"
+    ],
+    [
+     "to build",
+     "construir"
+    ],
+    [
+     "science",
+     "ciencia"
+    ]
+   ],
+   "feelings": [
+    [
+     "happy",
+     "feliz"
+    ],
+    [
+     "calm",
+     "tranquilo / tranquila"
+    ],
+    [
+     "proud",
+     "orgulloso / orgullosa"
+    ],
+    [
+     "frustrated",
+     "frustrado / frustrada"
+    ],
+    [
+     "brave",
+     "valiente"
+    ],
+    [
+     "kind",
+     "amable"
+    ]
+   ],
+   "ask": [
+    "¿Qué crees que va a pasar?",
+    "¿Por qué crees eso?",
+    "¿Qué vas a cambiar la próxima vez?",
+    "¿Cómo te sientes hoy?"
+   ]
+  },
+  "japanese": {
+   "label": "Japanese",
+   "flag": "🇯🇵",
+   "code": "ja-JP",
+   "week": "STEEL WHEEL Week 2",
+   "hello": "こんにちは (konnichiwa)",
+   "thanks": "ありがとう (arigatou)",
+   "start": "はじめましょう (hajimemashou)",
+   "wellDone": "よく できました (yoku dekimashita)",
+   "numbers": [
+    [
+     "1",
+     "いち (ichi)"
+    ],
+    [
+     "2",
+     "に (ni)"
+    ],
+    [
+     "3",
+     "さん (san)"
+    ],
+    [
+     "4",
+     "よん (yon)"
+    ],
+    [
+     "5",
+     "ご (go)"
+    ],
+    [
+     "6",
+     "ろく (roku)"
+    ],
+    [
+     "7",
+     "なな (nana)"
+    ],
+    [
+     "8",
+     "はち (hachi)"
+    ],
+    [
+     "9",
+     "きゅう (kyuu)"
+    ],
+    [
+     "10",
+     "じゅう (juu)"
+    ]
+   ],
+   "build": [
+    [
+     "science",
+     "かがく (kagaku)"
+    ],
+    [
+     "to build",
+     "つくる (tsukuru)"
+    ],
+    [
+     "bridge",
+     "はし (hashi)"
+    ],
+    [
+     "tower",
+     "タワー (tawaa)"
+    ],
+    [
+     "paper",
+     "かみ (kami)"
+    ],
+    [
+     "water",
+     "みず (mizu)"
+    ],
+    [
+     "to float",
+     "うく (uku)"
+    ],
+    [
+     "to sink",
+     "しずむ (shizumu)"
+    ],
+    [
+     "to fold",
+     "おる (oru)"
+    ],
+    [
+     "strong",
+     "つよい (tsuyoi)"
+    ]
+   ],
+   "feelings": [
+    [
+     "happy",
+     "うれしい (ureshii)"
+    ],
+    [
+     "calm",
+     "おちついている (ochitsuite iru)"
+    ],
+    [
+     "proud",
+     "ほこらしい (hokorashii)"
+    ],
+    [
+     "frustrated",
+     "くやしい (kuyashii)"
+    ],
+    [
+     "brave",
+     "ゆうき (yuuki)"
+    ],
+    [
+     "kind",
+     "やさしい (yasashii)"
+    ]
+   ],
+   "ask": [
+    "どうなると おもいますか。",
+    "なぜ そう おもいますか。",
+    "つぎは なにを かえて みますか。",
+    "きょうの きもちは どうですか。"
+   ]
+  },
+  "hindi": {
+   "label": "Hindi",
+   "flag": "🇮🇳",
+   "code": "hi-IN",
+   "week": "STEEL WHEEL Week 3",
+   "hello": "नमस्ते (namaste)",
+   "thanks": "धन्यवाद (dhanyavaad)",
+   "start": "चलो शुरू करते हैं (chalo shuru karte hain)",
+   "wellDone": "बहुत बढ़िया (bahut badhiya)",
+   "numbers": [
+    [
+     "1",
+     "एक (ek)"
+    ],
+    [
+     "2",
+     "दो (do)"
+    ],
+    [
+     "3",
+     "तीन (teen)"
+    ],
+    [
+     "4",
+     "चार (chaar)"
+    ],
+    [
+     "5",
+     "पाँच (paanch)"
+    ],
+    [
+     "6",
+     "छह (chhah)"
+    ],
+    [
+     "7",
+     "सात (saat)"
+    ],
+    [
+     "8",
+     "आठ (aath)"
+    ],
+    [
+     "9",
+     "नौ (nau)"
+    ],
+    [
+     "10",
+     "दस (das)"
+    ]
+   ],
+   "build": [
+    [
+     "science",
+     "विज्ञान (vigyaan)"
+    ],
+    [
+     "to build",
+     "बनाना (banaana)"
+    ],
+    [
+     "bridge",
+     "पुल (pul)"
+    ],
+    [
+     "tower",
+     "मीनार (meenaar)"
+    ],
+    [
+     "paper",
+     "काग़ज़ (kaagaz)"
+    ],
+    [
+     "water",
+     "पानी (paani)"
+    ],
+    [
+     "to float",
+     "तैरना (tairna)"
+    ],
+    [
+     "to sink",
+     "डूबना (doobna)"
+    ],
+    [
+     "strong",
+     "मज़बूत (mazboot)"
+    ]
+   ],
+   "feelings": [
+    [
+     "happy",
+     "खुश (khush)"
+    ],
+    [
+     "calm",
+     "शांत (shaant)"
+    ],
+    [
+     "proud",
+     "गर्व (garv)"
+    ],
+    [
+     "frustrated",
+     "निराश (niraash)"
+    ],
+    [
+     "brave",
+     "बहादुर (bahaadur)"
+    ],
+    [
+     "kind",
+     "दयालु (dayaalu)"
+    ]
+   ],
+   "ask": [
+    "तुम्हें क्या लगता है, क्या होगा?",
+    "तुम ऐसा क्यों सोचते हो?",
+    "अगली बार तुम क्या बदलोगे?",
+    "आज तुम कैसा महसूस कर रहे हो?"
+   ]
+  },
+  "french": {
+   "label": "French",
+   "flag": "🇫🇷",
+   "code": "fr-FR",
+   "week": "STEEL WHEEL Week 4",
+   "hello": "Bonjour !",
+   "thanks": "Merci",
+   "start": "Commençons !",
+   "wellDone": "Bravo !",
+   "numbers": [
+    [
+     "1",
+     "un"
+    ],
+    [
+     "2",
+     "deux"
+    ],
+    [
+     "3",
+     "trois"
+    ],
+    [
+     "4",
+     "quatre"
+    ],
+    [
+     "5",
+     "cinq"
+    ],
+    [
+     "6",
+     "six"
+    ],
+    [
+     "7",
+     "sept"
+    ],
+    [
+     "8",
+     "huit"
+    ],
+    [
+     "9",
+     "neuf"
+    ],
+    [
+     "10",
+     "dix"
+    ]
+   ],
+   "build": [
+    [
+     "crêpe",
+     "la crêpe (lah KREP)"
+    ],
+    [
+     "flour",
+     "la farine (lah fah-REEN)"
+    ],
+    [
+     "milk",
+     "le lait (luh LEH)"
+    ],
+    [
+     "eggs",
+     "les œufs (lay ZUH)"
+    ],
+    [
+     "butter",
+     "le beurre (luh BUR)"
+    ],
+    [
+     "sugar",
+     "le sucre (luh SOO-kruh)"
+    ],
+    [
+     "salt",
+     "le sel (luh SEL)"
+    ],
+    [
+     "frying pan",
+     "la poêle (lah PWAL)"
+    ],
+    [
+     "to measure",
+     "mesurer (muh-zoo-RAY)"
+    ],
+    [
+     "to mix",
+     "mélanger (may-lahn-ZHAY)"
+    ],
+    [
+     "to pour",
+     "verser (vair-SAY)"
+    ],
+    [
+     "to turn / to swirl",
+     "tourner (toor-NAY)"
+    ],
+    [
+     "delicious",
+     "délicieux (day-lee-SYUH)"
+    ],
+    [
+     "half",
+     "moitié (mwa-TYAY)"
+    ],
+    [
+     "double",
+     "double (DOO-bluh)"
+    ]
+   ],
+   "feelings": [
+    [
+     "happy",
+     "heureux / heureuse"
+    ],
+    [
+     "calm",
+     "calme"
+    ],
+    [
+     "proud",
+     "fier / fière"
+    ],
+    [
+     "patient",
+     "patient / patiente"
+    ],
+    [
+     "frustrated",
+     "frustré / frustrée"
+    ]
+   ],
+   "recipe": [
+    [
+     "flour",
+     "la farine — 1 cup, 125 g"
+    ],
+    [
+     "eggs",
+     "les œufs — 2"
+    ],
+    [
+     "milk",
+     "le lait entier — 1¼ cups, 300 ml"
+    ],
+    [
+     "water",
+     "l'eau — ¼ cup, 60 ml"
+    ],
+    [
+     "butter",
+     "le beurre — 2 tbsp, 28 g"
+    ],
+    [
+     "sugar",
+     "le sucre — 1 tbsp"
+    ],
+    [
+     "salt",
+     "le sel — ¼ tsp, a pinch"
+    ],
+    [
+     "vanilla",
+     "la vanille — 1 tsp, 5 ml"
+    ]
+   ],
+   "ask": [
+    "Que penses-tu qu'il va se passer ?",
+    "Pourquoi penses-tu cela ?",
+    "Que vas-tu changer la prochaine fois ?",
+    "Comment te sens-tu aujourd'hui ?"
+   ]
+  },
+  "mandarin": {
+   "label": "Mandarin",
+   "flag": "🇨🇳",
+   "code": "zh-CN",
+   "week": "STEEL WHEEL Week 5",
+   "hello": "你好 (nǐ hǎo)",
+   "thanks": "谢谢 (xièxie)",
+   "start": "我们开始吧 (wǒmen kāishǐ ba)",
+   "wellDone": "做得好 (zuò de hǎo)",
+   "numbers": [
+    [
+     "1",
+     "一 (yī)"
+    ],
+    [
+     "2",
+     "二 (èr)"
+    ],
+    [
+     "3",
+     "三 (sān)"
+    ],
+    [
+     "4",
+     "四 (sì)"
+    ],
+    [
+     "5",
+     "五 (wǔ)"
+    ],
+    [
+     "6",
+     "六 (liù)"
+    ],
+    [
+     "7",
+     "七 (qī)"
+    ],
+    [
+     "8",
+     "八 (bā)"
+    ],
+    [
+     "9",
+     "九 (jiǔ)"
+    ],
+    [
+     "10",
+     "十 (shí)"
+    ]
+   ],
+   "build": [
+    [
+     "science",
+     "科学 (kēxué)"
+    ],
+    [
+     "to build",
+     "建造 (jiànzào)"
+    ],
+    [
+     "bridge",
+     "桥 (qiáo)"
+    ],
+    [
+     "tower",
+     "塔 (tǎ)"
+    ],
+    [
+     "paper",
+     "纸 (zhǐ)"
+    ],
+    [
+     "water",
+     "水 (shuǐ)"
+    ],
+    [
+     "to float",
+     "漂浮 (piāofú)"
+    ],
+    [
+     "to sink",
+     "沉下去 (chén xiàqù)"
+    ],
+    [
+     "strong",
+     "强 (qiáng)"
+    ]
+   ],
+   "feelings": [
+    [
+     "happy",
+     "开心 (kāixīn)"
+    ],
+    [
+     "calm",
+     "平静 (píngjìng)"
+    ],
+    [
+     "proud",
+     "自豪 (zìháo)"
+    ],
+    [
+     "frustrated",
+     "沮丧 (jǔsàng)"
+    ],
+    [
+     "brave",
+     "勇敢 (yǒnggǎn)"
+    ],
+    [
+     "kind",
+     "善良 (shànliáng)"
+    ]
+   ],
+   "ask": [
+    "你觉得会发生什么？",
+    "你为什么这么想？",
+    "下次你会改变什么？",
+    "你今天感觉怎么样？"
+   ]
+  },
+  "russian": {
+   "label": "Russian",
+   "flag": "🇷🇺",
+   "code": "ru-RU",
+   "week": "STEEL WHEEL Week 8",
+   "hello": "Здравствуйте (zdrastvuyte)",
+   "thanks": "Спасибо (spasiba)",
+   "start": "Давайте начнём (davayte nachnyom)",
+   "wellDone": "Молодец (molodets)",
+   "numbers": [
+    [
+     "1",
+     "один (adin)"
+    ],
+    [
+     "2",
+     "два (dva)"
+    ],
+    [
+     "3",
+     "три (tri)"
+    ],
+    [
+     "4",
+     "четыре (chityri)"
+    ],
+    [
+     "5",
+     "пять (pyat)"
+    ],
+    [
+     "6",
+     "шесть (shest)"
+    ],
+    [
+     "7",
+     "семь (sem)"
+    ],
+    [
+     "8",
+     "восемь (vosem)"
+    ],
+    [
+     "9",
+     "девять (devyat)"
+    ],
+    [
+     "10",
+     "десять (desyat)"
+    ]
+   ],
+   "build": [
+    [
+     "science",
+     "наука (nauka)"
+    ],
+    [
+     "to build",
+     "строить (stroit)"
+    ],
+    [
+     "bridge",
+     "мост (most)"
+    ],
+    [
+     "tower",
+     "башня (bashnya)"
+    ],
+    [
+     "paper",
+     "бумага (bumaga)"
+    ],
+    [
+     "water",
+     "вода (vada)"
+    ],
+    [
+     "to float",
+     "плавать (plavat)"
+    ],
+    [
+     "to sink",
+     "тонуть (tonut)"
+    ]
+   ],
+   "feelings": [
+    [
+     "happy",
+     "счастливый (schastliviy)"
+    ],
+    [
+     "calm",
+     "спокойный (spakoyniy)"
+    ],
+    [
+     "proud",
+     "гордый (gordiy)"
+    ],
+    [
+     "frustrated",
+     "расстроенный (rasstroeniy)"
+    ],
+    [
+     "brave",
+     "смелый (smeliy)"
+    ],
+    [
+     "kind",
+     "добрый (dobriy)"
+    ]
+   ],
+   "ask": [
+    "Как ты думаешь, что произойдёт?",
+    "Почему ты так думаешь?",
+    "Что ты изменишь в следующий раз?",
+    "Как ты себя чувствуешь сегодня?"
+   ]
+  }
+ },
+ "ACTIVITIES": [
+  {
+   "id": "bridge",
+   "name": "Paper Bridge / Puente de papel",
+   "week": "STEEL WHEEL Week 1 — Español",
+   "time": "10 min",
+   "need": "Paper, two books (as the river banks), coins or small blocks for weight.",
+   "steps": [
+    {
+     "text": "Fold your paper — try folds, flat, and rolled. Which shape do you think will hold the most?",
+     "lang_line": null
+    },
+    {
+     "text": "Lay it across the two books like a bridge over a river.",
+     "lang_line": null
+    },
+    {
+     "text": "Add coins one at a time. Count them in Spanish: uno, dos, tres…",
+     "lang_line": "uno, dos, tres"
+    },
+    {
+     "text": "When it falls, change ONE thing and test again.",
+     "lang_line": null
+    }
+   ],
+   "ask": "What do you think will make it stronger — more folds, or a different shape? Why?",
+   "eq": "Proud when it stands, frustrated when it falls. Both feelings are welcome here — try again together.",
+   "ai": "If an AI told you the strongest bridge shape, would you still test it yourself? Checking an AI answer is part of building.",
+   "lang": "spanish"
+  },
+  {
+   "id": "tower",
+   "name": "Paper Tower / Torre de papel",
+   "week": "STEEL WHEEL Week 1 — Español",
+   "time": "10 min",
+   "need": "Paper, tape. Nothing else.",
+   "steps": [
+    {
+     "text": "Build the tallest paper tower you can that stands on its own.",
+     "lang_line": null
+    },
+    {
+     "text": "It falls? Good — that is data. What made it wobbly?",
+     "lang_line": null
+    },
+    {
+     "text": "Change one thing — wider base? Rolled columns? — and build again.",
+     "lang_line": null
+    }
+   ],
+   "ask": "What makes a tower strong at the bottom and light at the top?",
+   "eq": "Name it: frustrated when it falls, proud when it stands. Progress over perfect.",
+   "lang": "spanish"
+  },
+  {
+   "id": "float",
+   "name": "Float or Sink / Flota o se hunde",
+   "week": "STEEL WHEEL Week 1 — Español",
+   "time": "10 min",
+   "need": "A bowl of water and household objects: a coin, a cork, a spoon, a leaf, a bottle cap.",
+   "steps": [
+    {
+     "text": "Before each object goes in, predict: ¿flota o se hunde? Float or sink?",
+     "lang_line": "¿flota o se hunde?"
+    },
+    {
+     "text": "Drop it in. Were you right?",
+     "lang_line": null
+    },
+    {
+     "text": "Sort them into two groups — floaters and sinkers. What do the floaters have in common?",
+     "lang_line": null
+    }
+   ],
+   "ask": "Why do you think the heavy coin sinks but a big leaf floats?",
+   "eq": "Were you surprised? Surprised is a scientist feeling too.",
+   "lang": "spanish"
+  },
+  {
+   "id": "ramen",
+   "name": "Ramen Pool Noodle Science",
+   "week": "STEEL WHEEL Week 2 — Japanese",
+   "time": "10 min",
+   "need": "1 pool noodle, scissors (grown-up job), tape, pom-poms (toppings = ぐ gu), a bowl.",
+   "steps": [
+    {
+     "text": "Cut your noodle into 3 pieces: ながい nagai = long, ちゅうくらい chuukurai = medium, みじかい mijikai = short.",
+     "lang_line": "ながい、 ちゅうくらい、 みじかい"
+    },
+    {
+     "text": "Tension Test: pull each noodle. Which stretches most before snapping? のびる nobiru = stretch.",
+     "lang_line": "のびる"
+    },
+    {
+     "text": "Tower Challenge: build the tallest tower with your 3 noodles. What makes it ぐらぐら guragura = wobbly? つよい tsuyoi = strong, ふあんてい fuantei = unstable.",
+     "lang_line": "ぐらぐら、 つよい、 ふあんてい"
+    },
+    {
+     "text": "Topping Catapult: flick a pom-pom into a bowl using your noodle. せーの！Seeno! = 1, 2, 3, go!",
+     "lang_line": "せーの！"
+    }
+   ],
+   "ask": "Which noodle stretched the most — and why do you think that one did?",
+   "eq": "きょうの きもちは どんなラーメン？ What kind of ramen is your mood today? ねばねば nebaneba = sticky? やわらかい yawarakai = soft? あつい atsui = hot? If it snapped: きれちゃった kirechatta → だいじょうぶ daijoubu = It's okay.",
+   "ai": "If you asked an AI for a noodle tower design, whose tower would it be? AI helps, humans decide — and you test it.",
+   "lang": "japanese"
+  },
+  {
+   "id": "origami",
+   "name": "Origami Lotus — Count to 10 in Japanese",
+   "week": "STEEL WHEEL Week 2 — Japanese · Mon Jan 11, 2027, Coming of Age Day せいじんのひ",
+   "time": "20 min",
+   "need": "One square of paper. That's it.",
+   "steps": [
+    {
+     "text": "Count 1 to 10 as you fold: いち ichi, に ni, さん san, よん yon, ご go, ろく roku, なな nana, はち hachi, きゅう kyuu, じゅう juu.",
+     "lang_line": "いち、 に、 さん、 よん、 ご、 ろく、 なな、 はち、 きゅう、 じゅう"
+    },
+    {
+     "text": "Fold order: square, coloured side down → corner to corner → corners to the centre → flip and repeat → gently pull the flaps open into petals.",
+     "lang_line": null
+    },
+    {
+     "text": "Japanese has only five vowel sounds: a, i, u, e, o. Counting teaches them — e is not in 1–10, so practice it alone: e, e, e.",
+     "lang_line": "a, i, u, e, o"
+    },
+    {
+     "text": "The lotus means rebirth — perfect for Coming of Age Day.",
+     "lang_line": null
+    }
+   ],
+   "ask": "Which number was hardest to say — and which fold was hardest to make?",
+   "eq": "Feelings as petals: name the feeling, fold through it.",
+   "ai": "If an AI folded the lotus for you, would you still learn the folds? When is a tool a helper, and when does it do the learning for you?",
+   "lang": "japanese"
+  },
+  {
+   "id": "crepes",
+   "name": "French Crêpes — Measure Like a Chef",
+   "week": "STEEL WHEEL Week 4 — French",
+   "time": "20 min + 30 min rest & cook",
+   "need": "1 cup (125 g) flour, 2 eggs, 1¼ cups (300 ml) milk, ¼ cup (60 ml) water, 2 tbsp (28 g) butter, ¼ tsp salt, 1 tbsp sugar, 1 tsp vanilla. Makes about 10–12 crêpes. Grown-ups handle the hot pan.",
+   "steps": [
+    {
+     "text": "Measure like a chef: 1 cup of flour = 125 grams. 1¼ cups of milk = 300 millilitres.",
+     "lang_line": null
+    },
+    {
+     "text": "One quarter cup of batter makes one thin crêpe. One half cup makes a thick one.",
+     "lang_line": null
+    },
+    {
+     "text": "Double the recipe for 20 crêpes, halve it for 5 — every number doubles or halves. That is fractions you can taste.",
+     "lang_line": null
+    },
+    {
+     "text": "Ask AI to convert cups to grams and Fahrenheit to Celsius, in English and French — then check its answer yourself.",
+     "lang_line": null
+    }
+   ],
+   "ask": "If one cup of flour is four quarter-cups, how many quarter-cups are in two cups?",
+   "eq": "Patience at the pan, pride in the flip, share what you made.",
+   "lang": "french"
+  },
+  {
+   "id": "rainbow",
+   "name": "Rainbow in a Roll",
+   "week": "Free LAB — 5 STEM + EQ Projects #1",
+   "time": "20 min",
+   "need": "Empty tape roll or paper towel roll cut short, clear plastic wrap, rubber band or tape, markers, flashlight or phone light.",
+   "steps": [
+    {
+     "text": "Stretch plastic wrap over one end of the roll and hold it with the rubber band.",
+     "lang_line": null
+    },
+    {
+     "text": "Colour the wrap with markers — swirls, stripes, or a full rainbow.",
+     "lang_line": null
+    },
+    {
+     "text": "Dim the lights. Shine the flashlight through the open end toward a wall.",
+     "lang_line": null
+    },
+    {
+     "text": "Move closer and farther away. Watch the rainbow grow, shrink, and soften.",
+     "lang_line": null
+    }
+   ],
+   "ask": "What happens when two colours overlap? Predict first, then test it.",
+   "eq": "What colour are you feeling today? Happy yellow, calm blue, stormy grey? Everyone names a colour and one word for why.",
+   "lang": null
+  },
+  {
+   "id": "snowflake",
+   "name": "Snowflake Engineering + Ice Melt Race",
+   "week": "Free LAB — 5 STEM + EQ Projects #2 · also Creation Station",
+   "time": "20 min",
+   "need": "Paper and child-safe scissors, coins, 3 ice cubes, 3 small bowls, salt, warm water, a sunny spot or lamp.",
+   "steps": [
+    {
+     "text": "Fold paper, cut a snowflake, open it slowly. Find the repeating pattern — that is symmetry.",
+     "lang_line": null
+    },
+    {
+     "text": "Lay the snowflake flat and stack coins one at a time. How many can it hold before it tears?",
+     "lang_line": null
+    },
+    {
+     "text": "Put one ice cube in each bowl. Leave one alone, add salt to one, add warm water to one. Time them — which melts first?",
+     "lang_line": null
+    }
+   ],
+   "ask": "Why do you think salt melts ice faster? What would you test next?",
+   "eq": "Racing can feel exciting — and losing can sting. Name it out loud: I wanted mine to win. Scientists celebrate what they learn, not just who was first.",
+   "lang": null
+  },
+  {
+   "id": "boardgame",
+   "name": "Build Your Own Family Board Game",
+   "week": "Free LAB — 5 STEM + EQ Projects #3 · also Creation Station",
+   "time": "20 min to build, 10 min to play",
+   "need": "Cardboard or a cereal-box back, paper, markers, a die or phone dice app, buttons or coins as pieces, index cards.",
+   "steps": [
+    {
+     "text": "Pick a world your family loves — a kitchen at midnight, a garden after rain, a train that only stops at snack stations.",
+     "lang_line": null
+    },
+    {
+     "text": "Answer three questions: What are we trying to do? What gets in the way? What makes it funny?",
+     "lang_line": null
+    },
+    {
+     "text": "Draw a winding path of 20–30 squares, Start to Finish. Star three squares — landing on a star means you draw a card.",
+     "lang_line": null
+    },
+    {
+     "text": "Make 5 challenge cards, write your rules on one card, then play. If a rule breaks the game, change it — designers do that.",
+     "lang_line": null
+    }
+   ],
+   "ask": "Did our rules feel fair to everyone? If not, how would you fix them?",
+   "eq": "Before you play, agree together: we help anyone who gets stuck, and we celebrate the winner without teasing.",
+   "lang": null
+  },
+  {
+   "id": "calmlab",
+   "name": "Calm Lab — Feelings Thermometer + Rainbow Breath",
+   "week": "Free LAB — 5 STEM + EQ Projects #4 · also Creation Station",
+   "time": "15 min",
+   "need": "Paper and markers, a quiet corner with cushions or a blanket. Nothing else.",
+   "steps": [
+    {
+     "text": "Draw a tall thermometer. Colour the bottom blue for calm, the middle yellow for wiggly, the top red for stormy.",
+     "lang_line": null
+    },
+    {
+     "text": "Everyone points to where they are right now. No fixing, no judging — just noticing.",
+     "lang_line": null
+    },
+    {
+     "text": "Rainbow Breath: breathe in while you trace an imaginary rainbow up, breathe out as you trace it down. Do it 3 times, slowly.",
+     "lang_line": null
+    },
+    {
+     "text": "Point to the thermometer again. Did anything move, even a little?",
+     "lang_line": null
+    },
+    {
+     "text": "Longer version in the pack: Breathe Like Winter Air — in for 4 like smelling cold air, out for 6 like fogging a cold window, 4 times.",
+     "lang_line": null
+    }
+   ],
+   "ask": "What does stormy feel like in your body? Where do you feel it?",
+   "eq": "Feelings are information, not problems. Saying 'I feel stormy' is brave, and listening without rushing to fix it is kindness.",
+   "lang": null
+  },
+  {
+   "id": "aigame",
+   "name": "Ask AI to Help Design a Game — Kindly",
+   "week": "Free LAB — 5 STEM + EQ Projects #5 · AI Ethics",
+   "time": "20 min · best with a grown-up",
+   "need": "A tablet, phone or computer with an AI chat tool, paper and pencils. A grown-up leads.",
+   "steps": [
+    {
+     "text": "Ask AI for a game idea — then check its answer. Is it fair? Is it kind? Would it work at your table?",
+     "lang_line": null
+    },
+    {
+     "text": "Ask AI to make the rules harder, easier, or funnier — then YOU choose which version to keep.",
+     "lang_line": null
+    },
+    {
+     "text": "Humans decide. AI helps. That is the rule.",
+     "lang_line": null
+    }
+   ],
+   "ask": "What did the AI get wrong — and how did you know?",
+   "eq": "Fairness check: would this game feel fair to the youngest player at the table?",
+   "lang": null
+  },
+  {
+   "id": "squish",
+   "name": "Indigo Squish Snowball",
+   "week": "Creation Station · STEEL WHEEL",
+   "time": "10 min",
+   "need": "2 white balloons per snowball (plus spares — balloons pop, that is part of science), ½–¾ cup filling: flour OR cornstarch OR rice / dried lentils, small funnel or cut bottle, scissors (grown-up job), permanent markers, bowl, spoon, tray. Safety: balloons are a choking hazard for children under 8 — always supervise, throw broken pieces away right away. Latex allergy? Use a nitrile glove or fabric pouch instead.",
+   "steps": [
+    {
+     "text": "Pick your squish: Cloud Soft (flour, slowest rise), Snow Crunch (cornstarch, firm), Bouncy Snow (rice or lentils, textured).",
+     "lang_line": null
+    },
+    {
+     "text": "Stretch the balloon first: blow it up to grapefruit size, let the air out, repeat twice.",
+     "lang_line": null
+    },
+    {
+     "text": "Fill slowly — ½ cup of flour to start, shake and tap after every 2–3 spoonfuls. Full but still squishy, tennis-ball to softball size.",
+     "lang_line": null
+    },
+    {
+     "text": "Pinch, squeeze out extra air, twist twice, tie tight. Trim the neck (grown-up job).",
+     "lang_line": null
+    },
+    {
+     "text": "Pro move: cut the neck off a second balloon and pull it over the whole ball — the double skin is what makes store-bought squishies last.",
+     "lang_line": null
+    },
+    {
+     "text": "Draw a feelings face. Let the ink dry 10 minutes before heavy squeezing.",
+     "lang_line": null
+    }
+   ],
+   "ask": "Why do you think the flour filling squishes slower than the rice one? What are the tiny particles doing when you squeeze?",
+   "eq": "Draw a feelings face that is 100% yours. Squeezing helps big feelings get smaller — this is a calm-down tool you made with your own hands.",
+   "lang": null
+  },
+  {
+   "id": "ornament",
+   "name": "Xmas Popping Ornament",
+   "week": "Creation Station · STEEL WHEEL Week 1 — Español",
+   "time": "10 min",
+   "need": "2 squares of thin cardboard about 10×10 cm (cereal box works), 1 rubber band, clear tape, markers, scissors (grown-up job), scrap coloured paper for confetti, a tray or big book underneath. Safety: grown-ups do all the cutting. Rubber bands can snap — keep faces back, never aim at anyone. Drop it flat on the table only. No throwing.",
+   "steps": [
+    {
+     "text": "Cut two matching cardboard squares (grown-up job). Draw a round ornament bauble on one — circle, stripes, little cap on top.",
+     "lang_line": null
+    },
+    {
+     "text": "Make confetti: snip scrap paper into tiny pieces. Smaller pieces fly higher.",
+     "lang_line": null
+    },
+    {
+     "text": "Hinge: lay the squares side by side, ornament side up, tape along the join so they open and close like a book.",
+     "lang_line": null
+    },
+    {
+     "text": "Stretch the rubber band across the hinge, load the confetti inside, close it — then drop it flat on the table. POP!",
+     "lang_line": null
+    },
+    {
+     "text": "Sweep the confetti up together at the end.",
+     "lang_line": null
+    }
+   ],
+   "ask": "Where was the energy hiding before the pop — and where did it go after?",
+   "eq": "Screens win because they surprise kids. This build surprises them better — and they made the surprise themselves.",
+   "lang": null
+  },
+  {
+   "id": "snowday",
+   "name": "Winter Snow Day Project — Fort Lab",
+   "week": "Creation Station",
+   "time": "About 20 min per build",
+   "need": "Blankets, sheets, chairs, pillows, paper, child-safe scissors, tape, 3 small bowls, ice cubes, salt, sugar, a timer, pencils, dice or coins.",
+   "steps": [
+    {
+     "text": "First, build your Fort Lab together: drape blankets over chairs and the table, clip them in place, add pillows. Grown-ups build too.",
+     "lang_line": null
+    },
+    {
+     "text": "Ground first, 2 minutes: sit in the fort, breathe in for 4, out for 4, three times. Name one sound, one cosy feeling, one thing you want to build.",
+     "lang_line": null
+    },
+    {
+     "text": "K–2: Snowflake Engineering — fold, cut, open slowly, find the matching sides, hang it in the fort window.",
+     "lang_line": null
+    },
+    {
+     "text": "Grades 3–6: Snowflake + Ice Melt Race — one ice cube plain, one with salt, one with sugar. Which melts first? Then engineer a holder that keeps ice frozen longest.",
+     "lang_line": null
+    }
+   ],
+   "ask": "What changed when you changed one cut in your snowflake?",
+   "eq": "Less screen time. More family time. The fort is the project, not just the backdrop.",
+   "lang": null
+  },
+  {
+   "id": "thanksgiving",
+   "name": "Thanksgiving Activities",
+   "week": "Creation Station",
+   "time": "Varies",
+   "need": "The full Thanksgiving pack lives inside The Indigo Creation Station course — I don't have its step-by-step pages in my files yet, so I won't guess them.",
+   "steps": [
+    {
+     "text": "The Creation Station includes Thanksgiving activities alongside the Board Game, Winter Snow Day, Snowflake/Ice Melt, Calm Lab, Ornament, Squish, Ramen, and the 5 STEM+EQ Projects.",
+     "lang_line": null
+    },
+    {
+     "text": "Want a Thanksgiving build right now? Try the Board Game with a Thanksgiving world — a kitchen at midnight, a garden after rain — or ask me for Calm Lab before the big family day.",
+     "lang_line": null
+    }
+   ],
+   "ask": "What is your family most looking forward to at Thanksgiving — and what feels tricky about it?",
+   "eq": "The loudest family week of the year gets the calmest tool in the calendar — that's what Calm Lab is for.",
+   "lang": null
+  },
+  {
+   "id": "applebalance",
+   "name": "Apple Balance Challenge",
+   "week": "STEEL WHEEL Alternative Lab - K-6",
+   "time": "10 min",
+   "need": "Thick paper or a paper plate, crayons or markers, scissors (grown-up job), two clothespins.",
+   "steps": [
+    {
+     "text": "Draw a big apple on the thick paper and colour it in. Cut it out with a grown-up helping.",
+     "lang_line": null
+    },
+    {
+     "text": "Clip one clothespin on each side near the bottom of your apple, where the little dip is.",
+     "lang_line": null
+    },
+    {
+     "text": "Hold the apple up on just one fingertip at the bottom. Does it stay up, or tip over?",
+     "lang_line": null
+    },
+    {
+     "text": "Move the clothespins a little, or try a different fingertip spot, and test again. Small moves change everything.",
+     "lang_line": null
+    }
+   ],
+   "ask": "Where is the best spot to hold the apple, and why do the other spots make it fall?",
+   "eq": "Balancing is tricky on purpose. Frustrated is fine, proud is fine. Name the feeling, then try one more time.",
+   "ai": "If a robot could balance the apple for you, would you still learn anything? When is it better to let a tool help, and when should you try it yourself first?",
+   "lang": null
+  },
+  {
+   "id": "marblemaze",
+   "name": "Marble Maze Lab",
+   "week": "STEEL WHEEL Alternative Lab - K-6",
+   "time": "10 min",
+   "need": "A shoebox lid or a file box lid, drinking straws, tape or glue dots, scissors (grown-up job), paper, one marble.",
+   "steps": [
+    {
+     "text": "Cut the straws into short pieces and tape them into walls inside the lid. Leave a path for the marble.",
+     "lang_line": null
+    },
+    {
+     "text": "Add one surprise: a tunnel, a ramp, or a dead end. What makes a maze fun instead of just hard?",
+     "lang_line": null
+    },
+    {
+     "text": "Swap mazes with someone at your table and roll their marble through yours.",
+     "lang_line": null
+    },
+    {
+     "text": "Time yourself if you like. Then change one wall and see if the time changes.",
+     "lang_line": null
+    }
+   ],
+   "ask": "Which maze was hardest to finish, and what did its walls do to the marble?",
+   "eq": "Designing is trying, testing, and changing one thing. That is what engineers do, and it is okay to feel stuck in the middle.",
+   "ai": "If you asked an AI to design your maze, whose maze would it be - yours or the AI's? AI helps, humans decide.",
+   "lang": null
+  },
+  {
+   "id": "bridgegap",
+   "name": "Bridge the Gap Lab",
+   "week": "STEEL WHEEL Alternative Lab - K-6",
+   "time": "10 min",
+   "need": "Paper, plastic straws, tape, scissors (grown-up job), a ruler, a cup, marbles or coins for weight, two books or two chairs set 10 inches apart.",
+   "steps": [
+    {
+     "text": "Set the two books 10 inches apart. That gap is the river your bridge has to cross.",
+     "lang_line": null
+    },
+    {
+     "text": "Build a bridge from paper and straws that links the two books. Fold it, roll it, or layer it, your call.",
+     "lang_line": null
+    },
+    {
+     "text": "Put the cup on the middle of your bridge and add marbles one at a time. Count them out loud.",
+     "lang_line": null
+    },
+    {
+     "text": "When it falls, predict how many more it could hold if you changed one thing, then build that change and test it.",
+     "lang_line": null
+    }
+   ],
+   "ask": "Where was your bridge strongest, in the middle or near the ends, and why do you think that is?",
+   "eq": "A bridge that falls is not a fail, it is a result. How did it feel when it held, and how did it feel when it fell?",
+   "ai": "If an AI told you the strongest bridge shape, would you still test it yourself? Why is checking an AI answer yourself important?",
+   "lang": null
+  },
+  {
+   "id": "numberdart",
+   "name": "Number Dartboards",
+   "week": "STEEL WHEEL Alternative Lab - K-6",
+   "time": "10 min",
+   "need": "Paper plates or big paper circles, markers, a soft beanbag or a rolled-up sock, a pencil. No sharp darts, ever.",
+   "steps": [
+    {
+     "text": "Draw three rings on your paper plate and write a number in each ring. Try 2, 5, and 9 to start.",
+     "lang_line": null
+    },
+    {
+     "text": "Toss the soft beanbag three times and add up your three numbers. What total did you get?",
+     "lang_line": null
+    },
+    {
+     "text": "Toss again. Can you get the same total a different way? Can you get a bigger one?",
+     "lang_line": null
+    },
+    {
+     "text": "Now change one number on your board and play again. How did the totals change?",
+     "lang_line": null
+    }
+   ],
+   "ask": "What is the smallest total you could get, and what is the biggest? How do you know?",
+   "eq": "Maths can feel like a game when you are the one throwing. If a toss misses, laugh, pick it up, and throw again.",
+   "ai": "If a computer added up your scores for you, how would you know it was right? What is one way to check a machine's maths?",
+   "lang": null
+  },
+  {
+   "id": "softcatapult",
+   "name": "Soft Launch Catapult",
+   "week": "STEEL WHEEL Alternative Lab - K-6, safe version",
+   "time": "10 min",
+   "need": "8 popsicle sticks, 5 rubber bands, glue, a plastic bottle cap, soft projectiles only (cotton balls, marshmallows, or scrunched paper), a small bin or target, a ruler. Grown-up helps with the build. Never aim at anyone.",
+   "steps": [
+    {
+     "text": "Stack six sticks together and wrap a rubber band around each end.",
+     "lang_line": null
+    },
+    {
+     "text": "Cross one stick over the middle of the stack so it makes a cross shape, and hold it with crossed rubber bands.",
+     "lang_line": null
+    },
+    {
+     "text": "Add the base stick to one end of the launching stick so they make a V shape lying on its side.",
+     "lang_line": null
+    },
+    {
+     "text": "Glue the bottle cap on the end that sticks up, as a little cup. Wait for the glue to dry.",
+     "lang_line": null
+    },
+    {
+     "text": "Put a cotton ball in the cup, press the launching stick down, and let go. Measure how far it flew with the ruler.",
+     "lang_line": null
+    }
+   ],
+   "ask": "What happens when you press the stick down further before you let go? Try a small press and a big press and compare.",
+   "eq": "Launching is exciting, and missing the target is normal. What did you learn from the launch that went furthest?",
+   "ai": "A catapult is a tool - it can launch a cotton ball, or it can hurt someone if aimed wrong. Who is responsible for how a tool is used - the tool, or the person using it?",
+   "lang": null
+  },
+  {
+   "id": "asteroid",
+   "name": "Asteroid Maths - How Big Is That Rock?",
+   "week": "STEEL WHEEL Alternative Lab - K-6",
+   "time": "10 min",
+   "need": "Paper, a pencil, a ruler, a ball or an orange, a coin, a tape measure if you have one.",
+   "steps": [
+    {
+     "text": "Pick your asteroid: hold up the ball. That is your space rock. Guess how wide it is, then measure it with the ruler. How close was your guess?",
+     "lang_line": null
+    },
+    {
+     "text": "Now shrink it: if your ball is 10 centimetres wide, draw a circle 1 centimetre wide on paper. That is your asteroid at one-tenth the size. How many of your little circles would fit across the big ball?",
+     "lang_line": null
+    },
+    {
+     "text": "Try a real space question: a rock that is 10 metres wide is about as wide as a school bus. A rock 100 metres wide is about as wide as a football field. How many school buses fit across a football field? Count it out in steps.",
+     "lang_line": null
+    },
+    {
+     "text": "Write down your three numbers: your guess, your measure, and your bus count. Which one surprised you most?",
+     "lang_line": null
+    }
+   ],
+   "ask": "Why do scientists measure an asteroid more than once - and what would happen if they trusted the first guess?",
+   "eq": "Guessing wrong is not failing, it is the first step of measuring. How did it feel when your guess and your measure were different?",
+   "ai": "If an AI told you an asteroid was safe, would you believe it without checking? Who should double-check an AI answer about something this big - and how?",
+   "lang": null
+  },
+  {
+   "id": "rocket",
+   "name": "Model Rocket Design Lab",
+   "week": "STEEL WHEEL Alternative Lab - K-6",
+   "time": "10 min",
+   "need": "Paper, tape, scissors (grown-up job), a pencil, a straw, a soft pom-pom or scrunched paper ball. No fire, no fireworks, no real rocket fuel - this is a paper rocket only.",
+   "steps": [
+    {
+     "text": "Roll a tube of paper around the pencil, tape it, and slide it off. That is your rocket body.",
+     "lang_line": null
+    },
+    {
+     "text": "Fold a nose cone from a small paper triangle and tape it on top. Add two paper fins at the bottom - what do fins do?",
+     "lang_line": null
+    },
+    {
+     "text": "Put the straw through the tube, aim it at a safe target (a wall, never a person), and blow gently through the straw. How far did your rocket fly?",
+     "lang_line": null
+    },
+    {
+     "text": "Change one thing - longer fins, a pointier nose, a lighter body - and fly it again. Which change flew furthest?",
+     "lang_line": null
+    }
+   ],
+   "ask": "What do you think the fins are for - and what happened on the flight where a fin fell off?",
+   "eq": "A rocket that wobbles is teaching you something. What did your wobbliest flight teach you?",
+   "ai": "Real rockets are built by teams of people, with computers helping. If a computer designed a rocket, who is responsible for checking it is safe before it flies - the computer, or the people?",
+   "lang": null
+  }
+ ],
+ "ENGAGEMENT_TIPS": {
+  "title": "How to get kids excited about STEM",
+  "tips": [
+   "Give STEM its own time in the classroom, not just as an after-school extra. A short build every day, at the same time, makes it a habit kids look forward to instead of a one-off treat.",
+   "Show how it connects to real life. Ask what a bridge, a maze, or a recipe has to do with the world outside school, and go and look: a field trip, a walk around the block, a kitchen, a garden. New places open new questions.",
+   "Bring families in. A family STEM night, with hands-on builds for all ages and no screens on the table, lets parents see what their kids can do. When families understand it, they back it at home."
+  ]
+ },
+ "ARTICLES": {
+  "schools": {
+   "title": "Schools Are Saying No to AI. Parents Are Saying: Teach It at Home First.",
+   "url": "https://lotusindigo.substack.com/p/schools-are-saying-no-to-ai-parents",
+   "bigIdea": "Protect the thinking, and prepare the child. AI is already here — childhood is not a beta test.",
+   "stats": [
+    "82% of parents want AI blocked (56%) or sharply restricted (26%) — IFS / YouGov, July–Aug 2026, 2,000 parents.",
+    "77% of parents say AI undermines learning; 75% support pausing AI in schools.",
+    "77% want schools teaching AI use effectively — National Parents Union, Sept 2026.",
+    "NYC K-8 moratorium 2026–27 · LAUSD moratorium + Google AI Overview disabled · Seattle blocking from Nov 9, 2026."
+   ],
+   "pain": [
+    "AI doing the thinking",
+    "Data and privacy, typed in by a child",
+    "AI sounding sure when it is wrong",
+    "Screens and dependence — less real thinking, less real play",
+    "Parents and teachers left out of the decision"
+   ],
+   "solutions": [
+    "Ask AI Then Check It",
+    "Build First, Ask Second",
+    "The Three Question Check",
+    "Data Is Yours",
+    "The Kitchen Table Rule: AI Helps, Humans Decide"
+   ]
+  },
+  "teacher": {
+   "title": "Who Is Teaching the Teacher?",
+   "url": "https://lotusindigo.substack.com/p/who-is-teaching-the-teacher",
+   "bigIdea": "Teach the teacher first, and protect the child always. A child can only learn AI well if the adult beside them learned it well first.",
+   "stats": [
+    "42% of teachers had no training on generative AI; only 9% had ongoing training — EdWeek Research Center, Feb–Mar 2026, 651 teachers.",
+    "68% of teachers had no AI training in 2024–25; roughly half were self-taught — Gallup / Walton Family Foundation, spring 2025.",
+    "89% of schools monitor student activity online; 39% monitor outside school hours — CDT, Oct 2025, 806 teachers."
+   ],
+   "pain": [
+    "The teacher is learning alone",
+    "Monitoring without parents knowing",
+    "AI detection getting it wrong",
+    "The training gap becomes a learning gap",
+    "Upskilling never keeps up"
+   ],
+   "solutions": [
+    "Ask Your Teacher Five Questions",
+    "The Training Calendar Check",
+    "Check It Together",
+    "Teach the Checker",
+    "The Monthly Update Rule"
+   ],
+   "cert": "And the question underneath it all: should there be a formal certification in AI ethics and governance required FIRST, before anyone teaches AI in schools? Both sides are in the article — what do you think, yes or no, and why?"
+  }
+ },
+ "COURSES": [
+  [
+   "STEEL WHEEL™",
+   "$111",
+   "26 weeks, 26 languages, Jan 4 – Jun 27, 2027. 1 language pair + 3 activities + 1 EQ check-in every week, 10 min, household items, ages 4–10. https://lotusindigo.gumroad.com/l/srepcf"
+  ],
+  [
+   "The Indigo Creation Station",
+   "$113",
+   "All Ages STEAM Activities — 9 activities: 5 STEM+EQ Projects, Board Game, Winter Snow Day, Snowflake/Ice Melt, Calm Lab, Xmas Popping Ornament, Indigo Squish Snowball, Ramen Pool Noodle Science, Thanksgiving. https://lotusindigo.gumroad.com/l/indigo-creation-station"
+  ],
+  [
+   "A.I. Student Academy",
+   "$97",
+   "Complete K-6 Bundle — 5 modules, 16 lessons. https://lotusindigo.gumroad.com/l/vpgqfh and https://lotusknight2026.systeme.io/school/course/ai-student-academy — I don't have the module titles in my files yet, so I won't list them until Lotus adds them."
+  ],
+  [
+   "Free LAB guide",
+   "$0",
+   "5 STEM + EQ Projects for Any Age. https://lotusindigo.gumroad.com/l/bcfloq"
+  ],
+  [
+   "A.I. Student Academy — Starter Workbook + Templates (Etsy)",
+   "$27",
+   "Condensed STEM / STEAM / AI Ethics / EQ lessons, 5 STEM + EQ projects, 2-week plan, templates and checklists. Full course is not on Etsy — Etsy is for search discovery only."
+  ],
+  [
+   "Annie Indigo Tutor v.2",
+   "$9.99/mo or $99.99/yr",
+   "This tutor, standalone. Paywall is OFF by default — free until Lotus turns it on. Annual is 2 months free vs monthly billing ($119.88)."
+  ],
+  [
+   "Substack — Lotus Indigo",
+   "Free / $5/mo / $50/yr / Founding $120/yr",
+   "https://lotusindigo.substack.com/ — all links: https://linktr.ee/lotusknight2026"
+  ]
+ ],
+ "CONTACT_EMAIL": "aistudentacademy@gmail.com",
+ "LAB_SUMMARY_EMAIL": "lotusknight2026@gmail.com",
+ "CORE_KNOWLEDGE": {
+  "steelWheel": {
+   "title": "STEEL WHEEL — 26 weeks, 26 languages",
+   "text": "STEEL WHEEL is the engine: 26 weeks, 26 languages, Jan 4 to Jun 27, 2027. Every week is 1 language pair + 3 activities + 1 EQ check-in, 10 min, household items only, ages 4-10, 7:05pm CT daily in the Facebook group. Weeks: 1 Spanish, 2 Japanese, 3 Hindi, 4 French, 5 Mandarin, 6 Arabic, 7 Portuguese, 8 Russian, 9 Bahasa Indonesia, 10 German, 11 Korean, 12 Vietnamese, 13 Italian, 14 Tamil, 15 Thai, 16 Gujarati, 17 Polish, 18 Ukrainian, 19 Persian, 20 Turkish, 21 Telugu, 22 Marathi, 23 Bengali, 24 Urdu, 25 English Recap, 26 Bonus Student Choice. S.T.E.E.L. = Science, Tech, Engineering, Education, Language. W.H.E.E.L. = Working, Hands-on, Entertainment, Experiments, Labs. Annie is the $13 add-on to STEEL WHEEL only."
+  },
+  "homework": {
+   "title": "Homework — how to motivate without a fight",
+   "source": "Motivating Children to Do Their Homework: Parent's Guide (Swanson, Kurz and Wexler, Meadows Center, Univ. of Texas at Austin, 2018)",
+   "tips": [
+    "Keep it peaceful and positive: argue less, encourage more — children who believe they can do a task are more likely to succeed.",
+    "Set the same time and the same quiet spot every day. Short and steady beats long and stormy.",
+    "Break big homework into small steps. Celebrate finishing one step, then the next.",
+    "Say what you want to see: 'I can see you are working hard on this' beats 'Why is this taking so long?'",
+    "When parents say they want their child to do well, children are more motivated to do well. Say it plainly.",
+    "If it is too hard, stop and ask the teacher — do not turn homework into a nightly battle."
+   ]
+  },
+  "aiEthics": {
+   "title": "AI ethics — Human, AI, Human",
+   "source": "Human-Centered AI Guidance for K-12 (Washington OSPI, July 2024) and Ethical and Equitable AI in Education",
+   "rules": [
+    "Human, AI, Human: every use of AI starts with human inquiry and ends with human reflection and human empowerment.",
+    "AI helps, humans decide. Never let AI hand in the work for you.",
+    "Ask AI, then check it: is it true? Is it fair? Is it kind? Would it work at your table?",
+    "Data is yours: never type your full name, address, school, age, or photos into an AI chat.",
+    "AI can sound sure and still be wrong. Check important answers a second way.",
+    "AI detection tools can get it wrong — a flagged answer is a conversation, not a verdict."
+   ]
+  },
+  "sel": {
+   "title": "SEL — the 5 CASEL competencies",
+   "source": "Explore SEL (Harvard Graduate School of Education, EASEL Lab) and SEL research briefs on student benefits",
+   "skills": [
+    "Self-Awareness: naming what you feel, knowing your strengths, and believing you can do hard things.",
+    "Self-Management: calming down, staying focused, setting a goal and sticking with it.",
+    "Social Awareness: seeing another person's point of view, empathy, and respect for differences.",
+    "Relationship Skills: listening, working together, asking for help, and sorting out disagreements kindly.",
+    "Responsible Decision-Making: spotting the problem, thinking through choices, and choosing what is fair and kind."
+   ],
+   "note": "SEL programs raise test scores and lower emotional distress, disruptive behaviour, and problem behaviour — that is what the research shows. At the Kitchen Table we practise it in every build: name the feeling first, then build."
+  },
+  "homeschool": {
+   "title": "Homeschooling — what works at the kitchen table",
+   "source": "Homeschooling guides and research (incl. Collom, 2005) — summaries only",
+   "tips": [
+    "Keep it short and interest-led: a 10-minute build your child chose beats an hour they did not.",
+    "Routine over rigidity: same time, same spot, same 'first we build, then we talk about it' rhythm.",
+    "Let children choose the theme — a kitchen at midnight, a garden after rain — and the learning follows.",
+    "Mix ages: older children teach younger ones, and teaching is the best way to learn.",
+    "Learning happens in the making, not in the worksheet: count, measure, predict, test, talk about it."
+   ]
+  },
+  "stemIdeas": [
+   {
+    "name": "Balancing Apple (Grades 1-2)",
+    "what": "Balance an apple on a tower or a ruler. What makes it steady, and what makes it fall?",
+    "ask": "What changed when you moved the apple — and why do you think that happened?"
+   },
+   {
+    "name": "Marble Maze (Grades 3-4)",
+    "what": "Build a maze from cardboard and tape and roll a marble through it. Change one wall at a time.",
+    "ask": "Which wall made the biggest difference — and what will you change next?"
+   },
+   {
+    "name": "Bridging the Gap (Grades 5-6)",
+    "what": "Span a gap with paper, straws, or sticks. Test it with coins, one at a time, like the Paper Bridge.",
+    "ask": "What makes a bridge strong at the middle and light at the ends?"
+   },
+   {
+    "name": "Water Play — Observe and Predict (early years)",
+    "what": "Pour, splash, float and sink. Before each try, predict what will happen, then watch.",
+    "ask": "Were you right? What surprised you?"
+   },
+   {
+    "name": "Shadow Play (early years)",
+    "what": "Shine a light on a toy and trace its shadow. Move the light closer and farther away.",
+    "ask": "Why did the shadow grow — and where did it go when the light moved?"
+   }
+  ],
+  "academyK6": [
+   "Code City — build a city by coding",
+   "ScratchJr — first coding, ages 5-7, drag and drop",
+   "CodeCombat — learn real code by playing a game",
+   "Roblox Obby — build your own obstacle course",
+   "Angry Birds coding — puzzles that teach logic step by step",
+   "Python for beginners — see 'python' below, K-6 basics only"
+  ],
+  "japaneseCommon": [
+   [
+    "yes",
+    "はい (hai)"
+   ],
+   [
+    "no",
+    "いいえ (iie)"
+   ],
+   [
+    "please",
+    "おねがいします (onegai shimasu)"
+   ],
+   [
+    "excuse me / sorry",
+    "すみません (sumimasen)"
+   ],
+   [
+    "thank you",
+    "ありがとう (arigatou)"
+   ],
+   [
+    "good morning",
+    "おはよう (ohayou)"
+   ],
+   [
+    "goodbye",
+    "さようなら (sayounara)"
+   ],
+   [
+    "water",
+    "みず (mizu)"
+   ],
+   [
+    "food / rice",
+    "ごはん (gohan)"
+   ],
+   [
+    "friend",
+    "ともだち (tomodachi)"
+   ],
+   [
+    "family",
+    "かぞく (kazoku)"
+   ],
+   [
+    "school",
+    "がっこう (gakkou)"
+   ],
+   [
+    "book",
+    "ほん (hon)"
+   ],
+   [
+    "cat",
+    "ねこ (neko)"
+   ],
+   [
+    "dog",
+    "いぬ (inu)"
+   ],
+   [
+    "big",
+    "おおきい (ookii)"
+   ],
+   [
+    "small",
+    "ちいさい (chiisai)"
+   ],
+   [
+    "beautiful",
+    "きれい (kirei)"
+   ]
+  ],
+  "pythonBeginner": {
+   "title": "Python for beginners — K-6 basics only",
+   "note": "Annie is NOT a Python coach. This is the very first step only — if you want to go further, a grown-up can help you find a real coding course. Keep it code-free most of the time: build first, code second.",
+   "steps": [
+    {
+     "name": "print — say hello",
+     "code": "print(\"Hello, world!\")",
+     "what": "print shows words on the screen. The words go inside the quotes."
+    },
+    {
+     "name": "string — words",
+     "code": "name = \"Lotus\"",
+     "what": "A string is words inside quotes. A variable (like name) is a labelled box that holds it."
+    },
+    {
+     "name": "number — counting",
+     "code": "age = 7\nprint(age + 1)",
+     "what": "A number has no quotes. You can add, subtract, and count with it."
+    },
+    {
+     "name": "boolean — true or false",
+     "code": "is_sunny = True\nprint(is_sunny)",
+     "what": "A boolean is only ever True or False. It answers a yes-or-no question."
+    },
+    {
+     "name": "variable — a labelled box",
+     "code": "colour = \"purple\"\nprint(colour)",
+     "what": "A variable stores one thing so you can use it again later. Change the box, change the answer."
+    }
+   ]
+  }
+ },
+ "PAYWALL": {
+  "ENABLED": false,
+  "MONTHLY_PRICE": "$9.99/mo",
+  "ANNUAL_PRICE": "$99.99/yr",
+  "MONTHLY_URL": "",
+  "ANNUAL_URL": "",
+  "ACCESS_CODE": "",
+  "FREE_PREVIEW": "one free lab"
+ },
+ "FEELINGS": {
+  "happy": "Happy! Lovely. What made today a happy one — and can we bottle a little of it for tomorrow?",
+  "calm": "Calm. Good. Let's keep it — take one slow breath with me: in for 4, out for 6. How does the air feel now?",
+  "stormy": "Stormy. Thank you for saying it — that is brave. Feelings are information, not problems. Want to try Rainbow Breath with me? Breathe in while you trace a rainbow up, breathe out as you trace it down. Three times, slowly.",
+  "frustrated": "Frustrated. I hear you. When something falls apart, scientists call that data. What is one small thing we could change and try again?",
+  "proud": "Proud! Yes! Tell me what you did — I want to hear the whole story."
+ },
+ "SAT": {
+  "question": "Challenge time! Solve: x squared minus 5x plus 6 equals 0. Hint: find two numbers that multiply to 6 and add to 5. What are they — and what is x?",
+  "correct": "Yes! x = 2 and x = 3 — because 2 times 3 is 6 and 2 plus 3 is 5. That is exactly how Annie solved it in her test: two numbers that multiply to 6 and add to 5. Brilliant!",
+  "hint": "Good try — think again. Two numbers that multiply to 6 and add to 5… one of them is 2. What is the other?"
+ },
+ "NOTES": {
+  "hindi_labs": "Week 3 Hindi activities aren't built yet — but we can count, learn words, and quiz in Hindi right now."
+ }
+}
