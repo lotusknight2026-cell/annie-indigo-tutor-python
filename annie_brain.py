@@ -70,8 +70,12 @@ class AnnieBrain:
                 timeout=30,
             )
             data = resp.json()
+            if resp.status_code != 200:
+                print("LLM error", resp.status_code, str(data)[:400], flush=True)
+                raise RuntimeError("llm")
             text = data["choices"][0]["message"]["content"].strip()
-        except Exception:
+        except Exception as e:
+            print("LLM exception", repr(e), flush=True)
             text = "I am thinking so hard my circuits wiggled. Say that one more time for me?"
 
         history.append({"role": "assistant", "content": text})
