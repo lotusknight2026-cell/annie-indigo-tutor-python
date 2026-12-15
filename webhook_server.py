@@ -191,7 +191,7 @@ def webhook():
     if data.get("object") != "page":
         return "ok", 200
     for entry in data.get("entry", []):
-        for event in entry.get("messaging", []):
+        for event in entry.get("messaging", []) + entry.get("standby", []):
             psid = event.get("sender", {}).get("id")
             if not psid:
                 continue
