@@ -1,10 +1,6 @@
-# Annie Indigo — full Python tutor (all 22 labs, 6 languages)
-# Install: pip install -r requirements.txt
-# Run:    streamlit run app.py
 streamlit==1.68.0
 edge-tts>=7.0
-# websockets is only needed to REGENERATE the audio files in a sandbox
-# whose egress proxy strips the `Connection: upgrade` header (see
-# synthesize_ws.py). The app itself plays pre-recorded MP3s and does
-# not need it at runtime.
 websockets==17.4
+flask
+requests
+gunicorn
