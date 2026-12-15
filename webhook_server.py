@@ -30,6 +30,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import tempfile
 import threading
 
@@ -133,7 +134,9 @@ def send_voice(psid, text):
     try:
         import edge_tts
         path = tempfile.mktemp(suffix=".mp3")
-        asyncio.run(edge_tts.Communicate(text[:600], "en-US-AriaNeural").save(path))
+        spoken = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]", " ", text)
+        spoken = re.sub(r"\s+", " ", spoken).strip()
+        asyncio.run(edge_tts.Communicate(spoken[:600], "en-US-AriaNeural").save(path))
         with open(path, "rb") as f:
             resp = requests.post(
                 SEND_API,
