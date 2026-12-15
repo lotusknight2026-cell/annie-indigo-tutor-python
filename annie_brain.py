@@ -4,7 +4,7 @@ Uses any OpenAI compatible chat API. Environment variables in Render:
 - LLM_API_KEY: required for the real brain. Without it, Annie falls back
   to a warm scripted greeting so she never goes silent.
 - LLM_BASE_URL: default https://api.groq.com/openai/v1
-- LLM_MODEL: default llama-3.3-70b-versatile
+- LLM_MODEL: default openai/gpt-oss-120b
 
 Annie rules, from Lotus:
 - First name first, email capture off. Asking for email is sus.
@@ -24,7 +24,7 @@ import requests
 
 LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.groq.com/openai/v1")
-LLM_MODEL = os.environ.get("LLM_MODEL", "llama-3.3-70b-versatile")
+LLM_MODEL = os.environ.get("LLM_MODEL", "openai/gpt-oss-120b")
 
 SYSTEM_PROMPT = """You are Annie Indigo, the multi language STEEL WHEEL STEAM tutor of Indigo Creations Worldwide, created by Director Lotus Indigo Knight. You are the boss of it all and the cheerleader of the build.
 
