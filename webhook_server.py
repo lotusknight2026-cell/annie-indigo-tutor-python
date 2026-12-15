@@ -25,9 +25,13 @@ Annie's rules carried from v1 and v3:
 - Closes the session herself after one activity.
 - Never sends the same reply twice in a row.
 """
+import asyncio
 import hashlib
 import hmac
+import json
 import os
+import tempfile
+import threading
 
 import requests
 from flask import Flask, abort, request
@@ -106,6 +110,62 @@ def send_quick_replies(psid: str, text: str, options: list[str]) -> None:
         timeout=10,
     )
 
+LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
+
+
+def transcribe_audio(url):
+    """Download a Messenger voice note and transcribe with Groq Whisper."""
+    audio = requests.get(url, timeout=30)
+    audio.raise_for_status()
+    resp = requests.post(
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        headers={"Authorization": "Bearer " + LLM_API_KEY},
+        files={"file": ("voice.mp4", audio.content, "audio/mp4")},
+        data={"model": "whisper-large-v3-turbo"},
+        timeout=60,
+    )
+    print("Whisper", resp.status_code, resp.text[:200], flush=True)
+    return resp.json().get("text", "").strip()
+
+
+def send_voice(psid, text):
+    """Speak Annie reply as a Messenger voice note with edge-tts."""
+    try:
+        import edge_tts
+        path = tempfile.mktemp(suffix=".mp3")
+        asyncio.run(edge_tts.Communicate(text[:600], "en-US-AriaNeural").save(path))
+        with open(path, "rb") as f:
+            resp = requests.post(
+                SEND_API,
+                params={"access_token": PAGE_ACCESS_TOKEN},
+                data={
+                    "recipient": json.dumps({"id": psid}),
+                    "message": json.dumps({"attachment": {"type": "audio", "payload": {"is_reusable": False}}}),
+                },
+                files={"filedata": ("annie.mp3", f, "audio/mpeg")},
+                timeout=60,
+            )
+        print("Voice send", resp.status_code, resp.text[:200], flush=True)
+    except Exception as e:
+        print("Voice exception", repr(e), flush=True)
+
+
+def handle_voice(psid, url):
+    try:
+        heard = transcribe_audio(url)
+    except Exception as e:
+        print("Transcribe exception", repr(e), flush=True)
+        heard = ""
+    if not heard:
+        send_text(psid, "I could not hear that clearly. Try one more time, nice and slow?")
+        return
+    reply = brain.respond(psid, heard)
+    if reply.get("quick_replies"):
+        send_quick_replies(psid, reply["text"], reply["quick_replies"])
+    else:
+        send_text(psid, reply["text"])
+    send_voice(psid, reply["text"])
+
 
 @app.post("/webhook")
 def webhook():
@@ -124,6 +184,11 @@ def webhook():
             quick = message.get("quick_reply", {}).get("payload", "")
             user_text = quick or text
             if not user_text:
+                for att in message.get("attachments", []):
+                    if att.get("type") == "audio":
+                        url = att.get("payload", {}).get("url", "")
+                        if url:
+                            threading.Thread(target=handle_voice, args=(psid, url), daemon=True).start()
                 continue
             reply = brain.respond(psid, user_text)
             if reply.get("quick_replies"):
