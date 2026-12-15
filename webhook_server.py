@@ -136,7 +136,20 @@ def send_voice(psid, text):
         path = tempfile.mktemp(suffix=".mp3")
         spoken = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]", " ", text)
         spoken = re.sub(r"\s+", " ", spoken).strip()
-        asyncio.run(edge_tts.Communicate(spoken[:600], "en-US-AriaNeural").save(path))
+        if not spoken:
+            return
+        voice = "en-US-AriaNeural"
+        if re.search(r"[\u3040-\u30ff]", spoken):
+            voice = "ja-JP-NanamiNeural"
+        elif re.search(r"[\u4e00-\u9fff]", spoken):
+            voice = "zh-CN-XiaoxiaoNeural"
+        elif re.search(r"[\u0900-\u097f]", spoken):
+            voice = "hi-IN-SwaraNeural"
+        elif re.search(r"[\u0400-\u04ff]", spoken):
+            voice = "ru-RU-SvetlanaNeural"
+        elif re.search(r"[\u0600-\u06ff]", spoken):
+            voice = "ar-SA-ZariyahNeural"
+        asyncio.run(edge_tts.Communicate(spoken[:600], voice).save(path))
         with open(path, "rb") as f:
             resp = requests.post(
                 SEND_API,
