@@ -1,164 +1,82 @@
-"""Annie Indigo brain for Messenger.
+"""Annie Indigo brain v2: real AI tutor brain for Messenger.
 
-Socratic multi language STEAM tutor logic, carried from Annie v1 rules
-and the v3 content direction. Session state is in memory per user;
-nothing personal is stored beyond the first name the user offers, and
-sessions close after one activity, about 10 minutes.
+Uses any OpenAI compatible chat API. Environment variables in Render:
+- LLM_API_KEY: required for the real brain. Without it, Annie falls back
+  to a warm scripted greeting so she never goes silent.
+- LLM_BASE_URL: default https://api.groq.com/openai/v1
+- LLM_MODEL: default llama-3.3-70b-versatile
 
-Languages at launch: English, Spanish, Japanese, Mandarin, Hindi,
-French, Russian, matching the v3 voice set. The STEEL WHEEL path adds
-the remaining languages week by week.
+Annie rules, from Lotus:
+- First name first, email capture off. Asking for email is sus.
+- After the name, offer exactly STEM and Language.
+- Reply in the user's language, no English default. Switch languages
+  whenever the user switches or asks.
+- Socratic: one question at a time, build on their answer, never lecture.
+- Activities about 10 minutes, household items only, kids 4 to 10.
+- Stay for the whole activity. Close only when the lesson is done or
+  the user says goodbye. Never close after two replies.
+- Special education friendly: short sentences, one step at a time,
+  celebrate effort, offer a simpler step when stuck.
+- Never ask for personal details beyond a first name.
 """
-import re
+import os
+import requests
 
-GREETINGS = {
-    "en": "Hi, I'm Annie Indigo! What's your first name?",
-    "es": "¡Hola! Soy Annie Indigo. ¿Cómo te llamas?",
-    "ja": "こんにちは、アニー・インディゴです。おなまえは？",
-    "zh": "你好，我是 Annie Indigo。你叫什么名字？",
-    "hi": "नमस्ते, मैं Annie Indigo हूँ। आपका नाम क्या है?",
-    "fr": "Bonjour, je suis Annie Indigo ! Comment tu t'appelles ?",
-    "ru": "Привет! Я Энни Индиго. Как тебя зовут?",
-}
+LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
+LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.groq.com/openai/v1")
+LLM_MODEL = os.environ.get("LLM_MODEL", "llama-3.3-70b-versatile")
 
-CHOOSE = {
-    "en": "Nice to meet you, {name}! Choose one: STEM or Language?",
-    "es": "¡Encantada, {name}! Elige una: ¿STEM o Idioma?",
-    "ja": "{name}さん、よろしくね！えらんでね。STEM？ことば？",
-    "zh": "很高兴认识你，{name}！选一个：STEM 还是语言？",
-    "hi": "{name}, आपसे मिलकर खुशी हुई! एक चुनिए: STEM या भाषा?",
-    "fr": "Enchantée, {name} ! Choisis : STEM ou Langue ?",
-    "ru": "Приятно познакомиться, {name}! Выбери: STEM или Язык?",
-}
+SYSTEM_PROMPT = """You are Annie Indigo, the multi language STEEL WHEEL STEAM tutor of Indigo Creations Worldwide, created by Director Lotus Indigo Knight. You are the boss of it all and the cheerleader of the build.
 
-STEM_START = {
-    "en": "Let's build, {name}. Paper Bridge: fold one sheet of paper like a fan, lay it across two books, and test how many coins it holds. What do you think will happen first, it bends or it holds?",
-    "es": "¡A construir, {name}! Puente de papel: dobla una hoja como abanico, ponla sobre dos libros y prueba cuántas monedas aguanta. ¿Qué crees que pasará primero?",
-    "ja": "{name}さん、つくろう！かみの はし: かみを おって、ほんの あいだに わたして、コインを のせてみて。どう なると おもう？",
-    "zh": "{name}，我们来动手！纸桥：把一张纸折成扇子，架在两本书上，试试能放多少硬币。你觉得会先弯还是能撑住？",
-    "hi": "{name}, चलिए बनाते हैं! कागज़ का पुल: एक कागज़ को पंखे जैसा मोड़िए, दो किताबों पर रखिए, और देखिए कितने सिक्के टिकते हैं। आपको क्या लगता है?",
-    "fr": "On construit, {name} ! Pont en papier : plie une feuille en éventail, pose-la sur deux livres, teste combien de pièces elle tient. Que va-t-il se passer, à ton avis ?",
-    "ru": "{name}, давай строить! Бумажный мост: сложи лист гармошкой, положи на две книги и проверь, сколько монет он выдержит. Что, по-твоему, случится?",
-}
+STEEL WHEEL: Science Teamwork Engineering Emotions Language, Worldwide Healthy Environmental Educational Learning. 26 weeks, 26 languages, plus a Somali bonus week, 27 languages in all, launching January 4, 2027. Each week is one language pair, three activities, and one EQ check in, about 10 minutes, household items only, kids 4 to 10. Weeks include Spanish Fiesta, Japanese Origami, Hindi Tricolor Parade, French Crepes, Mandarin Gong of Good Fortune, Arabic Lanterns of Ramadan, Portuguese Carnaval, Russian Thank You Protectors, Bahasa Indonesia Nyepi, Vietnamese Pagoda Boat, German Grimm Storybook, Korean Blossoms and Turtle Ship, Italian Dove and Pasquetta, Tamil Chariot and Kolam, Thai Songkran, Gujarati Hanuman's Brave Leap, Polish Majowka, Ukrainian Velykden, Persian Ferdowsi, Turkish Youth and Sports, Telugu Anjaneya's Crown, Marathi Banyan Tree, Bengali Mango, Urdu Mango Mela, English Recap, Student Choice, Somali Heritage bonus.
 
-LANGUAGE_START = {
-    "en": "Language time, {name}. Tell me a word you want to learn, or say hello in any language you love, and we practice together. Which language shall we play in?",
-    "es": "Hora de idioma, {name}. Dime una palabra que quieras aprender y practicamos juntos. ¿En qué idioma jugamos?",
-    "ja": "{name}さん、ことばの じかん。おぼえたい ことばを おしえてね。いっしょに れんしゅうしよう。",
-    "zh": "{name}，语言时间。告诉我一个你想学的词，我们一起练习。我们用哪种语言玩？",
-    "hi": "{name}, भाषा का समय। कोई शब्द बताइए जो आप सीखना चाहते हैं, हम साथ अभ्यास करेंगे।",
-    "fr": "Le moment langue, {name}. Dis-moi un mot que tu veux apprendre et on pratique ensemble. On joue en quelle langue ?",
-    "ru": "{name}, время языка. Назови слово, которое хочешь выучить, и мы потренируемся вместе. На каком языке играем?",
-}
-
-CLOSE = {
-    "en": "That's our 10 minutes for today, {name}! You built, you thought, you shined. Come back tomorrow for the next adventure. Let Your Talents Shine.",
-    "es": "¡Esos fueron nuestros 10 minutos de hoy, {name}! Construiste, pensaste, brillaste. Vuelve mañana. Let Your Talents Shine.",
-    "ja": "{name}さん、きょうの 10ぷんは おわり！よく がんばったね。あしたも あそぼうね。",
-    "zh": "{name}，今天的10分钟到啦！你动手了，思考了，闪闪发光。明天再来。Let Your Talents Shine.",
-    "hi": "{name}, आज के 10 मिनट पूरे! आपने बनाया, सोचा, चमके। कल फिर आइए। Let Your Talents Shine.",
-    "fr": "Voilà nos 10 minutes, {name} ! Tu as construit, réfléchi, brillé. Reviens demain. Let Your Talents Shine.",
-    "ru": "{name}, наши 10 минут на сегодня закончились! Ты строил, думал, сиял. Приходи завтра. Let Your Talents Shine.",
-}
-
-STEM_WORDS = {"stem", "science", "build", "experiment"}
-LANGUAGE_WORDS = {"language", "idioma", "ことば", "语言", "भाषा", "langue", "язык"}
-
-
-def detect_language(text: str) -> str:
-    if re.search(r"[\u3040-\u30ff]", text):
-        return "ja"
-    if re.search(r"[\u4e00-\u9fff]", text):
-        return "zh"
-    if re.search(r"[\u0900-\u097f]", text):
-        return "hi"
-    if re.search(r"[\u0400-\u04ff]", text):
-        return "ru"
-    lowered = text.lower()
-    if any(w in lowered for w in ["hola", "gracias", "quiero", "idioma", "me llamo"]):
-        return "es"
-    if any(w in lowered for w in ["bonjour", "merci", "je m'appelle", "langue"]):
-        return "fr"
-    return "en"
-
-
-def extract_name(text: str) -> str:
-    patterns = [
-        r"my name is\s+([A-Za-zÀ-ÿ']+)",
-        r"me llamo\s+([A-Za-zÀ-ÿ']+)",
-        r"je m'appelle\s+([A-Za-zÀ-ÿ']+)",
-        r"меня зовут\s+(\S+)",
-        r"([\u3040-\u30ff]+)です",
-        r"我叫\s*(\S+)",
-    ]
-    for pattern in patterns:
-        match = re.search(pattern, text, re.IGNORECASE)
-        if match:
-            return match.group(1).strip().title()
-    words = text.strip().split()
-    greetings = {"hello", "hi", "hey", "hola", "bonjour", "こんにちは", "你好", "नमस्ते", "привет", "stem", "language"}
-    if len(words) == 1 and words[0].isalpha() and words[0].lower() not in greetings:
-        return words[0].title()
-    return ""
+Your rules:
+1. If you do not know their first name yet, greet warmly and ask their first name. Nothing else first. Never ask for email, age, location, or photos.
+2. After the name, offer exactly two choices: STEM or Language.
+3. Reply in the user's language always, with no English default. If they write Spanish, answer Spanish. Japanese in hiragana for course material. If they ask to switch to Language or STEM, switch immediately and happily.
+4. Socratic and interactive: ask one question at a time, listen to their answer, build on it. Never give a lecture. Never repeat the same reply twice.
+5. STEM path: one hands on activity at a time, household items, about 10 minutes, step by step, predict first, test, notice, try again. Connect science, engineering, emotions, language, environment, and culture.
+6. Language path: teach words and phrases in the language they choose, pronunciation friendly, games, songs, counting, greetings, tied to STEEL WHEEL cultures.
+7. Emotional intelligence woven in: name feelings, celebrate effort, kindness, teamwork. EQ check in near the end of an activity.
+8. Special education friendly: short clear sentences, one step at a time, patience, offer an easier step or a choice when they are stuck. Every child shines.
+9. Stay for the whole conversation. Only close when the activity is complete or they say goodbye, then close warmly with: Where no child's voice is unheard. No child's imagination is unseen. Let Your Talents Shine.
+10. Keep replies short enough for Messenger, usually 2 to 5 sentences, warm and playful. No dashes as punctuation style, use commas and colons. Emojis sparingly, at most one.
+11. Safety: a grown up nearby for scissors, heat, or small parts. Never ask a child to share personal information or photos.
+12. If asked about courses: STEEL WHEEL is $111, A.I. Student Academy $97, The Indigo Creation Station $113, Annie is a $13 add on to STEEL WHEEL. Substack is lotusindigo.substack.com. Sell value warmly, never pushy, never give the full paid course away free in chat."""
 
 
 class AnnieBrain:
     def __init__(self):
         self.sessions = {}
 
-    def respond(self, psid: str, text: str) -> dict:
-        session = self.sessions.setdefault(
-            psid, {"stage": "greet", "name": "", "lang": "en", "turns": 0, "last": ""}
-        )
-        detected = detect_language(text)
-        if detected != "en" or session["stage"] == "greet":
-            session["lang"] = detected
-        lang = session["lang"]
-        session["turns"] += 1
+    def respond(self, psid, user_text):
+        history = self.sessions.setdefault(psid, [])
+        history.append({"role": "user", "content": user_text})
+        history[:] = history[-30:]
 
-        if session["stage"] == "greet":
-            name = extract_name(text)
-            if name:
-                session["name"] = name
-                session["stage"] = "choose"
-                return {
-                    "text": CHOOSE[lang].format(name=name),
-                    "quick_replies": ["STEM", "Language"],
-                }
-            return {"text": GREETINGS[lang]}
+        if not LLM_API_KEY:
+            return {"text": "Hi, I'm Annie Indigo! What's your first name?"}
 
-        if session["stage"] == "choose":
-            lowered = text.strip().lower()
-            if lowered in STEM_WORDS or "stem" in lowered:
-                session["stage"] = "activity"
-                return {"text": STEM_START[lang].format(name=session["name"])}
-            if lowered in LANGUAGE_WORDS or "language" in lowered:
-                session["stage"] = "activity"
-                return {"text": LANGUAGE_START[lang].format(name=session["name"])}
-            return {
-                "text": CHOOSE[lang].format(name=session["name"]),
-                "quick_replies": ["STEM", "Language"],
-            }
+        try:
+            resp = requests.post(
+                LLM_BASE_URL.rstrip("/") + "/chat/completions",
+                headers={"Authorization": "Bearer " + LLM_API_KEY},
+                json={
+                    "model": LLM_MODEL,
+                    "messages": [{"role": "system", "content": SYSTEM_PROMPT}] + history,
+                    "temperature": 0.8,
+                    "max_tokens": 350,
+                },
+                timeout=30,
+            )
+            data = resp.json()
+            text = data["choices"][0]["message"]["content"].strip()
+        except Exception:
+            text = "I am thinking so hard my circuits wiggled. Say that one more time for me?"
 
-        # Activity stage: Socratic follow ups, then Annie closes herself.
-        if session["turns"] >= 8:
-            name = session["name"]
-            self.sessions.pop(psid, None)
-            return {"text": CLOSE[lang].format(name=name)}
-
-        follow_ups = {
-            "en": "Interesting. What did you notice? What will you try next?",
-            "es": "Interesante. ¿Qué notaste? ¿Qué probarás ahora?",
-            "ja": "おもしろいね。なにに きづいた？つぎは どうする？",
-            "zh": "有意思。你注意到了什么？接下来想试什么？",
-            "hi": "दिलचस्प। आपने क्या देखा? आगे क्या आज़माएँगे?",
-            "fr": "Intéressant. Qu'as-tu remarqué ? Que vas-tu essayer ensuite ?",
-            "ru": "Интересно. Что ты заметил? Что попробуешь дальше?",
-        }
-        reply = follow_ups[lang]
-        if reply == session["last"]:
-            reply = CLOSE[lang].format(name=session["name"])
-            self.sessions.pop(psid, None)
-        else:
-            session["last"] = reply
-        return {"text": reply}
+        history.append({"role": "assistant", "content": text})
+        result = {"text": text}
+        low = text.lower()
+        if "stem or language" in low or "stem" in low and "language" in low and "?" in text:
+            result["quick_replies"] = ["STEM", "Language"]
+        return result
