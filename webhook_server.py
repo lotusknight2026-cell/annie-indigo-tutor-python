@@ -72,7 +72,7 @@ def send_text(psid: str, text: str) -> None:
     if not PAGE_ACCESS_TOKEN:
         app.logger.warning("PAGE_ACCESS_TOKEN not set, reply not sent: %s", text)
         return
-    requests.post(
+    resp = requests.post(
         SEND_API,
         params={"access_token": PAGE_ACCESS_TOKEN},
         json={
@@ -82,13 +82,14 @@ def send_text(psid: str, text: str) -> None:
         },
         timeout=10,
     )
+    app.logger.warning("Send API %s: %s", resp.status_code, resp.text[:300])
 
 
 def send_quick_replies(psid: str, text: str, options: list[str]) -> None:
     if not PAGE_ACCESS_TOKEN:
         app.logger.warning("PAGE_ACCESS_TOKEN not set, quick replies not sent")
         return
-    requests.post(
+    resp = requests.post(
         SEND_API,
         params={"access_token": PAGE_ACCESS_TOKEN},
         json={
