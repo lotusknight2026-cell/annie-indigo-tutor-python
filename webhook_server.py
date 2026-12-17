@@ -277,6 +277,7 @@ TEST_PAGE = r"""<!doctype html>
       let sessionId = makeSessionId();
       let sessionState = "";
       let busy = false;
+      let closed = false;
       let recorder = null;
       let recordingStream = null;
       let audioChunks = [];
@@ -300,13 +301,14 @@ TEST_PAGE = r"""<!doctype html>
 
       function setBusy(value) {
         busy = value;
-        sendButton.disabled = value;
-        input.disabled = value;
+        const locked = value || closed;
+        sendButton.disabled = locked;
+        input.disabled = locked;
         quick.querySelectorAll("button").forEach((button) => {
-          button.disabled = value || button.dataset.ready !== "true";
+          button.disabled = locked || button.dataset.ready !== "true";
         });
         if (!recorder || recorder.state !== "recording") {
-          voiceButton.disabled = value;
+          voiceButton.disabled = locked;
         }
       }
 
@@ -321,7 +323,7 @@ TEST_PAGE = r"""<!doctype html>
           button.textContent = choice;
           button.dataset.choice = choice;
           button.dataset.ready = Array.isArray(buttons) && buttons.length ? "true" : "false";
-          button.disabled = busy || button.dataset.ready !== "true";
+          button.disabled = busy || closed || button.dataset.ready !== "true";
           button.addEventListener("click", () => sendMessage(choice));
           quick.appendChild(button);
         });
@@ -356,22 +358,18 @@ TEST_PAGE = r"""<!doctype html>
 
       function handleReply(data) {
         if (data.session_state) sessionState = data.session_state;
+        closed = Boolean(data.closed);
         if (data.text) addMessage(data.text, "annie");
         showButtons(data.buttons);
         updateStatus(data);
-        input.placeholder = data.closed
+        input.placeholder = closed
           ? "Start a new session to build again"
           : "Type your message";
-        if (data.closed) {
-          input.disabled = true;
-          sendButton.disabled = true;
-          voiceButton.disabled = true;
-        }
       }
 
       async function sendMessage(message) {
         const clean = String(message || "").trim();
-        if (!clean || busy) return;
+        if (!clean || busy || closed) return;
         addMessage(clean, "user");
         input.value = "";
         setBusy(true);
@@ -398,8 +396,11 @@ TEST_PAGE = r"""<!doctype html>
           addMessage("The connection paused. Check your signal and try again.", "system");
           status.textContent = "Ready to try again.";
         } finally {
-          if (!input.disabled || !sendButton.disabled) setBusy(false);
-          if (!input.disabled) input.focus({preventScroll: true});
+          // Always clear busy; setBusy keeps controls locked only when
+          // the session is closed. Checking input.disabled here would
+          // never re-enable, since setBusy(true) disabled it.
+          setBusy(false);
+          if (!closed) input.focus({preventScroll: true});
         }
       }
 
@@ -413,6 +414,7 @@ TEST_PAGE = r"""<!doctype html>
         sessionId = makeSessionId();
         sessionState = "";
         busy = false;
+        closed = false;
         log.replaceChildren();
         input.disabled = false;
         sendButton.disabled = false;
@@ -460,7 +462,7 @@ TEST_PAGE = r"""<!doctype html>
           addMessage("Voice paused. You can keep building by typing.", "system");
           status.textContent = "Ready to type.";
         } finally {
-          if (!input.disabled || !sendButton.disabled) setBusy(false);
+          setBusy(false);
         }
       }
 
@@ -471,7 +473,7 @@ TEST_PAGE = r"""<!doctype html>
             recorder.stop();
             return;
           }
-          if (busy) return;
+          if (busy || closed) return;
           try {
             recordingStream = await navigator.mediaDevices.getUserMedia({audio: true});
             audioChunks = [];
