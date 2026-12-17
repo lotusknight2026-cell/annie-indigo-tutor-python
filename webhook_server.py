@@ -523,7 +523,7 @@ def _state_secret():
 
 def encode_session_state(sess):
     raw = json.dumps({k: sess.get(k) for k in
-                      ("stage", "name", "path", "started", "warned")},
+                      ("stage", "name", "path", "language", "started", "warned")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -552,6 +552,59 @@ PRICING_ANSWER = (
     "STEEL WHEEL is $111, A.I. Student Academy is $97, Family is $297 founding, "
     "Teacher is $747 founding, and the Founding Pilot School is $2,997 credited "
     "toward a School License. What would you like to build next?")
+
+
+
+# Deterministic starters: the path choice and first language pick never
+# go to the LLM. On a fresh Render worker the brain history is empty,
+# so the model (or its empty reply fallback) intermittently re-greeted
+# and asked the first name again after STEM or Language was clicked.
+PATH_REPLIES = {
+    "STEM": ("Great choice, {name}. STEM it is. What shall we build "
+             "first, a paper bridge, a paper airplane, or a tower that "
+             "stands tall?"),
+    "Language": ("Great choice, {name}. Language it is. Which language "
+                 "shall we start with, Spanish, Japanese, French, or "
+                 "another STEEL WHEEL language?"),
+}
+
+LANGUAGE_STARTERS = {
+    "spanish": ("\u00a1Hola, {name}! Spanish it is. Hola means hello. "
+                "Can you say hola back to me?"),
+    "french": ("Bonjour, {name}! French it is. Bonjour means hello. "
+               "Can you say bonjour back to me?"),
+    "japanese": ("\u3053\u3093\u306b\u3061\u306f, {name}! Japanese it is. "
+                 "That greeting sounds like konnichiwa. Can you say it "
+                 "back to me?"),
+    "mandarin": ("\u4f60\u597d, {name}! Mandarin it is. "
+                 "N\u01d0 h\u01ceo means hello. Can you say it back to me?"),
+    "chinese": ("\u4f60\u597d, {name}! Mandarin it is. "
+                "N\u01d0 h\u01ceo means hello. Can you say it back to me?"),
+    "somali": ("Salaam, {name}! Somali it is. Salaam is a warm hello. "
+               "Can you say salaam back to me?"),
+    "hindi": ("Namaste, {name}! Hindi it is. Namaste is a warm hello. "
+              "Can you say namaste back to me?"),
+    "arabic": ("Marhaba, {name}! Arabic it is. Marhaba means hello. "
+               "Can you say marhaba back to me?"),
+    "german": ("Hallo, {name}! German it is. Hallo means hello. "
+               "Can you say hallo back to me?"),
+    "italian": ("Ciao, {name}! Italian it is. Ciao means hello. "
+                "Can you say ciao back to me?"),
+    "portuguese": ("Ol\u00e1, {name}! Portuguese it is. "
+                   "Ol\u00e1 means hello. Can you say it back to me?"),
+    "russian": ("Privet, {name}! Russian it is. Privet means hello. "
+                "Can you say privet back to me?"),
+    "korean": ("Annyeong, {name}! Korean it is. Annyeong means hello. "
+               "Can you say annyeong back to me?"),
+}
+
+_NAME_ASK_MARKERS = ("first name", "what's your name", "what is your name",
+                     "whats your name", "your name?")
+
+
+def _is_name_ask(text):
+    low = (text or "").lower()
+    return any(marker in low for marker in _NAME_ASK_MARKERS)
 
 
 class AnnieService:
@@ -621,6 +674,7 @@ class AnnieService:
                 # to a different worker with empty in memory sessions.
                 sess = {"stage": restored["stage"], "name": restored.get("name"),
                         "path": restored.get("path"),
+                        "language": restored.get("language"),
                         "started": restored.get("started"),
                         "warned": bool(restored.get("warned")), "last": now}
             if sess and now - sess.get("last", now) > IDLE_SECONDS:
@@ -628,9 +682,12 @@ class AnnieService:
                 sess = None
             if sess is None:
                 sess = {"stage": "awaiting_name", "name": None, "path": None,
+                        "language": None,
                         "started": None, "last": now, "warned": False}
             sess["last"] = now
             self.sessions[session_id] = sess
+
+        just_chose_path = None
 
         def payload(text, buttons=None, remaining=None, closed=False):
             minutes_left = None
@@ -678,7 +735,7 @@ class AnnieService:
             sess["path"] = path
             if not sess.get("started"):
                 sess["started"] = now
-            message = f"My name is {sess['name']}. I choose {path}."
+            just_chose_path = path
 
         # Active session: timer first, then caps, then brain.
         if sess["started"] and now - sess["started"] >= SESSION_SECONDS:
@@ -712,13 +769,35 @@ class AnnieService:
         if monthly_cap is not None:
             monthly_used = self.store.increment(code_key, month)
         low = message.lower()
-        if any(k in low for k in ("price", "pricing", "cost", "how much")):
+        if just_chose_path:
+            # Deterministic: zero LLM spend, no greeting reset possible.
+            reply = {"text": PATH_REPLIES[just_chose_path].format(
+                name=sess["name"]), "quick_replies": []}
+        elif any(k in low for k in ("price", "pricing", "cost", "how much")):
             reply = {"text": PRICING_ANSWER, "quick_replies": []}
+        elif (sess.get("path") == "Language" and not sess.get("language")
+              and any(lang in low for lang in LANGUAGE_STARTERS)):
+            lang = next(lang for lang in LANGUAGE_STARTERS if lang in low)
+            sess["language"] = "Mandarin" if lang == "chinese" else lang.title()
+            reply = {"text": LANGUAGE_STARTERS[lang].format(
+                name=sess["name"]), "quick_replies": []}
         else:
+            lang_note = (f" Chosen language is {sess['language']}, reply "
+                         f"in {sess['language']} unless they switch."
+                         if sess.get("language") else "")
             context = (f"[Session context: first name is {sess.get('name')}, "
-                       f"chosen path is {sess.get('path')}. Never ask for "
-                       f"the first name or path again.] {message}")
+                       f"chosen path is {sess.get('path')}.{lang_note} "
+                       f"Never ask for the first name or path again.] "
+                       f"{message}")
             reply = self.brain.respond(session_id, context)
+            if _is_name_ask(reply["text"]):
+                # LLM drift or empty reply fallback on a fresh worker:
+                # never re-ask a known name mid session.
+                log.info("chat name_ask_guard lane=%s count=1", lane)
+                reply = {"text": (
+                    f"I remember you, {sess['name']}. We chose "
+                    f"{sess.get('path')}. What did you notice, and what "
+                    "shall we try next?"), "quick_replies": []}
         text = reply["text"]
         if (sess["started"] and not sess["warned"]
                 and now - sess["started"] >= WARN_SECONDS):
@@ -730,8 +809,7 @@ class AnnieService:
         elif lane == "demo":
             remaining = max(0, daily_cap - daily_used - 1)
         log.info("chat ok lane=%s count=1", lane)
-        return 200, payload(text, buttons=reply.get("quick_replies"),
-                            remaining=remaining)
+        return 200, payload(text, buttons=[], remaining=remaining)
 
 
 def create_app(service=None, transcribe_fn=None, synthesize_fn=None):

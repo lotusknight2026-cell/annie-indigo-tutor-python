@@ -88,7 +88,7 @@ class AnnieBrain:
             text, usage = None, {}
         if not text:
             text = "Hi, I'm Annie Indigo! What's your first name?"
-            if len(history) > 1:
+            if len(history) > 1 or "first name is" in user_text:
                 text = ("I am thinking so hard my circuits wiggled. "
                         "Say that one more time for me?")
         else:
