@@ -1,218 +1,841 @@
-"""Annie Indigo Messenger webhook server.
+"""Annie Indigo standalone server: website chat, voice, Messenger porch.
 
-Meta Messenger Platform direct connection for Annie Indigo, the multi
-language STEEL WHEEL STEAM tutor of Indigo Creations Worldwide.
+Endpoints:
+- GET  /         mobile friendly Annie test chat page
+- GET  /health   uptime check
+- POST /chat     website chat {session_id, access_code, message}
+- POST /voice    multipart audio + session_id + access_code
+- GET  /webhook  Meta verification handshake
+- POST /webhook  Messenger events, same brain and caps
 
-How it works:
-- GET  /webhook  : Meta verification handshake (hub.challenge).
-- POST /webhook  : incoming Messenger events. Each text message goes to
-  Annie's brain (annie_brain.py) and the reply is sent back through the
-  Messenger Send API with the Page Access Token.
-- GET  /health   : uptime check for Render.
+Environment variables, set in Render, never in code:
+LLM_API_KEY, LLM_BASE_URL, LLM_MODEL, PAGE_ACCESS_TOKEN, VERIFY_TOKEN,
+APP_SECRET, DATABASE_URL, ANNIE_ACCESS_CODES, ANNIE_CORS_ORIGINS,
+ANNIE_RATE_LIMIT_PER_MINUTE.
 
-Environment variables (set in Render, never in code):
-- PAGE_ACCESS_TOKEN : token from the Meta developer app.
-- VERIFY_TOKEN      : any secret string Lotus chooses, entered in both
-                      the Meta app webhook settings and Render.
-- APP_SECRET        : optional, for X-Hub-Signature-256 verification.
-
-Annie's rules carried from v1 and v3:
-- Captures a first name first. Email capture stays off. Asking for
-  email at the start is sus.
-- Offers exactly STEM and Language after the name.
-- Replies in the user's language, no English default.
-- Activities about 10 minutes, household items only, Socratic.
-- Closes the session herself after one activity.
-- Never sends the same reply twice in a row.
+Rules enforced in code: first name first, email never asked, exactly
+STEM and Language after the name, lane caps checked before any Groq
+call, 10 minute session with 2 minute warning and mantra close,
+15 minute idle wipe, input capped 500 characters, logs counts only.
 """
-import asyncio
+import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
-import re
-import tempfile
 import threading
+import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import requests
-from flask import Flask, abort, request
+from flask import Flask, Response, abort, jsonify, request
 
-from annie_brain import AnnieBrain
+from annie_brain import MANTRA, AnnieBrain
+from counters import LANES, default_store, parse_access_codes
+import voice as voice_mod
 
-app = Flask(__name__)
-brain = AnnieBrain()
+logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("annie.server")
 
-PAGE_ACCESS_TOKEN = os.environ.get("PAGE_ACCESS_TOKEN", "")
-VERIFY_TOKEN = os.environ.get("VERIFY_TOKEN", "")
-APP_SECRET = os.environ.get("APP_SECRET", "")
 SEND_API = "https://graph.facebook.com/v21.0/me/messages"
+MAX_INPUT = 500
+SESSION_SECONDS = 600
+WARN_SECONDS = 480
+IDLE_SECONDS = 900
+TZ = ZoneInfo("America/Chicago")
+
+OVER_CAP = {
+    "demo": ("Our demo time is full for today. Come back tomorrow, or "
+             "join a Family, Teacher, or School lane to keep building."),
+    "family": ("Your Family lane has used its messages for this month. "
+               "It refills next month, or a Teacher lane gives more room."),
+    "teacher": ("Your classroom lane has used its messages for this month. "
+                "It refills next month, or a School lane pools more."),
+    "school": ("Your school pool has used its messages for this month. "
+               "It refills next month, or ask about a district pool."),
+    "district": "Your district pool is full for this month. It refills next month.",
+    "messenger": "Annie needs a rest for today. Come back tomorrow to build more.",
+}
+DAILY_FULL = ("That is a full day of building for one name. "
+              "Rest, show a grown up what you made, and come back tomorrow.")
+
+TEST_PAGE = r"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Annie Indigo Test Chat</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f4f1ff;
+      --card: #ffffff;
+      --ink: #241b4d;
+      --muted: #625a82;
+      --accent: #5b3df5;
+      --accent-ink: #ffffff;
+      --gold: #f2b705;
+      --line: #ddd5ff;
+      --annie: #eeeaff;
+      --user: #5b3df5;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #17122d;
+        --card: #241b45;
+        --ink: #f7f3ff;
+        --muted: #c9c0eb;
+        --accent: #8b73ff;
+        --accent-ink: #17122d;
+        --line: #4b3d82;
+        --annie: #332763;
+        --user: #8b73ff;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main {
+      width: min(100%, 760px);
+      min-height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background: var(--card);
+    }
+    header {
+      padding: max(18px, env(safe-area-inset-top)) 18px 14px;
+      border-bottom: 4px solid var(--gold);
+    }
+    h1 { margin: 0; font-size: clamp(1.65rem, 7vw, 2.4rem); line-height: 1.05; }
+    header p { margin: 7px 0 0; color: var(--muted); line-height: 1.4; }
+    .controls { padding: 12px 18px 0; }
+    details {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+    summary { cursor: pointer; font-weight: 700; min-height: 28px; }
+    label { display: block; font-weight: 700; margin: 10px 0 6px; }
+    input {
+      width: 100%;
+      min-height: 50px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 11px 13px;
+      background: var(--card);
+      color: var(--ink);
+      font: inherit;
+      font-size: 1rem;
+    }
+    input:focus, button:focus-visible, summary:focus-visible {
+      outline: 3px solid var(--gold);
+      outline-offset: 2px;
+    }
+    .hint, #status { color: var(--muted); font-size: .92rem; line-height: 1.4; }
+    .hint { margin: 7px 0 2px; }
+    #status { min-height: 1.3em; margin: 10px 18px 0; }
+    #log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .message {
+      max-width: min(88%, 560px);
+      padding: 11px 14px;
+      border-radius: 18px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .annie { align-self: flex-start; background: var(--annie); border-bottom-left-radius: 5px; }
+    .user { align-self: flex-end; background: var(--user); color: var(--accent-ink); border-bottom-right-radius: 5px; }
+    .system { align-self: center; color: var(--muted); font-size: .92rem; text-align: center; }
+    #quick {
+      display: flex;
+      gap: 10px;
+      padding: 0 18px 12px;
+    }
+    button {
+      border: 0;
+      border-radius: 999px;
+      min-height: 50px;
+      padding: 11px 18px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:disabled { cursor: not-allowed; opacity: .48; }
+    #quick button { flex: 1; font-size: 1.05rem; }
+    #quick button:last-child { background: var(--gold); color: #241b4d; }
+    form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 9px;
+      padding: 12px 18px max(14px, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--line);
+      background: var(--card);
+    }
+    form label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    #voice { background: var(--annie); color: var(--ink); }
+    #voice.recording { background: #c62828; color: #fff; }
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 0 18px 12px;
+      color: var(--muted);
+      font-size: .88rem;
+    }
+    #new-session {
+      min-height: 40px;
+      padding: 7px 13px;
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--line);
+    }
+    @media (max-width: 520px) {
+      form { grid-template-columns: minmax(0, 1fr) auto; }
+      #voice { grid-column: 1 / -1; order: 3; }
+      .message { max-width: 92%; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Annie Indigo</h1>
+      <p>Your STEEL WHEEL guide. First name only. No email, no student account.</p>
+    </header>
+
+    <section class="controls" aria-label="Access">
+      <details>
+        <summary>Access code, optional</summary>
+        <label for="access-code">Demo code or lane code</label>
+        <input id="access-code" name="access_code" type="text" autocomplete="off"
+               autocapitalize="characters" spellcheck="false"
+               placeholder="Leave blank for demo">
+        <p class="hint">Leave this blank to use the demo. A Family, Teacher, or School code uses that lane.</p>
+      </details>
+    </section>
+
+    <p id="status" role="status">Demo ready.</p>
+    <section id="log" aria-label="Chat with Annie" aria-live="polite"></section>
+
+    <div id="quick" aria-label="Choose STEM or Language">
+      <button type="button" data-choice="STEM" disabled>STEM</button>
+      <button type="button" data-choice="Language" disabled>Language</button>
+    </div>
+
+    <form id="chat-form">
+      <label for="message">First name or message</label>
+      <input id="message" name="message" type="text" maxlength="500"
+             autocomplete="given-name" enterkeyhint="send"
+             placeholder="What is your first name?" required>
+      <button id="send" type="submit">Send</button>
+      <button id="voice" type="button" hidden>Voice</button>
+    </form>
+
+    <div class="footer">
+      <span>10 minute building session</span>
+      <button id="new-session" type="button">New session</button>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      const log = document.querySelector("#log");
+      const form = document.querySelector("#chat-form");
+      const input = document.querySelector("#message");
+      const codeInput = document.querySelector("#access-code");
+      const sendButton = document.querySelector("#send");
+      const voiceButton = document.querySelector("#voice");
+      const quick = document.querySelector("#quick");
+      const status = document.querySelector("#status");
+      let sessionId = makeSessionId();
+      let busy = false;
+      let recorder = null;
+      let recordingStream = null;
+      let audioChunks = [];
+
+      function makeSessionId() {
+        if (window.crypto && typeof window.crypto.randomUUID === "function") {
+          return window.crypto.randomUUID();
+        }
+        return "annie-" + Date.now().toString(36) + "-" +
+          Math.random().toString(36).slice(2, 12);
+      }
+
+      function addMessage(text, who) {
+        const item = document.createElement("div");
+        item.className = "message " + who;
+        item.textContent = text;
+        log.appendChild(item);
+        log.scrollTop = log.scrollHeight;
+        return item;
+      }
+
+      function setBusy(value) {
+        busy = value;
+        sendButton.disabled = value;
+        input.disabled = value;
+        quick.querySelectorAll("button").forEach((button) => {
+          button.disabled = value || button.dataset.ready !== "true";
+        });
+        if (!recorder || recorder.state !== "recording") {
+          voiceButton.disabled = value;
+        }
+      }
+
+      function showButtons(buttons) {
+        const choices = Array.isArray(buttons) && buttons.length
+          ? buttons.slice(0, 4)
+          : ["STEM", "Language"];
+        quick.replaceChildren();
+        choices.forEach((choice) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = choice;
+          button.dataset.choice = choice;
+          button.dataset.ready = Array.isArray(buttons) && buttons.length ? "true" : "false";
+          button.disabled = busy || button.dataset.ready !== "true";
+          button.addEventListener("click", () => sendMessage(choice));
+          quick.appendChild(button);
+        });
+      }
+
+      function updateStatus(data) {
+        const parts = [];
+        if (data.lane) parts.push(data.lane.charAt(0).toUpperCase() + data.lane.slice(1) + " lane");
+        if (Number.isFinite(data.remaining)) parts.push(data.remaining + " messages left");
+        if (Number.isFinite(data.session_minutes_left)) {
+          parts.push(data.session_minutes_left + " minutes left");
+        }
+        status.textContent = parts.length ? parts.join(". ") + "." : "Ready.";
+      }
+
+      function friendlyError(data, fallback) {
+        if (data && data.error === "bad_access_code") {
+          return "That access code did not work. Check it, or clear it to use the demo.";
+        }
+        if (data && data.error === "rate_limited") {
+          return "Annie needs a short pause. Wait a minute and try again.";
+        }
+        if (data && data.error === "message_too_long") {
+          return "That message is too long. Shorten it and try again.";
+        }
+        return fallback;
+      }
+
+      async function readJson(response) {
+        try { return await response.json(); } catch (_) { return {}; }
+      }
+
+      function handleReply(data) {
+        if (data.text) addMessage(data.text, "annie");
+        showButtons(data.buttons);
+        updateStatus(data);
+        input.placeholder = data.closed
+          ? "Start a new session to build again"
+          : "Type your message";
+        if (data.closed) {
+          input.disabled = true;
+          sendButton.disabled = true;
+          voiceButton.disabled = true;
+        }
+      }
+
+      async function sendMessage(message) {
+        const clean = String(message || "").trim();
+        if (!clean || busy) return;
+        addMessage(clean, "user");
+        input.value = "";
+        setBusy(true);
+        status.textContent = "Annie is thinking.";
+        try {
+          const response = await fetch("/chat", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+              session_id: sessionId,
+              access_code: codeInput.value.trim(),
+              message: clean
+            })
+          });
+          const data = await readJson(response);
+          if (!response.ok) {
+            addMessage(friendlyError(data, "Annie could not answer just now. Try again."), "system");
+            status.textContent = "Ready to try again.";
+            return;
+          }
+          handleReply(data);
+        } catch (_) {
+          addMessage("The connection paused. Check your signal and try again.", "system");
+          status.textContent = "Ready to try again.";
+        } finally {
+          if (!input.disabled || !sendButton.disabled) setBusy(false);
+          if (!input.disabled) input.focus({preventScroll: true});
+        }
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        sendMessage(input.value);
+      });
+
+      document.querySelector("#new-session").addEventListener("click", () => {
+        if (recorder && recorder.state === "recording") recorder.stop();
+        sessionId = makeSessionId();
+        busy = false;
+        log.replaceChildren();
+        input.disabled = false;
+        sendButton.disabled = false;
+        voiceButton.disabled = false;
+        input.value = "";
+        input.placeholder = "What is your first name?";
+        status.textContent = codeInput.value.trim() ? "Access code ready." : "Demo ready.";
+        showButtons([]);
+        addMessage("Hi, I am Annie Indigo, your STEEL WHEEL guide. What is your first name?", "annie");
+        input.focus({preventScroll: true});
+      });
+
+      function playAudio(base64) {
+        if (!base64) return;
+        try {
+          const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+          const url = URL.createObjectURL(new Blob([bytes], {type: "audio/mpeg"}));
+          const audio = new Audio(url);
+          audio.addEventListener("ended", () => URL.revokeObjectURL(url), {once: true});
+          audio.play().catch(() => URL.revokeObjectURL(url));
+        } catch (_) {
+          // Text remains available if audio playback is blocked.
+        }
+      }
+
+      async function sendVoice(blob) {
+        setBusy(true);
+        status.textContent = "Annie is listening.";
+        const body = new FormData();
+        body.append("session_id", sessionId);
+        body.append("access_code", codeInput.value.trim());
+        body.append("audio", blob, "voice.webm");
+        try {
+          const response = await fetch("/voice", {method: "POST", body});
+          const data = await readJson(response);
+          if (!response.ok) {
+            addMessage(friendlyError(data, "Annie could not hear that clearly. Try typing instead."), "system");
+            status.textContent = "Ready to try again.";
+            return;
+          }
+          handleReply(data);
+          playAudio(data.audio_base64);
+        } catch (_) {
+          addMessage("Voice paused. You can keep building by typing.", "system");
+          status.textContent = "Ready to type.";
+        } finally {
+          if (!input.disabled || !sendButton.disabled) setBusy(false);
+        }
+      }
+
+      if (navigator.mediaDevices && window.MediaRecorder) {
+        voiceButton.hidden = false;
+        voiceButton.addEventListener("click", async () => {
+          if (recorder && recorder.state === "recording") {
+            recorder.stop();
+            return;
+          }
+          if (busy) return;
+          try {
+            recordingStream = await navigator.mediaDevices.getUserMedia({audio: true});
+            audioChunks = [];
+            recorder = new MediaRecorder(recordingStream);
+            recorder.addEventListener("dataavailable", (event) => {
+              if (event.data.size) audioChunks.push(event.data);
+            });
+            recorder.addEventListener("stop", () => {
+              recordingStream.getTracks().forEach((track) => track.stop());
+              voiceButton.textContent = "Voice";
+              voiceButton.classList.remove("recording");
+              const blob = new Blob(audioChunks, {
+                type: recorder.mimeType || "audio/webm"
+              });
+              recorder = null;
+              if (blob.size) sendVoice(blob);
+            }, {once: true});
+            recorder.start();
+            voiceButton.textContent = "Stop";
+            voiceButton.classList.add("recording");
+            status.textContent = "Recording. Tap Stop when you finish.";
+          } catch (_) {
+            addMessage("Microphone access is off. You can type instead.", "system");
+            status.textContent = "Ready to type.";
+          }
+        });
+      }
+
+      showButtons([]);
+      addMessage("Hi, I am Annie Indigo, your STEEL WHEEL guide. What is your first name?", "annie");
+    })();
+  </script>
+</body>
+</html>
+"""
 
 
-@app.get("/health")
-def health():
-    return {"status": "ok", "annie": "awake"}, 200
+def _hash(value):
+    return hashlib.sha256(str(value).encode()).hexdigest()[:16]
 
 
-@app.get("/webhook")
-def verify():
-    mode = request.args.get("hub.mode")
-    token = request.args.get("hub.verify_token")
-    challenge = request.args.get("hub.challenge")
-    if mode == "subscribe" and token == VERIFY_TOKEN and challenge:
-        return challenge, 200
-    abort(403)
+class AnnieService:
+    """State machine plus caps. Pure enough to test with a fake clock."""
 
+    def __init__(self, brain=None, store=None, access_codes=None,
+                 lanes=None, clock=None, rate_limit=None):
+        self.brain = brain or AnnieBrain()
+        self.store = store or default_store()
+        self.access_codes = (access_codes if access_codes is not None
+                             else parse_access_codes())
+        self.lanes = lanes or LANES
+        self.clock = clock or time.time
+        self.rate_limit = rate_limit or int(
+            os.environ.get("ANNIE_RATE_LIMIT_PER_MINUTE", "20"))
+        self.sessions = {}
+        self.rate_hits = {}
+        self.lock = threading.Lock()
 
-def _valid_signature() -> bool:
-    if not APP_SECRET:
-        return True
-    signature = request.headers.get("X-Hub-Signature-256", "")
-    expected = "sha256=" + hmac.new(
-        APP_SECRET.encode(), request.get_data(), hashlib.sha256
-    ).hexdigest()
-    return hmac.compare_digest(signature, expected)
+    def lane_for(self, access_code):
+        """Returns (lane, monthly_cap, code_key) or None for a bad code."""
+        if not access_code:
+            return "demo", self.lanes["demo"]["monthly"], "demo"
+        spec = self.access_codes.get(access_code)
+        if spec is None:
+            return None
+        lane = spec["lane"] if spec["lane"] in self.lanes else "family"
+        monthly = spec.get("monthly")
+        if monthly is None:
+            monthly = self.lanes[lane]["monthly"]
+        return lane, monthly, "code:" + _hash(access_code)
 
+    def check_rate(self, bucket):
+        now = self.clock()
+        with self.lock:
+            hits = [t for t in self.rate_hits.get(bucket, [])
+                    if now - t < 60]
+            if len(hits) >= self.rate_limit:
+                self.rate_hits[bucket] = hits
+                return False
+            hits.append(now)
+            self.rate_hits[bucket] = hits
+            return True
 
-def send_text(psid: str, text: str) -> None:
-    if not PAGE_ACCESS_TOKEN:
-        app.logger.warning("PAGE_ACCESS_TOKEN not set, reply not sent: %s", text)
-        return
-    resp = requests.post(
-        SEND_API,
-        params={"access_token": PAGE_ACCESS_TOKEN},
-        json={
-            "recipient": {"id": psid},
-            "messaging_type": "RESPONSE",
-            "message": {"text": text},
-        },
-        timeout=10,
-    )
-    app.logger.warning("Send API %s: %s", resp.status_code, resp.text[:300])
+    def _periods(self):
+        now = datetime.fromtimestamp(self.clock(), TZ)
+        return now.strftime("%Y-%m"), now.strftime("%Y-%m-%d")
 
+    def handle(self, session_id, access_code, message, identity="web", demo_key=None):
+        """Returns (status_code, payload dict). No content is logged."""
+        message = (message or "").strip()
+        if len(message) > MAX_INPUT:
+            return 400, {"error": "message_too_long", "max": MAX_INPUT}
+        resolved = self.lane_for(access_code)
+        if resolved is None:
+            log.info("chat bad_code count=1")
+            return 403, {"error": "bad_access_code"}
+        lane, monthly_cap, code_key = resolved
+        if identity == "messenger":
+            lane, monthly_cap, code_key = "messenger", None, "messenger"
+        now = self.clock()
+        with self.lock:
+            sess = self.sessions.get(session_id)
+            if sess and now - sess["last"] > IDLE_SECONDS:
+                self.brain.clear(session_id)
+                sess = None
+            if sess is None:
+                sess = {"stage": "awaiting_name", "name": None,
+                        "started": None, "last": now, "warned": False}
+                self.sessions[session_id] = sess
+            sess["last"] = now
 
-def send_quick_replies(psid: str, text: str, options: list[str]) -> None:
-    if not PAGE_ACCESS_TOKEN:
-        app.logger.warning("PAGE_ACCESS_TOKEN not set, quick replies not sent")
-        return
-    resp = requests.post(
-        SEND_API,
-        params={"access_token": PAGE_ACCESS_TOKEN},
-        json={
-            "recipient": {"id": psid},
-            "messaging_type": "RESPONSE",
-            "message": {
-                "text": text,
-                "quick_replies": [
-                    {"content_type": "text", "title": o, "payload": o.upper()}
-                    for o in options
-                ],
-            },
-        },
-        timeout=10,
-    )
+        def payload(text, buttons=None, remaining=None, closed=False):
+            minutes_left = None
+            if sess["started"]:
+                minutes_left = max(
+                    0, round((SESSION_SECONDS - (now - sess["started"])) / 60, 1))
+            return {"text": text, "buttons": buttons or [],
+                    "lane": lane, "remaining": remaining,
+                    "session_minutes_left": minutes_left, "closed": closed}
 
-LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
+        if sess["stage"] == "awaiting_name":
+            if not message or message.lower() in ("hi", "hello", "hey", "start"):
+                return 200, payload(
+                    "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
+                    "What's your first name?")
+            name = message.split()[0].strip(".,!?")[:30]
+            sess["name"] = name
+            sess["stage"] = "awaiting_path"
+            return 200, payload(
+                f"Nice to meet you, {name}. What shall we build today, "
+                "STEM or Language?", buttons=["STEM", "Language"])
 
-
-def transcribe_audio(url):
-    """Download a Messenger voice note and transcribe with Groq Whisper."""
-    audio = requests.get(url, timeout=30)
-    audio.raise_for_status()
-    resp = requests.post(
-        "https://api.groq.com/openai/v1/audio/transcriptions",
-        headers={"Authorization": "Bearer " + LLM_API_KEY},
-        files={"file": ("voice.mp4", audio.content, "audio/mp4")},
-        data={"model": "whisper-large-v3-turbo"},
-        timeout=60,
-    )
-    print("Whisper", resp.status_code, resp.text[:200], flush=True)
-    return resp.json().get("text", "").strip()
-
-
-def send_voice(psid, text):
-    """Speak Annie reply as a Messenger voice note with edge-tts."""
-    try:
-        import edge_tts
-        path = tempfile.mktemp(suffix=".mp3")
-        spoken = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]", " ", text)
-        spoken = re.sub(r"\s+", " ", spoken).strip()
-        if not spoken:
-            return
-        voice = "en-US-AriaNeural"
-        if re.search(r"[\u3040-\u30ff]", spoken):
-            voice = "ja-JP-NanamiNeural"
-        elif re.search(r"[\u4e00-\u9fff]", spoken):
-            voice = "zh-CN-XiaoxiaoNeural"
-        elif re.search(r"[\u0900-\u097f]", spoken):
-            voice = "hi-IN-SwaraNeural"
-        elif re.search(r"[\u0400-\u04ff]", spoken):
-            voice = "ru-RU-SvetlanaNeural"
-        elif re.search(r"[\u0600-\u06ff]", spoken):
-            voice = "ar-SA-ZariyahNeural"
-        asyncio.run(edge_tts.Communicate(spoken[:600], voice).save(path))
-        with open(path, "rb") as f:
-            resp = requests.post(
-                SEND_API,
-                params={"access_token": PAGE_ACCESS_TOKEN},
-                data={
-                    "recipient": json.dumps({"id": psid}),
-                    "message": json.dumps({"attachment": {"type": "audio", "payload": {"is_reusable": False}}}),
-                },
-                files={"filedata": ("annie.mp3", f, "audio/mpeg")},
-                timeout=60,
-            )
-        print("Voice send", resp.status_code, resp.text[:200], flush=True)
-    except Exception as e:
-        print("Voice exception", repr(e), flush=True)
-
-
-def handle_voice(psid, url):
-    try:
-        heard = transcribe_audio(url)
-    except Exception as e:
-        print("Transcribe exception", repr(e), flush=True)
-        heard = ""
-    if not heard:
-        send_text(psid, "I could not hear that clearly. Try one more time, nice and slow?")
-        return
-    reply = brain.respond(psid, heard)
-    if reply.get("quick_replies"):
-        send_quick_replies(psid, reply["text"], reply["quick_replies"])
-    else:
-        send_text(psid, reply["text"])
-    send_voice(psid, reply["text"])
-
-
-@app.post("/webhook")
-def webhook():
-    if not _valid_signature():
-        abort(403)
-    data = request.get_json(silent=True) or {}
-    if data.get("object") != "page":
-        return "ok", 200
-    for entry in data.get("entry", []):
-        for event in entry.get("messaging", []) + entry.get("standby", []):
-            psid = event.get("sender", {}).get("id")
-            if not psid:
-                continue
-            message = event.get("message", {})
-            text = message.get("text", "").strip()
-            quick = message.get("quick_reply", {}).get("payload", "")
-            user_text = quick or text
-            if not user_text:
-                for att in message.get("attachments", []):
-                    if att.get("type") == "audio":
-                        url = att.get("payload", {}).get("url", "")
-                        if url:
-                            threading.Thread(target=handle_voice, args=(psid, url), daemon=True).start()
-                continue
-            reply = brain.respond(psid, user_text)
-            if reply.get("quick_replies"):
-                send_quick_replies(psid, reply["text"], reply["quick_replies"])
+        if sess["stage"] == "awaiting_path":
+            low = message.lower()
+            if "stem" in low:
+                path = "STEM"
+            elif "language" in low:
+                path = "Language"
             else:
-                send_text(psid, reply["text"])
-    return "ok", 200
+                return 200, payload(
+                    "Pick one to start, STEM or Language?",
+                    buttons=["STEM", "Language"])
+            sess["stage"] = "active"
+            sess["started"] = now
+            message = f"My name is {sess['name']}. I choose {path}."
 
+        # Active session: timer first, then caps, then brain.
+        if sess["started"] and now - sess["started"] >= SESSION_SECONDS:
+            self.brain.clear(session_id)
+            with self.lock:
+                self.sessions.pop(session_id, None)
+            log.info("chat session_close lane=%s count=1", lane)
+            return 200, payload(
+                "Our 10 minutes flew by. Show a grown up what you made. "
+                + MANTRA, closed=True)
+
+        month, day = self._periods()
+        daily_cap = self.lanes[lane]["daily_name"]
+        daily_key = f"{code_key}:name:{_hash((sess['name'] or '').lower())}"
+        if identity == "messenger":
+            daily_key = f"messenger:{_hash(session_id)}"
+        if lane == "demo":
+            daily_key = f"demo:{_hash(demo_key or session_id)}"
+        daily_used = self.store.get(daily_key, day)
+        if daily_used >= daily_cap:
+            log.info("chat daily_cap lane=%s count=1", lane)
+            return 200, payload(DAILY_FULL, remaining=0)
+        monthly_used = 0
+        if monthly_cap is not None:
+            monthly_used = self.store.get(code_key, month)
+            if monthly_used >= monthly_cap:
+                log.info("chat monthly_cap lane=%s count=1", lane)
+                return 200, payload(OVER_CAP[lane], remaining=0)
+
+        self.store.increment(daily_key, day)
+        if monthly_cap is not None:
+            monthly_used = self.store.increment(code_key, month)
+        reply = self.brain.respond(session_id, message)
+        text = reply["text"]
+        if (sess["started"] and not sess["warned"]
+                and now - sess["started"] >= WARN_SECONDS):
+            sess["warned"] = True
+            text += " Two minutes left, let us finish strong."
+        remaining = None
+        if monthly_cap is not None:
+            remaining = max(0, monthly_cap - monthly_used)
+        elif lane == "demo":
+            remaining = max(0, daily_cap - daily_used - 1)
+        log.info("chat ok lane=%s count=1", lane)
+        return 200, payload(text, buttons=reply.get("quick_replies"),
+                            remaining=remaining)
+
+
+def create_app(service=None, transcribe_fn=None, synthesize_fn=None):
+    app = Flask(__name__)
+    svc = service or AnnieService()
+    transcribe_fn = transcribe_fn or voice_mod.transcribe
+    synthesize_fn = synthesize_fn or voice_mod.synthesize
+    cors_origins = [o.strip() for o in
+                    os.environ.get("ANNIE_CORS_ORIGINS", "").split(",")
+                    if o.strip()]
+
+    @app.after_request
+    def cors(resp):
+        origin = request.headers.get("Origin", "")
+        if origin and origin in cors_origins:
+            resp.headers["Access-Control-Allow-Origin"] = origin
+            resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+            resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        return resp
+
+    @app.route("/chat", methods=["OPTIONS"])
+    @app.route("/voice", methods=["OPTIONS"])
+    def preflight():
+        return "", 204
+
+    @app.get("/")
+    def test_chat_page():
+        response = Response(TEST_PAGE, mimetype="text/html")
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'unsafe-inline'; "
+            "style-src 'unsafe-inline'; connect-src 'self'; "
+            "media-src blob: data:; base-uri 'none'; form-action 'self'")
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok", "annie": "awake"}, 200
+
+    @app.post("/chat")
+    def chat():
+        data = request.get_json(silent=True) or {}
+        session_id = str(data.get("session_id") or "")[:80]
+        if not session_id:
+            return jsonify(error="session_id_required"), 400
+        bucket = _hash(request.remote_addr or "unknown")
+        if not svc.check_rate(bucket):
+            return jsonify(error="rate_limited"), 429
+        status, payload = svc.handle(
+            session_id, str(data.get("access_code") or ""),
+            str(data.get("message") or ""),
+            demo_key=request.remote_addr or session_id)
+        return jsonify(payload), status
+
+    @app.post("/voice")
+    def voice():
+        session_id = str(request.form.get("session_id") or "")[:80]
+        if not session_id:
+            return jsonify(error="session_id_required"), 400
+        bucket = _hash(request.remote_addr or "unknown")
+        if not svc.check_rate(bucket):
+            return jsonify(error="rate_limited"), 429
+        audio = request.files.get("audio")
+        if audio is None:
+            return jsonify(error="audio_required"), 400
+        heard = transcribe_fn(audio.read(), audio.filename or "voice.mp4",
+                              audio.content_type or "audio/mp4")
+        if not heard:
+            return jsonify(text="I could not hear that clearly. "
+                                "Try one more time, nice and slow?",
+                           buttons=[], audio_base64=""), 200
+        status, payload = svc.handle(
+            session_id, str(request.form.get("access_code") or ""), heard,
+            demo_key=request.remote_addr or session_id)
+        payload = dict(payload)
+        audio_bytes = synthesize_fn(payload.get("text", "")) \
+            if status == 200 else b""
+        payload["audio_base64"] = base64.b64encode(audio_bytes).decode()
+        payload["audio_mime"] = "audio/mpeg"
+        return jsonify(payload), status
+
+    @app.get("/webhook")
+    def verify():
+        mode = request.args.get("hub.mode")
+        token = request.args.get("hub.verify_token")
+        challenge = request.args.get("hub.challenge")
+        if mode == "subscribe" and challenge and \
+                token == os.environ.get("VERIFY_TOKEN", "") and token:
+            return challenge, 200
+        abort(403)
+
+    def valid_signature():
+        secret = os.environ.get("APP_SECRET", "")
+        if not secret:
+            return True
+        signature = request.headers.get("X-Hub-Signature-256", "")
+        expected = "sha256=" + hmac.new(
+            secret.encode(), request.get_data(), hashlib.sha256).hexdigest()
+        return hmac.compare_digest(signature, expected)
+
+    def send_messenger(psid, text, buttons=None):
+        token = os.environ.get("PAGE_ACCESS_TOKEN", "")
+        if not token:
+            log.warning("messenger no_token count=1")
+            return
+        message = {"text": text}
+        if buttons:
+            message["quick_replies"] = [
+                {"content_type": "text", "title": b, "payload": b.upper()}
+                for b in buttons]
+        resp = requests.post(
+            SEND_API, params={"access_token": token},
+            json={"recipient": {"id": psid}, "messaging_type": "RESPONSE",
+                  "message": message}, timeout=10)
+        log.info("messenger send status=%s count=1", resp.status_code)
+
+    def handle_messenger_voice(psid, url):
+        try:
+            audio = requests.get(url, timeout=30)
+            audio.raise_for_status()
+            heard = transcribe_fn(audio.content)
+        except Exception:
+            heard = ""
+        if not heard:
+            send_messenger(psid, "I could not hear that clearly. "
+                                 "Try one more time, nice and slow?")
+            return
+        status, payload = svc.handle(psid, "", heard, identity="messenger")
+        send_messenger(psid, payload.get("text", ""), payload.get("buttons"))
+        audio_bytes = synthesize_fn(payload.get("text", ""))
+        token = os.environ.get("PAGE_ACCESS_TOKEN", "")
+        if audio_bytes and token:
+            requests.post(
+                SEND_API, params={"access_token": token},
+                data={"recipient": json.dumps({"id": psid}),
+                      "message": json.dumps({"attachment": {
+                          "type": "audio",
+                          "payload": {"is_reusable": False}}})},
+                files={"filedata": ("annie.mp3", audio_bytes, "audio/mpeg")},
+                timeout=60)
+
+    @app.post("/webhook")
+    def webhook():
+        if not valid_signature():
+            abort(403)
+        data = request.get_json(silent=True) or {}
+        if data.get("object") != "page":
+            return "ok", 200
+        for entry in data.get("entry", []):
+            for event in entry.get("messaging", []) + entry.get("standby", []):
+                psid = event.get("sender", {}).get("id")
+                if not psid:
+                    continue
+                message = event.get("message", {})
+                text = (message.get("quick_reply", {}).get("payload")
+                        or message.get("text", "")).strip()
+                if not text:
+                    for att in message.get("attachments", []):
+                        if att.get("type") == "audio":
+                            url = att.get("payload", {}).get("url", "")
+                            if url:
+                                threading.Thread(
+                                    target=handle_messenger_voice,
+                                    args=(psid, url), daemon=True).start()
+                    continue
+                status, payload = svc.handle(psid, "", text,
+                                             identity="messenger")
+                send_messenger(psid, payload.get("text", ""),
+                               payload.get("buttons"))
+        return "ok", 200
+
+    app.annie_service = svc
+    return app
+
+
+app = create_app()
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "10000")))

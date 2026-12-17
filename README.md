@@ -1,154 +1,108 @@
-# Annie Indigo — Full Python Tutor
+# Annie Standalone Groq Build
 
-The complete Annie Indigo Tutor v.2, rebuilt in Python. Every lab, every
-language, both AI articles, the courses, and the core tutor knowledge —
-ported from `annie-indigo-tutor-v2/agent.js` into `labs.json`, with
-pre-recorded voice for every spoken line.
+Local build only. Nothing deployed, nothing pushed. Deploy needs Lotus yes.
 
-**No LLM. No API key. No sign-in. No data collection.** The app is
-scripted teacher-mode steps plus MP3s. Nothing is asked for, nothing is
-stored — there is no name field, no email, no age/location/photos. Chat
-history lives only in the browser session.
-
-## Run it locally
-
-```bash
-pip install -r requirements.txt
-streamlit run app.py
-```
-
-Open the local URL Streamlit prints (usually http://localhost:8501).
+Annie home is the January website chat on Render with Groq brain.
+Messenger is the porch, same brain, same caps. Paid Jotform v1 is
+skipped, v1 stays the behavior model: first name first, email never
+asked, exactly STEM and Language, Socratic 10 minute household
+activities, hiragana default Japanese, Mandarin simplified plus
+pinyin, mantra close.
 
 ## Files
 
-| File | What it is |
-| --- | --- |
-| `app.py` | The Streamlit app — screens, lab flow, quiz, SAT challenge, course buttons. Content comes from `labs.json`, so it can be updated without touching code. |
-| `labs.json` | All content, ported from v.2's `agent.js`: 22 labs, 6 languages, 2 articles, 7 courses, core knowledge, feelings replies, SAT challenge. |
-| `generate_audio.py` | Regenerates every MP3 in `audio/` from `labs.json`. Resumable — existing files are skipped, so re-run it after any failure and it picks up where it stopped. |
-| `synthesize_ws.py` | Fallback audio generator (same voices, via the `websockets` client) — only used when plain edge-tts fails. Copied from the prototype. |
-| `audio/` | Pre-generated MP3s, one per spoken line (325 files — see below). |
-| `audio.zip` | The same 325 MP3s zipped — this is what ships in the repo; the app unzips it on first run if `audio/` is missing (e.g. Streamlit Cloud). |
-| `requirements.txt` | Pinned: streamlit==1.68.0, edge-tts>=7.0, websockets==17.4. |
+- webhook_server.py: Flask app. GET / mobile friendly test chat page,
+  GET /health, POST /chat, POST /voice, GET and POST /webhook for
+  Messenger. The test page asks first name, shows STEM and Language
+  buttons, accepts an optional demo or lane code, and offers voice
+  when the browser supports recording.
+- annie_brain.py: Groq brain, locked Dec 16 pricing, $997 master
+  bundle, no old price anywhere, counts only logging.
+- counters.py: access lanes and counters. Postgres when DATABASE_URL
+  is set, memory fallback otherwise.
+- voice.py: Groq Whisper in, edge-tts out, emojis stripped from
+  spoken text, language matched voices.
+- tests/test_annie.py: mocked offline tests, zero live calls.
+- privacy-policy.md: carried from the Messenger build.
 
-## Coverage — labs × languages
+## Lanes and caps, checked before any Groq call
 
-**22 labs, 87 steps** (identical to v.2):
+- Demo, no code: 20 messages per visitor per day.
+- Family code: 300 messages per month, 40 per day per first name.
+- Teacher code: 1,000 per month, 60 per day per first name.
+- School code: 5,000 pooled per month, 120 per day per first name.
+- District code: custom monthly pool on the access code.
+- Messenger: 60 per day per person.
+- Session: 10 minutes, warning at 8, mantra close at 10, idle wipe
+  at 15 minutes. Input capped 500 characters. Rate limit per IP,
+  default 20 requests per minute.
+- Over cap returns a warm message with an upgrade path and makes
+  zero Groq calls, so over cap means zero API spend.
+- Counters store counts only. Message content and first names are
+  never stored or logged. Session history lives in memory and clears
+  on close or idle wipe.
 
-| Group | Labs |
-| --- | --- |
-| STEEL WHEEL Week 1 — Español | Paper Bridge, Paper Tower, Float or Sink |
-| STEEL WHEEL Week 2 — Japanese | Ramen Pool Noodle Science, Origami Lotus |
-| STEEL WHEEL Week 4 — French | French Crêpes |
-| Free LAB — 5 STEM + EQ Projects | Rainbow in a Roll, Snowflake Engineering + Ice Melt Race, Build Your Own Family Board Game, Calm Lab, Ask AI to Help Design a Game — Kindly |
-| The Indigo Creation Station | Indigo Squish Snowball, Xmas Popping Ornament, Winter Snow Day Project, Thanksgiving Activities |
-| Alternative labs | Apple Balance Challenge, Marble Maze Lab, Bridge the Gap Lab, Number Dartboards, Soft Launch Catapult, Asteroid Maths, Model Rocket Design Lab |
+## Access codes
 
-**6 languages** (Spanish, Japanese, Hindi, French, Mandarin, Russian) —
-each with hello, count 1–10, build words, feeling words, 4 open
-questions, a 5-question number quiz, and a well-done line. French also
-carries the crêpe recipe; Japanese also carries the 18 most-common
-everyday words.
+Set ANNIE_ACCESS_CODES in Render. Two formats:
 
-**Honest lines kept from v.2 (nothing invented):**
-- Week 3 Hindi activities aren't built yet — Hindi counting, words and
-  quiz work, and the app says so plainly.
-- Thanksgiving Activities: the steps are not in Annie's files yet — the
-  lab says so and asks what the child would build.
-- The teacher article link is the real published URL
-  (https://lotusindigo.substack.com/p/who-is-teaching-the-teacher) —
-  v.2 held a "publishes Nov 30" placeholder.
+Simple: FAMILYCODE1:family,TEACHERCODE1:teacher,SCHOOLCODE1:school
+District custom pool: DISTRICTCODE1:district:20000
+JSON: {"FAMILYCODE1": {"lane": "family"}}
 
-**Also ported:** both AI articles (schools + teacher) with their stats,
-pain points and solutions; all 7 courses with real prices (STEEL WHEEL
-$111, A.I. Student Academy $97, Indigo Creation Station $113, Free LAB
-$0, Substack Free / $5 / $50 / $120 Founding, Etsy Starter $27, Annie
-v.2 $9.99/mo / $99.99/yr listed for reference — the paywall is OFF);
-core knowledge (STEEL WHEEL 26 weeks, homework, AI ethics, SEL 5 CASEL
-competencies, homeschooling, STEM ideas, academy K-6 list, 18 Japanese
-common words, Python beginner steps — Annie states she is NOT a Python
-coach); the feelings replies; the SAT challenge (x² − 5x + 6 = 0,
-x = 2 and 3); engagement tips; the "That's our 10 minutes" close.
+Issue one code per purchase, classroom, or school. Rotate school
+codes per term. STEEL WHEEL founding buyers get a Family lane code,
+honoring the $13 founding add on.
 
-**Not ported (by design — the build brief):** name capture, live mic
-listening, the live 10-minute countdown timer, the paywall screen (it
-is OFF in v.2; prices are listed only), free-text language detection /
-in-language free chat (no LLM). The lab summary is a download + a
-mailto link, exactly as honest as v.2: nothing leaves the browser
-unless a grown-up taps Send.
+## Run tests locally
 
-## Voices
+python3 -m pip install flask requests
+python3 -m unittest discover -s tests -v
 
-Free Microsoft Edge read-aloud voices via `edge-tts` — no API key.
-**All at rate +0% (normal speech) and pitch +0Hz**, per the brief.
+Tests mock the Groq transport, Whisper, and text to speech. No live
+message is burned.
 
-| Language | Voice |
-| --- | --- |
-| English | en-US-AriaNeural (soft female) |
-| Spanish | es-ES-ElviraNeural (soft female) |
-| Japanese | ja-JP-NanamiNeural (soft female) |
-| Hindi | hi-IN-SwaraNeural (soft female) |
-| French | **fr-FR-YvetteNeural** (soft female) — SUBSTITUTION: the brief named fr-FR-DeniseNeural, which does not exist in the edge-tts voice list; YvetteNeural is the only fr-FR female voice listed. |
-| Mandarin | zh-CN-XiaoxiaoNeural (soft female) |
-| Russian | ru-RU-SvetlanaNeural (soft female) |
+## Deploy steps, Render, only on Lotus yes
 
-**Audio inventory: 325 MP3s** — 22 lab intros (EN) + 6 lab intros
-(lab language) + 87 step lines (EN) + 8 step language lines + 22 done
-lines + 26 per language × 6 (hello, count-along, build words, feeling
-words, 10 single-number words, well-done, ask question, 10 quiz
-questions) + 1 Japanese everyday-words line + 2 article lines + 1
-courses line + 10 knowledge intros + 5 feelings replies + 3 SAT lines
-+ greeting + close. One file is reused from the approved prototype
-(`lang_ja_count.mp3` is the prototype's `count_ja.mp3` — the spoken
-line is byte-identical).
+1. Push build files to repo lotusknight2026-cell/annie-indigo-tutor-python
+   main, replacing webhook_server.py, annie_brain.py, requirements.txt
+   and adding counters.py and voice.py. Keep the old Streamlit service
+   annie-indigo-tutor-python untouched. The Messenger service is
+   annie-indigo-tutor.
+2. Render service annie-indigo-tutor settings: build command
+   pip install -r requirements.txt, start command
+   gunicorn webhook_server:app --bind 0.0.0.0:$PORT
+3. Environment variables in Render only, never chat or files:
+   LLM_API_KEY (Groq), LLM_MODEL openai/gpt-oss-120b,
+   PAGE_ACCESS_TOKEN, VERIFY_TOKEN, APP_SECRET,
+   ANNIE_ACCESS_CODES, ANNIE_CORS_ORIGINS set to the January website
+   origin only, ANNIE_RATE_LIMIT_PER_MINUTE 20.
+4. Add a small Render Postgres, set DATABASE_URL from its internal
+   connection string. The annie_counters table creates itself.
+   Without DATABASE_URL counters live in memory and reset on restart,
+   fine for demo, not for paid lanes.
+5. Upgrade the web service to Starter $7 per month before launch
+   week so Annie does not cold start in front of a school.
+6. Deploy in a quiet window. Check GET /health returns awake.
+7. One live smoke session by Lotus only: demo greeting, name, STEM,
+   one voice note, one test Family code with a tiny cap to see the
+   over cap message. No mass testing, Messenger test mode in Meta
+   Business Suite for Facebook checks.
+8. Website widget posts to /chat with a browser generated session_id,
+   shows STEM and Language buttons, remaining messages, and minutes
+   left. Voice button posts multipart audio to /voice and plays the
+   returned audio_base64 mp3.
+9. Update the privacy policy to name website chat and Groq as
+   processor before the January embed. Link the parent letter.
+10. Soft launch to STEEL founding buyers and Teacher lane. Watch
+    counters daily the first week. Jotform v1 stops being promoted,
+    no Gold upgrade.
 
-**Spoken text is cleaned like v.2's `cleanForSpeech()`:** romaji in
-parentheses is stripped before speaking so a word is never said twice
-("いち (ichi)" shows both on screen, the voice says it once). Screen
-text is unchanged. Japanese on screen is hiragana/katakana only, zero
-kanji, romaji under every Japanese line. Mandarin keeps its characters.
+## Cost reminder
 
-One known limit: in the English step audio, a Japanese word inside the
-English sentence (e.g. "ながい = long") is read by the English voice —
-the separate language-line audio (Nanami) carries the correct
-pronunciation right after it.
+About $13.50 per month all in at 10,000 messages, Render plus Groq,
+versus Jotform Gold $99 per month with no per student cap. One
+Teacher add on at $197 per year covers the base at pilot scale.
 
-## Teacher mode
-
-Lotus's rules, carried from v.2: short replies (1–3 sentences), teach
-Step 1 straight away, one step at a time, every answer ends with an
-open-ended question. Hard guard: Annie never sends the same reply
-twice in a row — the scripted encouragement rotates its defaults.
-
-## What it deliberately does NOT include
-
-- No LLM, no API key, no model calls — the chat answers are short
-  scripted encouragements from keyword matches. A child can type
-  anything and Annie answers warmly, but she does not understand
-  free text. The `# LLM SWAP-IN POINT` comment in `app.py` marks where
-  a real model call plugs in later.
-- No sign-in, no account, no database, no tracking.
-- No live voice listening — read-aloud only. The child presses play;
-  browsers block autoplay without a fresh gesture.
-- No paywall, no payment links, no Stripe.
-
-## Deploy path (for later — NOT done yet)
-
-1. Push this folder to a GitHub repo.
-2. Streamlit Community Cloud → New app → pick the repo, `app.py`.
-   Free tier: public apps are free. **It sleeps after 12 hours with no
-   visitors, and the next visitor waits 30–60 seconds for it to wake
-   up — there is no 24/7 promise on the free tier.**
-3. Share the Streamlit link the same way the v.2 GitHub Pages link is
-   shared. No API key is needed at any step.
-
-## Sandbox-only notes (from the prototype build)
-
-- `edge-tts --list-voices` fails in this sandbox with
-  `SSL CERTIFICATE_VERIFY_FAILED` — the egress proxy's CA is not in
-  edge-tts's pinned certifi bundle. `generate_audio.py` builds an SSL
-  context from the system CA store and passes it in, and falls back to
-  `synthesize_ws.py` (which speaks the same protocol through the
-  lenient `websockets` client) when plain edge-tts fails. On a normal
-  machine or Streamlit Cloud, plain edge-tts works unchanged.
-- The prototype's `count_ja.mp3` was reused verbatim (see above).
+Where no child's voice is unheard. No child's imagination is unseen.
+Let Your Talents Shine.

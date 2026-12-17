@@ -1,6 +1,5 @@
-streamlit==1.68.0
+flask>=3.0
+requests>=2.32
+gunicorn>=22.0
 edge-tts>=7.0
-websockets==17.4
-flask
-requests
-gunicorn
+psycopg[binary]>=3.2
