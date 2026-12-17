@@ -523,7 +523,8 @@ def _state_secret():
 
 def encode_session_state(sess):
     raw = json.dumps({k: sess.get(k) for k in
-                      ("stage", "name", "path", "language", "started", "warned")},
+                      ("stage", "name", "path", "language", "topic",
+                       "started", "warned")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -601,10 +602,89 @@ LANGUAGE_STARTERS = {
 _NAME_ASK_MARKERS = ("first name", "what's your name", "what is your name",
                      "whats your name", "your name?")
 
+# Dead end fallback phrases that must never reach an active session.
+_DEAD_END_MARKERS = ("circuits wiggled", "say that one more time")
+
 
 def _is_name_ask(text):
     low = (text or "").lower()
     return any(marker in low for marker in _NAME_ASK_MARKERS)
+
+
+def _is_dead_end(text):
+    low = (text or "").lower()
+    return any(marker in low for marker in _DEAD_END_MARKERS)
+
+
+def deterministic_continuation(sess, message):
+    """Known follow ups answered in code, zero LLM spend.
+
+    Returns (text, topic) or None. Covers the live Dec 17 flows:
+    STEM build idea into paper bridge steps, Spanish hola practice,
+    and gentle troubleshooting, so a Groq hiccup or a fresh worker
+    can never strand the session. Topic rides the signed state token.
+    """
+    name = sess.get("name") or "friend"
+    low = (message or "").lower()
+    topic = sess.get("topic")
+    if sess.get("path") == "STEM":
+        if any(k in low for k in ("bent", "fell", "collapsed", "broke",
+                                  "sagged", "did not hold", "didn't hold")):
+            return (f"That bend is data, {name}. Fold the paper edges up "
+                    "like little walls, test the coin again, and tell me: "
+                    "did it hold longer this time?", "paper_bridge")
+        if "airplane" in low or "plane" in low:
+            return (f"Paper airplane time, {name}. Fold one sheet in "
+                    "half, fold the top corners to the middle, fold the "
+                    "wings down, and predict: far or loopy? Throw gently "
+                    "and tell me what you noticed.", "paper_airplane")
+        if "tower" in low:
+            return (f"Tower time, {name}. Stack cups or blocks, one at a "
+                    "time, and predict how tall before it wobbles. Test "
+                    "it, count the layers, and tell me your number.",
+                    "tower")
+        if any(k in low for k in ("build idea", "idea", "paper bridge",
+                                  "bridge", "what shall we build",
+                                  "what can we build", "build something")):
+            return (f"Let us build a paper bridge, {name}. Step one, put "
+                    "two books a hand apart. Step two, lay one sheet of "
+                    "paper across. Step three, predict: will it hold a "
+                    "coin? Test it gently and tell me what happened.",
+                    "paper_bridge")
+        if topic == "paper_bridge" and any(
+                k in low for k in ("held", "worked", "done", "finished",
+                                   "yes", "it did")):
+            return (f"It held, {name}, strong engineering. Now move the "
+                    "books a little wider and predict again. How wide can "
+                    "your bridge stretch before it bends?", "paper_bridge")
+    if sess.get("path") == "Language":
+        language = (sess.get("language") or "").lower()
+        if language == "spanish" or "spanish" in low:
+            if "gracias" in low:
+                return (f"\u00a1De nada, {name}! Gracias means thank "
+                        "you, de nada means you are welcome. Count with "
+                        "me: uno, dos, tres. Can you say uno, dos, tres "
+                        "back?", "spanish_practice")
+            if any(k in low for k in ("hola", "hello", "practice",
+                                      "say it", "again")):
+                return (f"\u00a1Muy bien, {name}! Hola back to you. Now "
+                        "try gracias, it means thank you. Can you say "
+                        "gracias?", "spanish_practice")
+    return None
+
+
+def generic_continuation(sess):
+    """Socratic continuation when the LLM reply is unusable."""
+    name = sess.get("name") or "friend"
+    if sess.get("path") == "Language" and sess.get("language"):
+        return (f"Good practice, {name}. Say the greeting one more time "
+                f"in {sess['language']}, slow and proud. Which word felt "
+                "easiest to say?")
+    if sess.get("path") == "STEM":
+        return (f"Good building, {name}. What did you notice just now, "
+                "and what is one small change we can test next?")
+    return (f"Good thinking, {name}. We chose {sess.get('path')}. What "
+            "did you notice, and what shall we try next?")
 
 
 class AnnieService:
@@ -675,6 +755,7 @@ class AnnieService:
                 sess = {"stage": restored["stage"], "name": restored.get("name"),
                         "path": restored.get("path"),
                         "language": restored.get("language"),
+                        "topic": restored.get("topic"),
                         "started": restored.get("started"),
                         "warned": bool(restored.get("warned")), "last": now}
             if sess and now - sess.get("last", now) > IDLE_SECONDS:
@@ -682,7 +763,7 @@ class AnnieService:
                 sess = None
             if sess is None:
                 sess = {"stage": "awaiting_name", "name": None, "path": None,
-                        "language": None,
+                        "language": None, "topic": None,
                         "started": None, "last": now, "warned": False}
             sess["last"] = now
             self.sessions[session_id] = sess
@@ -769,6 +850,8 @@ class AnnieService:
         if monthly_cap is not None:
             monthly_used = self.store.increment(code_key, month)
         low = message.lower()
+        continuation = (None if just_chose_path
+                        else deterministic_continuation(sess, message))
         if just_chose_path:
             # Deterministic: zero LLM spend, no greeting reset possible.
             reply = {"text": PATH_REPLIES[just_chose_path].format(
@@ -779,8 +862,14 @@ class AnnieService:
               and any(lang in low for lang in LANGUAGE_STARTERS)):
             lang = next(lang for lang in LANGUAGE_STARTERS if lang in low)
             sess["language"] = "Mandarin" if lang == "chinese" else lang.title()
+            sess["topic"] = f"{lang}_practice"
             reply = {"text": LANGUAGE_STARTERS[lang].format(
                 name=sess["name"]), "quick_replies": []}
+        elif continuation:
+            # Known follow up: deterministic steps, zero LLM spend, so
+            # Groq empty or error replies cannot strand the session.
+            text_cont, sess["topic"] = continuation
+            reply = {"text": text_cont, "quick_replies": []}
         else:
             lang_note = (f" Chosen language is {sess['language']}, reply "
                          f"in {sess['language']} unless they switch."
@@ -790,14 +879,13 @@ class AnnieService:
                        f"Never ask for the first name or path again.] "
                        f"{message}")
             reply = self.brain.respond(session_id, context)
-            if _is_name_ask(reply["text"]):
-                # LLM drift or empty reply fallback on a fresh worker:
-                # never re-ask a known name mid session.
-                log.info("chat name_ask_guard lane=%s count=1", lane)
-                reply = {"text": (
-                    f"I remember you, {sess['name']}. We chose "
-                    f"{sess.get('path')}. What did you notice, and what "
-                    "shall we try next?"), "quick_replies": []}
+            if _is_name_ask(reply["text"]) or _is_dead_end(reply["text"]):
+                # LLM drift, empty reply, or provider error fallback on
+                # a fresh worker: never re-ask a known name and never
+                # surface a dead end mid session. Continue Socratically.
+                log.info("chat fallback_guard lane=%s count=1", lane)
+                reply = {"text": generic_continuation(sess),
+                         "quick_replies": []}
         text = reply["text"]
         if (sess["started"] and not sess["warned"]
                 and now - sess["started"] >= WARN_SECONDS):

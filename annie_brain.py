@@ -6,6 +6,7 @@ Logging is counts only. Message content and first names are never logged.
 """
 import logging
 import os
+import re
 
 import requests
 
@@ -65,6 +66,40 @@ def _groq_transport(messages):
     return data["choices"][0]["message"]["content"].strip(), data.get("usage", {})
 
 
+def fallback_reply(user_text):
+    """Deterministic continuation when Groq is empty or errors.
+
+    Active sessions carry name, path, and language in the context
+    prefix, so a provider hiccup must never reset the conversation,
+    re-ask the first name, or surface a dead end apology. Continue
+    the build or the language practice with one Socratic step.
+    """
+    text = user_text or ""
+    low = text.lower()
+    match = re.search(r"first name is ([^,\]]+)", text)
+    if not match:
+        return "Hi, I'm Annie Indigo! What's your first name?"
+    name = match.group(1).strip()
+    if "spanish" in low or "hola" in low or "gracias" in low:
+        if "gracias" in low:
+            return (f"\u00a1De nada, {name}! Gracias means thank you, and "
+                    "de nada means you are welcome. Now count with me: "
+                    "uno, dos, tres. Can you say uno, dos, tres back?")
+        return (f"\u00a1Muy bien, {name}! Hola back to you. Now try "
+                "gracias, it means thank you. Can you say gracias?")
+    if "language" in low and "chosen path is language" in low:
+        return (f"Good practice, {name}. Say the greeting one more time, "
+                "slow and proud. Which word felt easiest to say?")
+    if any(k in low for k in ("paper bridge", "bridge", "build idea",
+                              "airplane", "tower", "bent", "fell")):
+        return (f"Let us build a paper bridge, {name}. Put two books a "
+                "hand apart, lay one sheet of paper across, and predict: "
+                "will it hold a coin? Test it gently, then tell me what "
+                "you noticed.")
+    return (f"Good thinking, {name}. What did you notice just now, and "
+            "what is one small next step we can try together?")
+
+
 class AnnieBrain:
     """Session history in memory only. Cleared on close or idle wipe."""
 
@@ -87,10 +122,10 @@ class AnnieBrain:
             log.warning("llm_exception count=1")
             text, usage = None, {}
         if not text:
-            text = "Hi, I'm Annie Indigo! What's your first name?"
-            if len(history) > 1 or "first name is" in user_text:
-                text = ("I am thinking so hard my circuits wiggled. "
-                        "Say that one more time for me?")
+            # Empty or errored Groq reply: continue deterministically
+            # from the session context instead of a dead end fallback.
+            log.warning("llm_empty_fallback count=1")
+            text = fallback_reply(user_text)
         else:
             self.calls += 1
             log.info("llm_call prompt_tokens=%s completion_tokens=%s",
