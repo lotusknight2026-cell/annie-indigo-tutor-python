@@ -275,6 +275,7 @@ TEST_PAGE = r"""<!doctype html>
       const quick = document.querySelector("#quick");
       const status = document.querySelector("#status");
       let sessionId = makeSessionId();
+      let sessionState = "";
       let busy = false;
       let recorder = null;
       let recordingStream = null;
@@ -354,6 +355,7 @@ TEST_PAGE = r"""<!doctype html>
       }
 
       function handleReply(data) {
+        if (data.session_state) sessionState = data.session_state;
         if (data.text) addMessage(data.text, "annie");
         showButtons(data.buttons);
         updateStatus(data);
@@ -380,6 +382,7 @@ TEST_PAGE = r"""<!doctype html>
             headers: {"Content-Type": "application/json"},
             body: JSON.stringify({
               session_id: sessionId,
+              session_state: sessionState,
               access_code: codeInput.value.trim(),
               message: clean
             })
@@ -408,6 +411,7 @@ TEST_PAGE = r"""<!doctype html>
       document.querySelector("#new-session").addEventListener("click", () => {
         if (recorder && recorder.state === "recording") recorder.stop();
         sessionId = makeSessionId();
+        sessionState = "";
         busy = false;
         log.replaceChildren();
         input.disabled = false;
@@ -439,6 +443,7 @@ TEST_PAGE = r"""<!doctype html>
         status.textContent = "Annie is listening.";
         const body = new FormData();
         body.append("session_id", sessionId);
+        body.append("session_state", sessionState);
         body.append("access_code", codeInput.value.trim());
         body.append("audio", blob, "voice.webm");
         try {
@@ -508,6 +513,45 @@ def _hash(value):
     return hashlib.sha256(str(value).encode()).hexdigest()[:16]
 
 
+def _state_secret():
+    return (os.environ.get("ANNIE_SESSION_SECRET")
+            or os.environ.get("LLM_API_KEY")
+            or os.environ.get("VERIFY_TOKEN") or "annie-local-dev")
+
+
+def encode_session_state(sess):
+    raw = json.dumps({k: sess.get(k) for k in
+                      ("stage", "name", "path", "started", "warned")},
+                     separators=(",", ":")).encode()
+    body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
+    sig = hmac.new(_state_secret().encode(), body.encode(),
+                   hashlib.sha256).hexdigest()[:32]
+    return body + "." + sig
+
+
+def decode_session_state(token):
+    try:
+        body, sig = str(token or "").rsplit(".", 1)
+        expected = hmac.new(_state_secret().encode(), body.encode(),
+                            hashlib.sha256).hexdigest()[:32]
+        if not hmac.compare_digest(sig, expected):
+            return None
+        data = json.loads(base64.urlsafe_b64decode(
+            body + "=" * (-len(body) % 4)))
+        if data.get("stage") not in ("awaiting_name", "awaiting_path", "active"):
+            return None
+        return data
+    except Exception:
+        return None
+
+
+PRICING_ANSWER = (
+    "The Indigo Creation Station Founding Lifetime Master Bundle is $997. "
+    "STEEL WHEEL is $111, A.I. Student Academy is $97, Family is $297 founding, "
+    "Teacher is $747 founding, and the Founding Pilot School is $2,997 credited "
+    "toward a School License. What would you like to build next?")
+
+
 class AnnieService:
     """State machine plus caps. Pure enough to test with a fake clock."""
 
@@ -554,7 +598,7 @@ class AnnieService:
         now = datetime.fromtimestamp(self.clock(), TZ)
         return now.strftime("%Y-%m"), now.strftime("%Y-%m-%d")
 
-    def handle(self, session_id, access_code, message, identity="web", demo_key=None):
+    def handle(self, session_id, access_code, message, identity="web", demo_key=None, session_state=None):
         """Returns (status_code, payload dict). No content is logged."""
         message = (message or "").strip()
         if len(message) > MAX_INPUT:
@@ -569,14 +613,22 @@ class AnnieService:
         now = self.clock()
         with self.lock:
             sess = self.sessions.get(session_id)
-            if sess and now - sess["last"] > IDLE_SECONDS:
+            restored = decode_session_state(session_state)
+            if restored and restored.get("name"):
+                # Signed client state wins: Render may route each request
+                # to a different worker with empty in memory sessions.
+                sess = {"stage": restored["stage"], "name": restored.get("name"),
+                        "path": restored.get("path"),
+                        "started": restored.get("started"),
+                        "warned": bool(restored.get("warned")), "last": now}
+            if sess and now - sess.get("last", now) > IDLE_SECONDS:
                 self.brain.clear(session_id)
                 sess = None
             if sess is None:
-                sess = {"stage": "awaiting_name", "name": None,
+                sess = {"stage": "awaiting_name", "name": None, "path": None,
                         "started": None, "last": now, "warned": False}
-                self.sessions[session_id] = sess
             sess["last"] = now
+            self.sessions[session_id] = sess
 
         def payload(text, buttons=None, remaining=None, closed=False):
             minutes_left = None
@@ -585,14 +637,25 @@ class AnnieService:
                     0, round((SESSION_SECONDS - (now - sess["started"])) / 60, 1))
             return {"text": text, "buttons": buttons or [],
                     "lane": lane, "remaining": remaining,
+                    "session_state": "" if closed else encode_session_state(sess),
                     "session_minutes_left": minutes_left, "closed": closed}
 
         if sess["stage"] == "awaiting_name":
-            if not message or message.lower() in ("hi", "hello", "hey", "start"):
+            low_msg = message.lower().strip(" .,!?")
+            if not message or low_msg in ("hi", "hello", "hey", "start", "hi annie", "hello annie"):
                 return 200, payload(
                     "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
                     "What's your first name?")
-            name = message.split()[0].strip(".,!?")[:30]
+            words = message.replace(",", " ").split()
+            lowered = [w.lower().strip(".,!?") for w in words]
+            if "name" in lowered and "is" in lowered:
+                idx = lowered.index("is") + 1
+                name = words[idx] if idx < len(words) else words[-1]
+            elif lowered and lowered[0] in ("hi", "hello", "hey", "i'm", "im", "i"):
+                name = words[-1]
+            else:
+                name = words[0]
+            name = name.strip(".,!?")[:30]
             sess["name"] = name
             sess["stage"] = "awaiting_path"
             return 200, payload(
@@ -610,7 +673,9 @@ class AnnieService:
                     "Pick one to start, STEM or Language?",
                     buttons=["STEM", "Language"])
             sess["stage"] = "active"
-            sess["started"] = now
+            sess["path"] = path
+            if not sess.get("started"):
+                sess["started"] = now
             message = f"My name is {sess['name']}. I choose {path}."
 
         # Active session: timer first, then caps, then brain.
@@ -644,7 +709,14 @@ class AnnieService:
         self.store.increment(daily_key, day)
         if monthly_cap is not None:
             monthly_used = self.store.increment(code_key, month)
-        reply = self.brain.respond(session_id, message)
+        low = message.lower()
+        if any(k in low for k in ("price", "pricing", "cost", "how much")):
+            reply = {"text": PRICING_ANSWER, "quick_replies": []}
+        else:
+            context = (f"[Session context: first name is {sess.get('name')}, "
+                       f"chosen path is {sess.get('path')}. Never ask for "
+                       f"the first name or path again.] {message}")
+            reply = self.brain.respond(session_id, context)
         text = reply["text"]
         if (sess["started"] and not sess["warned"]
                 and now - sess["started"] >= WARN_SECONDS):
@@ -711,7 +783,8 @@ def create_app(service=None, transcribe_fn=None, synthesize_fn=None):
         status, payload = svc.handle(
             session_id, str(data.get("access_code") or ""),
             str(data.get("message") or ""),
-            demo_key=request.remote_addr or session_id)
+            demo_key=request.remote_addr or session_id,
+            session_state=str(data.get("session_state") or ""))
         return jsonify(payload), status
 
     @app.post("/voice")
@@ -733,7 +806,8 @@ def create_app(service=None, transcribe_fn=None, synthesize_fn=None):
                            buttons=[], audio_base64=""), 200
         status, payload = svc.handle(
             session_id, str(request.form.get("access_code") or ""), heard,
-            demo_key=request.remote_addr or session_id)
+            demo_key=request.remote_addr or session_id,
+            session_state=str(request.form.get("session_state") or ""))
         payload = dict(payload)
         audio_bytes = synthesize_fn(payload.get("text", "")) \
             if status == 200 else b""
