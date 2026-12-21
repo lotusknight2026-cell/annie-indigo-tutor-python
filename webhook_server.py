@@ -50,6 +50,9 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          is_purchase_intent, known_translation_answer,
                          parse_bare_translation_request,
                          parse_translation_request, parse_translation_target_answer,
+                         EXTRA_COMMON_PHRASE_TRANSLATIONS,
+                         known_translation_for_phrase,
+                         parse_phrase_only_country_command,
                          direct_script_answer,
                          direct_script_translation,
                          parse_contextual_translation_request,
@@ -918,36 +921,220 @@ _COLOR_RAINBOW_JAPANESE = (
     "nee tsoo-keh-teh koo-dah-sai. doh-noh ee-roh gah ee-chee-bahn "
     "toh-oh-koo mah-deh ee-koo kah yoh-soh shee-mah-shoh.")
 
-# Country matching: talk in china means Mandarin, russia means
-# Russian, india means Hindi, and so on for every STEEL WHEEL
-# language country. Used by project switches and language answers.
+# Country matching: talk in china means Mandarin, talk in mexico
+# means Spanish, talk in argentina means Spanish, and so on for
+# every country whose greeting language is a STEEL WHEEL lesson.
+# Phrase-only countries such as Greece or Kenya answer common
+# phrases in the brain; they never become fake lessons here.
 COUNTRY_LANGUAGE_ALIASES = {
-    "america": "english", "usa": "english",
-    "united states": "english", "england": "english",
-    "uk": "english", "united kingdom": "english",
-    "australia": "english", "canada": "english",
-    "spain": "spanish", "mexico": "spanish",
-    "japan": "japanese", "india": "hindi", "france": "french",
-    "china": "mandarin", "taiwan": "mandarin",
-    "saudi arabia": "arabic", "saudia arabia": "arabic",
-    "saudi": "arabic", "egypt": "arabic",
-    "uae": "arabic", "dubai": "arabic", "qatar": "arabic",
-    "jordan": "arabic", "morocco": "arabic",
-    "portugal": "portuguese", "brazil": "portuguese",
-    "russia": "russian", "indonesia": "bahasa indonesia",
-    "vietnam": "vietnamese", "germany": "german",
-    "austria": "german", "korea": "korean",
-    "south korea": "korean", "italy": "italian",
-    "sri lanka": "tamil", "tamil nadu": "tamil",
-    "thailand": "thai", "gujarat": "gujarati",
-    "poland": "polish", "ukraine": "ukrainian",
-    "iran": "persian", "turkey": "turkish",
-    "turkiye": "turkish", "türkiye": "turkish",
-    "andhra pradesh": "telugu", "telangana": "telugu",
-    "maharashtra": "marathi", "bangladesh": "bengali",
-    "west bengal": "bengali", "pakistan": "urdu",
-    "somalia": "somali", "vatican": "latin",
-    "vatican city": "latin", "ancient rome": "latin",
+    # english
+    'america': 'english',
+    'usa': 'english',
+    'united states': 'english',
+    'england': 'english',
+    'uk': 'english',
+    'united kingdom': 'english',
+    'britain': 'english',
+    'great britain': 'english',
+    'scotland': 'english',
+    'wales': 'english',
+    'northern ireland': 'english',
+    'australia': 'english',
+    'canada': 'english',
+    'new zealand': 'english',
+    'nigeria': 'english',
+    'ghana': 'english',
+    'liberia': 'english',
+    'sierra leone': 'english',
+    'gambia': 'english',
+    'the gambia': 'english',
+    'zambia': 'english',
+    'zimbabwe': 'english',
+    'malawi': 'english',
+    'botswana': 'english',
+    'namibia': 'english',
+    'lesotho': 'english',
+    'eswatini': 'english',
+    'swaziland': 'english',
+    'south sudan': 'english',
+    'guyana': 'english',
+    'belize': 'english',
+    'jamaica': 'english',
+    'bahamas': 'english',
+    'the bahamas': 'english',
+    'barbados': 'english',
+    'trinidad and tobago': 'english',
+    'trinidad': 'english',
+    'grenada': 'english',
+    'saint lucia': 'english',
+    'st lucia': 'english',
+    'dominica': 'english',
+    'antigua and barbuda': 'english',
+    'antigua': 'english',
+    'saint kitts and nevis': 'english',
+    'st kitts': 'english',
+    'saint vincent and the grenadines': 'english',
+    'st vincent': 'english',
+    'papua new guinea': 'english',
+    'solomon islands': 'english',
+    'kiribati': 'english',
+    'tuvalu': 'english',
+    'nauru': 'english',
+    'marshall islands': 'english',
+    'palau': 'english',
+    'micronesia': 'english',
+    'federated states of micronesia': 'english',
+    'singapore': 'english',
+    # spanish
+    'spain': 'spanish',
+    'mexico': 'spanish',
+    'argentina': 'spanish',
+    'colombia': 'spanish',
+    'peru': 'spanish',
+    'venezuela': 'spanish',
+    'chile': 'spanish',
+    'ecuador': 'spanish',
+    'bolivia': 'spanish',
+    'paraguay': 'spanish',
+    'uruguay': 'spanish',
+    'guatemala': 'spanish',
+    'honduras': 'spanish',
+    'el salvador': 'spanish',
+    'nicaragua': 'spanish',
+    'costa rica': 'spanish',
+    'panama': 'spanish',
+    'cuba': 'spanish',
+    'dominican republic': 'spanish',
+    'puerto rico': 'spanish',
+    'equatorial guinea': 'spanish',
+    # japanese
+    'japan': 'japanese',
+    # hindi
+    'india': 'hindi',
+    # french
+    'france': 'french',
+    'belgium': 'french',
+    'monaco': 'french',
+    'senegal': 'french',
+    'mali': 'french',
+    'burkina faso': 'french',
+    'niger': 'french',
+    'ivory coast': 'french',
+    "cote d'ivoire": 'french',
+    "côte d'ivoire": 'french',
+    'guinea': 'french',
+    'benin': 'french',
+    'togo': 'french',
+    'cameroon': 'french',
+    'gabon': 'french',
+    'republic of the congo': 'french',
+    'congo': 'french',
+    'democratic republic of the congo': 'french',
+    'dr congo': 'french',
+    'central african republic': 'french',
+    'comoros': 'french',
+    'mauritius': 'french',
+    'seychelles': 'french',
+    'french guiana': 'french',
+    'new caledonia': 'french',
+    'french polynesia': 'french',
+    'tahiti': 'french',
+    'wallis and futuna': 'french',
+    'saint martin': 'french',
+    'guadeloupe': 'french',
+    'martinique': 'french',
+    'mayotte': 'french',
+    'reunion': 'french',
+    # mandarin
+    'china': 'mandarin',
+    'taiwan': 'mandarin',
+    # arabic
+    'saudi arabia': 'arabic',
+    'saudia arabia': 'arabic',
+    'saudi': 'arabic',
+    'egypt': 'arabic',
+    'uae': 'arabic',
+    'united arab emirates': 'arabic',
+    'dubai': 'arabic',
+    'qatar': 'arabic',
+    'jordan': 'arabic',
+    'morocco': 'arabic',
+    'algeria': 'arabic',
+    'tunisia': 'arabic',
+    'libya': 'arabic',
+    'sudan': 'arabic',
+    'mauritania': 'arabic',
+    'chad': 'arabic',
+    'iraq': 'arabic',
+    'syria': 'arabic',
+    'lebanon': 'arabic',
+    'palestine': 'arabic',
+    'yemen': 'arabic',
+    'oman': 'arabic',
+    'kuwait': 'arabic',
+    'bahrain': 'arabic',
+    'western sahara': 'arabic',
+    # portuguese
+    'portugal': 'portuguese',
+    'brazil': 'portuguese',
+    'angola': 'portuguese',
+    'mozambique': 'portuguese',
+    'guinea-bissau': 'portuguese',
+    'cabo verde': 'portuguese',
+    'cape verde': 'portuguese',
+    'sao tome and principe': 'portuguese',
+    'macau': 'portuguese',
+    # russian
+    'russia': 'russian',
+    # bahasa indonesia
+    'indonesia': 'bahasa indonesia',
+    # vietnamese
+    'vietnam': 'vietnamese',
+    # german
+    'germany': 'german',
+    'austria': 'german',
+    'switzerland': 'german',
+    'liechtenstein': 'german',
+    # korean
+    'korea': 'korean',
+    'south korea': 'korean',
+    'north korea': 'korean',
+    # italian
+    'italy': 'italian',
+    'san marino': 'italian',
+    # tamil
+    'tamil nadu': 'tamil',
+    # thai
+    'thailand': 'thai',
+    # gujarati
+    'gujarat': 'gujarati',
+    # polish
+    'poland': 'polish',
+    # ukrainian
+    'ukraine': 'ukrainian',
+    # persian
+    'iran': 'persian',
+    # turkish
+    'turkey': 'turkish',
+    'turkiye': 'turkish',
+    'türkiye': 'turkish',
+    # telugu
+    'andhra pradesh': 'telugu',
+    'telangana': 'telugu',
+    # marathi
+    'maharashtra': 'marathi',
+    # bengali
+    'bangladesh': 'bengali',
+    'west bengal': 'bengali',
+    # urdu
+    'pakistan': 'urdu',
+    # somali
+    'somalia': 'somali',
+    'djibouti': 'somali',
+    # latin
+    'vatican': 'latin',
+    'vatican city': 'latin',
+    'ancient rome': 'latin',
 }
 _PROJECT_LANGUAGE_ALIASES = {"chinese": "mandarin",
                              "indonesian": "bahasa indonesia",
@@ -1992,9 +2179,9 @@ class AnnieService:
                 # Translation interrupt: answer, return to the
                 # bridge step, never switch path or topic.
                 return 200, payload(with_stem_return(sess, translated))
-            if language_answer == "amharic":
-                # Ethiopia phrase only. Amharic has no STEEL WHEEL
-                # starter, so preserve the current path exactly.
+            if language_answer in EXTRA_COMMON_PHRASE_TRANSLATIONS:
+                # Phrase-only country language. It has no STEEL
+                # WHEEL starter, so preserve the current path.
                 if sess["stage"] == "awaiting_path":
                     return 200, payload(translated,
                                         buttons=["STEM", "Language"])
@@ -2037,6 +2224,19 @@ class AnnieService:
             return 200, payload(with_stem_return(
                 sess, with_language_return(
                     sess, translated, parsed_translation[1])))
+
+        phrase_only = parse_phrase_only_country_command(message)
+        if phrase_only:
+            # Bare or talk-in phrase-only country: answer hello
+            # in pipe format, never a fake lesson starter.
+            translated = known_translation_for_phrase(
+                "hello", phrase_only)
+            if sess["stage"] == "awaiting_path":
+                return 200, payload(translated,
+                                    buttons=["STEM", "Language"])
+            return 200, payload(with_stem_return(
+                sess, with_language_return(
+                    sess, translated, phrase_only)))
 
         if is_steel_single_word(message):
             # Single word steel or wheel: locked STEEL WHEEL info plus link.

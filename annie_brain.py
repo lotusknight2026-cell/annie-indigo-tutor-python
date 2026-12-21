@@ -435,14 +435,390 @@ COMMON_PHRASE_TRANSLATIONS = {
               ("Gratias tibi ago", "GRAH-tee-ahs TEE-bee AH-goh")),
 }
 # Extra deterministic common phrases outside the 27 STEEL WHEEL
-# lesson languages. Ethiopia is Amharic for a child asking how a
-# word sounds there; it does not add a 28th STEEL WHEEL lesson.
-EXTRA_COMMON_PHRASE_TRANSLATIONS = {
-    "amharic": (("ሰላም", "sah-LAHM"),
-                ("ደህና ሁን", "deh-NAH hoon"),
-                ("ቆንጆ", "kohn-JOH"),
-                ("አመሰግናለሁ", "ah-meh-seh-gee-NAH-leh-hoo")),
-}
+# lesson languages. A child asking how hello sounds in Greece,
+# Kenya, or the Philippines gets the phrase directly; these are
+# phrase answers only, never new STEEL WHEEL lessons. Order:
+# hello, goodbye, cute, thank you.
+EXTRA_COMMON_PHRASE_TRANSLATIONS = {'amharic': (('ሰላም', 'sah-LAHM'),
+             ('ደህና ሁን', 'deh-NAH hoon'),
+             ('ቆንጆ', 'kohn-JOH'),
+             ('አመሰግናለሁ', 'ah-meh-seh-gee-NAH-leh-hoo')),
+ 'greek': (('Γεια σου', 'yah SOO'),
+           ('Αντίο', 'ah-DEE-oh'),
+           ('χαριτωμένο', 'hah-ree-toh-MEH-noh'),
+           ('Ευχαριστώ', 'ef-hah-ree-STOH')),
+ 'dutch': (('Hallo', 'HAH-loh'),
+           ('Tot ziens', 'tot ZEENS'),
+           ('schattig', 'SKHAH-tikh'),
+           ('Dank je wel', 'dahnk yuh VEL')),
+ 'swedish': (('Hej', 'HAY'),
+             ('Hej då', 'hay DOH'),
+             ('söt', 'SUHT'),
+             ('Tack', 'TAHK')),
+ 'norwegian': (('Hei', 'HAY'),
+               ('Ha det', 'HAH deh'),
+               ('søt', 'SUHT'),
+               ('Takk', 'TAHK')),
+ 'danish': (('Hej', 'HAY'),
+            ('Farvel', 'far-VEL'),
+            ('sød', 'SUHTH'),
+            ('Tak', 'TAHK')),
+ 'finnish': (('Hei', 'HAY'),
+             ('Näkemiin', 'NAH-keh-meen'),
+             ('söpö', 'SUH-puh'),
+             ('Kiitos', 'KEE-tohs')),
+ 'czech': (('Ahoj', 'AH-hoy'),
+           ('Nashledanou', 'NAHS-khleh-dah-noh'),
+           ('roztomilý', 'ROHS-toh-mee-lee'),
+           ('Děkuji', 'DYEH-koo-yee')),
+ 'slovak': (('Ahoj', 'AH-hoy'),
+            ('Dovidenia', 'doh-vee-DEH-nee-ah'),
+            ('roztomilý', 'ROHS-toh-mee-lee'),
+            ('Ďakujem', 'DYAH-koo-yehm')),
+ 'hungarian': (('Szia', 'SEE-ah'),
+               ('Viszontlátásra', 'VEE-sont-lah-tahsh-rah'),
+               ('aranyos', 'AH-rahn-yosh'),
+               ('Köszönöm', 'KUH-suh-num')),
+ 'romanian': (('Salut', 'sah-LOOT'),
+              ('La revedere', 'lah reh-veh-DEH-reh'),
+              ('drăguț', 'druh-GOOTS'),
+              ('Mulțumesc', 'mool-tsoo-MESK')),
+ 'bulgarian': (('Здравей', 'zdrah-VAY'),
+               ('Довиждане', 'doh-VEEZH-dah-neh'),
+               ('сладък', 'SLAH-duhk'),
+               ('Благодаря', 'blah-goh-dah-RYAH')),
+ 'serbian': (('Здраво', 'ZDRAH-voh'),
+             ('Довиђења', 'doh-vee-JEH-nyah'),
+             ('сладак', 'SLAH-dahk'),
+             ('Хвала', 'HVAH-lah')),
+ 'croatian': (('Bok', 'BOHK'),
+              ('Doviđenja', 'doh-vee-JEH-nyah'),
+              ('sladak', 'SLAH-dahk'),
+              ('Hvala', 'HVAH-lah')),
+ 'bosnian': (('Zdravo', 'ZDRAH-voh'),
+             ('Doviđenja', 'doh-vee-JEH-nyah'),
+             ('sladak', 'SLAH-dahk'),
+             ('Hvala', 'HVAH-lah')),
+ 'slovenian': (('Živjo', 'ZHEE-vyoh'),
+               ('Nasvidenje', 'nah-SVEE-deh-nyeh'),
+               ('srčkan', 'SUHRCH-kahn'),
+               ('Hvala', 'HVAH-lah')),
+ 'macedonian': (('Здраво', 'ZDRAH-voh'),
+                ('Довидување', 'doh-vee-DOO-vah-nyeh'),
+                ('сладок', 'SLAH-dohk'),
+                ('Благодарам', 'blah-GOH-dah-rahm')),
+ 'albanian': (('Përshëndetje', 'puhr-shuhn-DEH-tyeh'),
+              ('Mirupafshim', 'mee-roo-PAHF-sheem'),
+              ('i lezetshëm', 'ee leh-ZET-shuhm'),
+              ('Faleminderit', 'fah-leh-meen-deh-REET')),
+ 'lithuanian': (('Labas', 'LAH-bahs'),
+                ('Viso gero', 'VEE-soh GEH-roh'),
+                ('mielas', 'MYEH-lahs'),
+                ('Ačiū', 'AH-choo')),
+ 'latvian': (('Sveiki', 'SVAY-kee'),
+             ('Uz redzēšanos', 'ooz reh-DZEH-shah-nohs'),
+             ('jauks', 'YOWKS'),
+             ('Paldies', 'PAHL-dee-ehs')),
+ 'estonian': (('Tere', 'TEH-reh'),
+              ('Head aega', 'heh-AHD AH-eh-gah'),
+              ('armas', 'AHR-mahs'),
+              ('Aitäh', 'EYE-tah')),
+ 'icelandic': (('Halló', 'HAHL-loh'),
+               ('Bless', 'BLEHS'),
+               ('sætur', 'SY-toor'),
+               ('Takk fyrir', 'TAHK FEE-reer')),
+ 'irish': (('Dia duit', 'DEE-ah gwitch'),
+           ('Slán', 'SLAHN'),
+           ('gleoite', 'GLYOH-teh'),
+           ('Go raibh maith agat', 'guh rev MAH ah-gut')),
+ 'maltese': (('Bonġu', 'bon-JOO'),
+             ('Saħħa', 'SAH-hah'),
+             ('ħelu', 'HEH-loo'),
+             ('Grazzi', 'GRAHT-see')),
+ 'catalan': (('Hola', 'OH-lah'),
+             ('Adéu', 'ah-DEH-oo'),
+             ('bonic', 'boh-NEEK'),
+             ('Gràcies', 'GRAH-see-ehs')),
+ 'luxembourgish': (('Moien', 'MOY-en'),
+                   ('Äddi', 'EH-dee'),
+                   ('léif', 'LAYF'),
+                   ('Merci', 'mehr-SEE')),
+ 'belarusian': (('Прывітанне', 'pree-vee-TAHN-nyeh'),
+                ('Да пабачэння', 'dah pah-bah-CHEN-nyah'),
+                ('мілы', 'MEE-lee'),
+                ('Дзякуй', 'DYAH-kooy')),
+ 'hebrew': (('שלום', 'shah-LOHM'),
+            ('להתראות', 'leh-heet-rah-OHT'),
+            ('חמוד', 'hah-MOOD'),
+            ('תודה', 'toh-DAH')),
+ 'malay': (('Halo', 'HAH-loh'),
+           ('Selamat tinggal', 'seh-LAH-maht TEENG-gahl'),
+           ('comel', 'CHOH-mel'),
+           ('Terima kasih', 'teh-REE-mah KAH-see')),
+ 'filipino': (('Kamusta', 'kah-moos-TAH'),
+              ('Paalam', 'pah-AH-lahm'),
+              ('kyut', 'KYOOT'),
+              ('Salamat', 'sah-LAH-maht')),
+ 'burmese': (('မင်္ဂလာပါ', 'ming-gah-LAH-bah'),
+             ('နှုတ်ဆက်ပါတယ်', 'hnoht-seht-bah-DEH'),
+             ('ချစ်စရာ', 'chit-sah-YAH'),
+             ('ကျေးဇူးတင်ပါတယ်', 'kyay-ZOO tin-bah-DEH')),
+ 'khmer': (('សួស្តី', 'soo-uh-STAY'),
+           ('លាហើយ', 'lee-ah-HUH-ee'),
+           ('គួរឲ្យស្រឡាញ់', 'koo-oy sroh-LAHNY'),
+           ('អរគុណ', 'oh-KOON')),
+ 'lao': (('ສະບາຍດີ', 'sah-by-DEE'),
+         ('ລາກ່ອນ', 'lah-GOHN'),
+         ('ໜ້າຮັກ', 'nah-RAHK'),
+         ('ຂອບໃຈ', 'khop-JY')),
+ 'nepali': (('नमस्ते', 'nah-muh-STAY'),
+            ('बिदा', 'bee-DAH'),
+            ('प्यारो', 'PYAH-roh'),
+            ('धन्यवाद', 'DHUN-yuh-vahd')),
+ 'sinhala': (('ආයුබෝවන්', 'ah-yoo-BOH-wahn'),
+             ('ගිහින් එන්නම්', 'gee-HEEN en-NAHM'),
+             ('හුරුබුහුටි', 'hoo-roo-boo-HOO-tee'),
+             ('ස්තූතියි', 'stoo-TEE-yee')),
+ 'pashto': (('سلام', 'sah-LAHM'),
+            ('خدای پامان', 'khoo-DY pah-MAHN'),
+            ('ښکلی', 'KH-klee'),
+            ('مننه', 'muh-NAH-nah')),
+ 'mongolian': (('Сайн байна уу', 'syn BY-nah oo'),
+               ('Баяртай', 'by-AHR-ty'),
+               ('хөөрхөн', 'KHUR-khun'),
+               ('Баярлалаа', 'by-AHR-lah-lah')),
+ 'kazakh': (('Сәлем', 'sah-LEM'),
+            ('Сау болыңыз', 'sow boh-LUH-nuhz'),
+            ('сүйкімді', 'suy-keem-DEE'),
+            ('Рахмет', 'rahkh-MET')),
+ 'uzbek': (('Salom', 'sah-LOHM'),
+           ('Xayr', 'KHYR'),
+           ('yoqimli', 'yoh-QEEM-lee'),
+           ('Rahmat', 'rahkh-MAHT')),
+ 'kyrgyz': (('Салам', 'sah-LAHM'),
+            ('Кош болуңуз', 'kosh boh-LOO-ngooz'),
+            ('сүйкүмдүү', 'suy-koom-DOO'),
+            ('Рахмат', 'rahkh-MAHT')),
+ 'tajik': (('Салом', 'sah-LOHM'),
+           ('Хайр', 'KHYR'),
+           ('зебо', 'zeh-BOH'),
+           ('Раҳмат', 'rahkh-MAHT')),
+ 'turkmen': (('Salam', 'sah-LAHM'),
+             ('Hoş galyn', 'hosh GAH-luhn'),
+             ('owadan', 'oh-wah-DAHN'),
+             ('Sag boluň', 'sahg BOH-loong')),
+ 'azerbaijani': (('Salam', 'sah-LAHM'),
+                 ('Sağ olun', 'sahg oh-LOON'),
+                 ('şirin', 'shee-REEN'),
+                 ('Təşəkkür edirəm', 'teh-shek-KOOR eh-dee-REM')),
+ 'georgian': (('გამარჯობა', 'gah-mahr-JOH-bah'),
+              ('ნახვამდის', 'nahkh-VAHM-dees'),
+              ('საყვარელი', 'sahk-vah-REH-lee'),
+              ('მადლობა', 'MAHD-loh-bah')),
+ 'armenian': (('Բարև', 'bah-REV'),
+              ('Ցտեսություն', 'ts-teh-soo-TYOON'),
+              ('սիրուն', 'see-ROON'),
+              ('Շնորհակալություն', 'shnor-hah-kah-loo-TYOON')),
+ 'dhivehi': (('އައްސަލާމު ޢަލައިކުން', 'ahs-sah-LAH-moo ah-LY-koom'),
+             ('ދެން ބައްދަލުވާނެ', 'dhen bahd-dah-loo-VAH-neh'),
+             ('ލޯބިވާ', 'loh-bee-VAH'),
+             ('ޝުކުރިޔާ', 'shoo-koo-REE-yah')),
+ 'dzongkha': (('བཀྲ་ཤིས་བདེ་ལེགས', 'trah-SHEE deh-LEK'),
+              ('བཞུགས་ལེགས', 'zhook-LEK'),
+              ('མཛེས་པོ', 'dzeh-POH'),
+              ('བཀའ་དྲིན་ཆེ', 'kah-DREEN-cheh')),
+ 'tetum': (('Bondia', 'bon-DEE-ah'),
+           ('Adeus', 'ah-DEH-oosh'),
+           ('furak', 'foo-RAHK'),
+           ('Obrigadu', 'oh-bree-GAH-doo')),
+ 'swahili': (('Jambo', 'JAHM-boh'),
+             ('Kwaheri', 'kwah-HEH-ree'),
+             ('mzuri', 'm-ZOO-ree'),
+             ('Asante', 'ah-SAHN-teh')),
+ 'malagasy': (('Salama', 'sah-LAH-mah'),
+              ('Veloma', 'veh-LOH-mah'),
+              ('mahafatifaty', 'mah-hah-fah-tee-FAH-tee'),
+              ('Misaotra', 'mee-SOW-trah')),
+ 'kinyarwanda': (('Muraho', 'moo-RAH-hoh'),
+                 ('Murabeho', 'moo-rah-BEH-hoh'),
+                 ('mwiza', 'MWEE-zah'),
+                 ('Murakoze', 'moo-rah-KOH-zeh')),
+ 'kirundi': (('Bwakeye', 'bwah-KEH-yeh'),
+             ('Murabeho', 'moo-rah-BEH-hoh'),
+             ('mwiza', 'MWEE-zah'),
+             ('Murakoze', 'moo-rah-KOH-zeh')),
+ 'tigrinya': (('ሰላም', 'sah-LAHM'),
+              ('ደሓን ኩን', 'deh-HAHN koon'),
+              ('ጽቡቕ', 'tsuh-BOOK'),
+              ('የቕንየለይ', 'yeh-KUN-yeh-ley')),
+ 'hausa': (('Sannu', 'SAHN-noo'),
+           ('Sai an jima', 'sy ahn JEE-mah'),
+           ('kyakkyawa', 'kyah-KYAH-wah'),
+           ('Na gode', 'nah GOH-deh')),
+ 'yoruba': (('Bawo', 'BAH-woh'),
+            ('O dabọ', 'oh dah-BOH'),
+            ('ẹlẹwa', 'eh-LEH-wah'),
+            ('E se', 'eh SHEH')),
+ 'igbo': (('Ndewo', 'n-DEH-woh'),
+          ('Ka ọ dị', 'kah oh DEE'),
+          ('mara mma', 'MAH-rah mmah'),
+          ('Daalụ', 'DAH-loo')),
+ 'zulu': (('Sawubona', 'sah-woo-BOH-nah'),
+          ('Sala kahle', 'SAH-lah KAH-leh'),
+          ('muhle', 'MOO-hleh'),
+          ('Ngiyabonga', 'ngee-yah-BOHN-gah')),
+ 'xhosa': (('Molo', 'MOH-loh'),
+           ('Sala kakuhle', 'SAH-lah kah-KOO-hleh'),
+           ('muhle', 'MOO-hleh'),
+           ('Enkosi', 'en-KOH-see')),
+ 'afrikaans': (('Hallo', 'HAH-loh'),
+               ('Totsiens', 'tot-SEENS'),
+               ('oulik', 'OH-lik'),
+               ('Dankie', 'DAHN-kee')),
+ 'haitian creole': (('Bonjou', 'bon-JOO'),
+                    ('Orevwa', 'oh-reh-VWAH'),
+                    ('bèl', 'BEL'),
+                    ('Mèsi', 'MEH-see')),
+ 'guarani': (("Mba'éichapa", 'mbah-eh-EE-chah-pah'),
+             ('Jajotopata', 'hah-hoh-toh-PAH-tah'),
+             ('iporã', 'ee-poh-RAH'),
+             ('Aguyje', 'ah-goo-YEH')),
+ 'quechua': (('Allillanchu', 'ah-yee-YAHN-choo'),
+             ('Tupananchiskama', 'too-pah-nahn-CHEES-kah-mah'),
+             ('sumaq', 'SOO-mahk'),
+             ('Sulpayki', 'sool-PY-kee')),
+ 'maori': (('Kia ora', 'kee-ah OH-rah'),
+           ('Ka kite', 'kah KEE-teh'),
+           ('ātaahua', 'ah-tah-AH-hoo-ah'),
+           ('Ngā mihi', 'ngah MEE-hee')),
+ 'samoan': (('Talofa', 'tah-LOH-fah'),
+            ('Tofa', 'TOH-fah'),
+            ('matagofie', 'mah-tah-NGOH-fee-eh'),
+            ("Fa'afetai", 'fah-ah-feh-TY')),
+ 'tongan': (('Mālō e lelei', 'mah-LOH eh leh-LAY'),
+            ('Nofo ā', 'NOH-foh AH'),
+            ("faka'ofo'ofa", 'fah-kah-oh-foh-OH-fah'),
+            ('Mālō', 'mah-LOH')),
+ 'fijian': (('Bula', 'BOO-lah'),
+            ('Moce', 'MOH-theh'),
+            ('totoka', 'toh-TOH-kah'),
+            ('Vinaka', 'vee-NAH-kah')),
+ 'bislama': (('Halo', 'HAH-loh'),
+             ('Tata', 'TAH-tah'),
+             ('naes', 'NYS'),
+             ('Tankyu', 'TAHNK-yoo')),
+ 'greenlandic': (('Aluu', 'ah-LOO'),
+                 ('Baaj', 'BY'),
+                 ('kusanartoq', 'koo-sah-NAHR-tohk'),
+                 ('Qujanaq', 'koo-YAH-nahk')),
+ 'cantonese': (('你好', 'nay-HOW'),
+               ('再見', 'joy-GIN'),
+               ('可愛', 'hoh-OY'),
+               ('多謝', 'doh-JEH')),
+ 'kurdish': (('Slav', 'SLAHV'),
+             ('Bi xatirê te', 'bee hah-tee-REH teh'),
+             ('şêrîn', 'sheh-REEN'),
+             ('Spas', 'SPAHS'))}
+
+# Good day for every STEEL WHEEL and extra phrase language.
+GOOD_DAY_TRANSLATIONS = {'english': ('Good day', 'GOOD day'),
+ 'spanish': ('Buenos días', 'BWEH-nohs DEE-ahs'),
+ 'japanese': ('こんにちは。', 'kohn-nee-chee-wah.'),
+ 'hindi': ('नमस्ते', 'nuh-muh-STAY'),
+ 'french': ('Bonjour', 'bon-ZHOOR'),
+ 'mandarin': ('你好。', 'nee-HOW (Nǐ hǎo).'),
+ 'arabic': ('نهارك سعيد', 'nah-HAH-ruk sah-EED'),
+ 'portuguese': ('Bom dia', 'bohm DEE-ah'),
+ 'russian': ('Добрый день', 'DOB-ree dyen'),
+ 'bahasa indonesia': ('Selamat siang', 'seh-LAH-maht see-AHNG'),
+ 'vietnamese': ('Chào bạn', 'chow BAHN'),
+ 'german': ('Guten Tag', 'GOO-ten tahk'),
+ 'korean': ('안녕하세요', 'ahn-nyuhng-hah-seh-yoh'),
+ 'italian': ('Buongiorno', 'bwohn-JOR-noh'),
+ 'tamil': ('வணக்கம்', 'vah-NAHK-kahm'),
+ 'thai': ('สวัสดี', 'sah-wat-DEE'),
+ 'gujarati': ('નમસ્તે', 'nah-muh-STAY'),
+ 'polish': ('Dzień dobry', 'jen DOB-ree'),
+ 'ukrainian': ('Добрий день', 'DOB-ree den'),
+ 'persian': ('روز بخیر', 'rooz beh-KHYR'),
+ 'turkish': ('İyi günler', 'EE-yee goon-LEHR'),
+ 'telugu': ('నమస్కారం', 'nah-muh-SKAH-rahm'),
+ 'marathi': ('नमस्कार', 'nah-muh-SKAHR'),
+ 'bengali': ('শুভ দিন', 'SHOO-bhoh deen'),
+ 'urdu': ('السلام علیکم', 'ahs-sah-LAH-moo ah-LY-koom'),
+ 'somali': ('Maalin wanaagsan', 'MAH-leen wah-NAHG-sahn'),
+ 'latin': ('Bonum diem', 'BOH-num DEE-em'),
+ 'amharic': ('መልካም ቀን', 'mel-KAHM ken'),
+ 'greek': ('Καλημέρα', 'kah-lee-MEH-rah'),
+ 'dutch': ('Goedendag', 'KHOO-den-dahkh'),
+ 'swedish': ('God dag', 'good DAHG'),
+ 'norwegian': ('God dag', 'goo DAHG'),
+ 'danish': ('Goddag', 'goo-DAH'),
+ 'finnish': ('Hyvää päivää', 'HOO-vah PY-vah'),
+ 'czech': ('Dobrý den', 'DOB-ree den'),
+ 'slovak': ('Dobrý deň', 'DOB-ree den'),
+ 'hungarian': ('Jó napot', 'YOH NAH-poht'),
+ 'romanian': ('Bună ziua', 'BOO-nuh zee-WAH'),
+ 'bulgarian': ('Добър ден', 'DOB-uhr den'),
+ 'serbian': ('Добар дан', 'DOB-ahr dahn'),
+ 'croatian': ('Dobar dan', 'DOB-ahr dahn'),
+ 'bosnian': ('Dobar dan', 'DOB-ahr dahn'),
+ 'slovenian': ('Dober dan', 'DOB-ehr dahn'),
+ 'macedonian': ('Добар ден', 'DOB-ahr den'),
+ 'albanian': ('Mirëdita', 'mee-ruh-DEE-tah'),
+ 'lithuanian': ('Laba diena', 'LAH-bah dee-EH-nah'),
+ 'latvian': ('Labdien', 'LAHB-dee-en'),
+ 'estonian': ('Tere päevast', 'TEH-reh PY-vahst'),
+ 'icelandic': ('Góðan daginn', 'GOH-thahn DAH-yin'),
+ 'irish': ('Lá maith', 'LAH mah'),
+ 'maltese': ('Il-ġurnata t-tajba', 'eel joor-NAH-tah TY-bah'),
+ 'catalan': ('Bon dia', 'bon DEE-ah'),
+ 'luxembourgish': ('Gudden Dag', 'GOOD-en dahk'),
+ 'belarusian': ('Добры дзень', 'DOB-ree dzen'),
+ 'hebrew': ('יום טוב', 'yohm TOHV'),
+ 'malay': ('Selamat sejahtera', 'seh-LAH-maht seh-jah-TEH-rah'),
+ 'filipino': ('Magandang araw', 'mah-gahn-DAHNG AH-row'),
+ 'burmese': ('မင်္ဂလာပါ', 'ming-gah-LAH-bah'),
+ 'khmer': ('សួស្តី', 'soo-uh-STAY'),
+ 'lao': ('ສະບາຍດີ', 'sah-by-DEE'),
+ 'nepali': ('शुभ दिन', 'SHOOBH deen'),
+ 'sinhala': ('සුබ දවසක්', 'SOO-bah dah-wah-SAHK'),
+ 'pashto': ('ښه ورځ', 'khah WRAHTS'),
+ 'mongolian': ('Өдрийн мэнд', 'UD-ree-n mend'),
+ 'kazakh': ('Қайырлы күн', 'ky-uhr-LUH koon'),
+ 'uzbek': ('Xayrli kun', 'khyr-LEE koon'),
+ 'kyrgyz': ('Кутмандуу күн', 'koot-mahn-DOO koon'),
+ 'tajik': ('Рӯзи нек', 'roo-ZEE nek'),
+ 'turkmen': ('Gowy gün', 'GOH-wy goon'),
+ 'azerbaijani': ('Sabahınız xeyir', 'sah-bah-huh-NUHZ kheh-YEER'),
+ 'georgian': ('დღე მშვიდობისა', 'dgheh mshvee-DOH-bee-sah'),
+ 'armenian': ('Բարի օր', 'bah-REE or'),
+ 'dhivehi': ('އައްސަލާމު ޢަލައިކުން', 'ahs-sah-LAH-moo ah-LY-koom'),
+ 'dzongkha': ('བཀྲ་ཤིས་བདེ་ལེགས', 'trah-SHEE deh-LEK'),
+ 'tetum': ('Bondia', 'bon-DEE-ah'),
+ 'swahili': ('Habari za mchana', 'hah-BAH-ree zah m-CHAH-nah'),
+ 'malagasy': ('Salama', 'sah-LAH-mah'),
+ 'kinyarwanda': ('Mwaramutse', 'mwah-rah-MOO-tseh'),
+ 'kirundi': ('Bwakeye', 'bwah-KEH-yeh'),
+ 'tigrinya': ('ደሓን መዓልቲ', 'deh-HAHN meh-AHL-tee'),
+ 'hausa': ('Barka da rana', 'BAHR-kah dah RAH-nah'),
+ 'yoruba': ('E kaasan', 'eh KAH-sahn'),
+ 'igbo': ('Ụtụtụ ọma', 'oo-TOO-too OH-mah'),
+ 'zulu': ('Sawubona', 'sah-woo-BOH-nah'),
+ 'xhosa': ('Molo', 'MOH-loh'),
+ 'afrikaans': ('Goeie dag', 'KHOO-yuh dahkh'),
+ 'haitian creole': ('Bonjou', 'bon-JOO'),
+ 'guarani': ("Mba'éichapa", 'mbah-eh-EE-chah-pah'),
+ 'quechua': ("Allin p'unchay", 'ah-YEEN POON-chy'),
+ 'maori': ('Kia ora', 'kee-ah OH-rah'),
+ 'samoan': ('Manuia le aso', 'mah-NOO-ee-ah leh AH-soh'),
+ 'tongan': ('Mālō e lelei', 'mah-LOH eh leh-LAY'),
+ 'fijian': ('Bula', 'BOO-lah'),
+ 'bislama': ('Gud dei', 'good DAY'),
+ 'greenlandic': ('Aluu', 'ah-LOO'),
+ 'cantonese': ('你好', 'nay-HOW'),
+ 'kurdish': ('Rojbaş', 'rohj-BAHSH')}
+
 _COMMON_PHRASES = ("hello", "goodbye", "cute", "thank you")
 for _language, _translations in {**COMMON_PHRASE_TRANSLATIONS,
                                   **EXTRA_COMMON_PHRASE_TRANSLATIONS}.items():
@@ -456,45 +832,139 @@ for _language, _translations in {**COMMON_PHRASE_TRANSLATIONS,
             f"Pronunciation: {_pronunciation}\n"
             f"Meaning: {_phrase.title()}.")
 
-# Child country matching for phrase requests. A five year old asks
-# for "goodbye in ukraine", "goodbye in saudia arabia", or "good by
-# in ethiopia", not for the language name. The phrase is answered
-# directly; it never jumps to that language's greeting starter.
-COUNTRY_TRANSLATION_ALIASES = {
-    "america": "english", "usa": "english",
-    "united states": "english", "england": "english",
-    "uk": "english", "united kingdom": "english",
-    "australia": "english", "canada": "english",
-    "spain": "spanish", "mexico": "spanish",
-    "japan": "japanese", "india": "hindi", "indian": "hindi",
-    "france": "french", "china": "mandarin", "taiwan": "mandarin",
-    "saudi arabia": "arabic", "saudia arabia": "arabic",
-    "saudi": "arabic", "saudi arabian": "arabic",
-    "arabian": "arabic", "egypt": "arabic", "uae": "arabic",
-    "dubai": "arabic", "qatar": "arabic", "jordan": "arabic",
-    "morocco": "arabic", "portugal": "portuguese",
-    "brazil": "portuguese", "russia": "russian",
-    "indonesia": "bahasa indonesia", "vietnam": "vietnamese",
-    "germany": "german", "austria": "german", "korea": "korean",
-    "south korea": "korean", "italy": "italian",
-    "sri lanka": "tamil", "tamil nadu": "tamil",
-    "thailand": "thai", "gujarat": "gujarati",
-    "poland": "polish", "ukraine": "ukrainian",
-    "ukrane": "ukrainian", "iran": "persian",
-    "iranian": "persian", "turkey": "turkish",
-    "turkiye": "turkish", "türkiye": "turkish",
-    "andhra pradesh": "telugu", "telangana": "telugu",
-    "maharashtra": "marathi", "bangladesh": "bengali",
-    "west bengal": "bengali", "pakistan": "urdu",
-    "pakistani": "urdu", "somalia": "somali",
-    "vatican": "latin", "vatican city": "latin",
-    "ancient rome": "latin", "ethiopia": "amharic",
-    "ethiopian": "amharic", "etheopia": "amharic",
-    "ethiopa": "amharic", "amharic": "amharic",
+for _language, (_native, _pronunciation) in \
+        GOOD_DAY_TRANSLATIONS.items():
+    _label = ("Bahasa Indonesia" if _language == "bahasa indonesia"
+              else _language.title())
+    TRANSLATION_PHRASES.setdefault(
+        ("good day", _language),
+        f"In {_label}: {_native}\n"
+        f"Pronunciation: {_pronunciation}\n"
+        "Meaning: Good day.")
+
+# Comprehensive child country map, mirrored online and Offline.
+# A five year old asks for "in mexico say hello", "in france say
+# good day", "goodbye in ukraine", or "hello in kenya", not for
+# the language name. Every country maps to its official or most
+# widely shared greeting language; demonyms and child spellings
+# map too. The phrase is answered directly in pipe format; it
+# never jumps to that language's greeting starter, and extra
+# phrase languages never become STEEL WHEEL lessons.
+_COUNTRY_LANGUAGE_GROUPS = {
+    'english': ('america', 'usa', 'united states', 'england', 'uk', 'united kingdom', 'britain', 'great britain', 'scotland', 'wales', 'northern ireland', 'australia', 'canada', 'new zealand', 'nigeria', 'ghana', 'liberia', 'sierra leone', 'gambia', 'the gambia', 'zambia', 'zimbabwe', 'malawi', 'botswana', 'namibia', 'lesotho', 'eswatini', 'swaziland', 'south sudan', 'guyana', 'belize', 'jamaica', 'bahamas', 'the bahamas', 'barbados', 'trinidad and tobago', 'trinidad', 'grenada', 'saint lucia', 'st lucia', 'dominica', 'antigua and barbuda', 'antigua', 'saint kitts and nevis', 'st kitts', 'saint vincent and the grenadines', 'st vincent', 'papua new guinea', 'solomon islands', 'kiribati', 'tuvalu', 'nauru', 'marshall islands', 'palau', 'micronesia', 'federated states of micronesia', 'singapore', 'american', 'british', 'scottish', 'welsh', 'australian', 'canadian', 'new zealander', 'nigerian', 'ghanaian', 'liberian', 'sierra leonean', 'gambian', 'zambian', 'zimbabwean', 'malawian', 'botswanan', 'namibian', 'south sudanese', 'guyanese', 'belizean', 'jamaican', 'bahamian', 'barbadian', 'trinidadian', 'grenadian', 'saint lucian', 'antiguuan', 'kittitian', 'vincentian', 'papua new guinean', 'singaporean', 'micronesian', 'palauan', 'marshallese', 'nauruan', 'tuvaluan'),
+    'spanish': ('spain', 'mexico', 'argentina', 'colombia', 'peru', 'venezuela', 'chile', 'ecuador', 'bolivia', 'paraguay', 'uruguay', 'guatemala', 'honduras', 'el salvador', 'nicaragua', 'costa rica', 'panama', 'cuba', 'dominican republic', 'puerto rico', 'equatorial guinea', 'mexican', 'argentinian', 'argentine', 'colombian', 'peruvian', 'venezuelan', 'chilean', 'ecuadorian', 'bolivian', 'paraguayan', 'uruguayan', 'guatemalan', 'honduran', 'salvadoran', 'nicaraguan', 'costa rican', 'panamanian', 'cuban', 'dominican', 'puerto rican'),
+    'french': ('france', 'belgium', 'monaco', 'senegal', 'mali', 'burkina faso', 'niger', 'ivory coast', "cote d'ivoire", "côte d'ivoire", 'guinea', 'benin', 'togo', 'cameroon', 'gabon', 'republic of the congo', 'congo', 'democratic republic of the congo', 'dr congo', 'central african republic', 'comoros', 'mauritius', 'seychelles', 'french guiana', 'new caledonia', 'french polynesia', 'tahiti', 'wallis and futuna', 'saint martin', 'guadeloupe', 'martinique', 'mayotte', 'reunion', 'belgian', 'senegalese', 'malian', 'burkinabe', 'nigerien', 'ivorian', 'guinean', 'beninese', 'togolese', 'cameroonian', 'gabonese', 'congolese', 'central african', 'comorian', 'mauritian', 'seychellois', 'monegasque'),
+    'portuguese': ('portugal', 'brazil', 'angola', 'mozambique', 'guinea-bissau', 'cabo verde', 'cape verde', 'sao tome and principe', 'macau', 'brazilian', 'angolan', 'mozambican', 'cape verdean'),
+    'arabic': ('saudi arabia', 'saudia arabia', 'saudi', 'egypt', 'uae', 'united arab emirates', 'dubai', 'qatar', 'jordan', 'morocco', 'algeria', 'tunisia', 'libya', 'sudan', 'mauritania', 'chad', 'iraq', 'syria', 'lebanon', 'palestine', 'yemen', 'oman', 'kuwait', 'bahrain', 'western sahara', 'arabian', 'saudi arabian', 'egyptian', 'moroccan', 'algerian', 'tunisian', 'libyan', 'sudanese', 'mauritanian', 'chadian', 'iraqi', 'syrian', 'lebanese', 'palestinian', 'yemeni', 'omani', 'kuwaiti', 'bahraini', 'qatari', 'emirati', 'jordanian'),
+    'german': ('germany', 'austria', 'switzerland', 'liechtenstein', 'austrian', 'swiss', 'liechtensteiner'),
+    'italian': ('italy', 'san marino', 'san marinese'),
+    'russian': ('russia',),
+    'mandarin': ('china', 'taiwan', 'taiwanese'),
+    'cantonese': ('hong kong',),
+    'japanese': ('japan',),
+    'korean': ('korea', 'south korea', 'north korea'),
+    'hindi': ('india', 'indian'),
+    'bengali': ('bangladesh', 'west bengal', 'bangladeshi'),
+    'urdu': ('pakistan', 'pakistani'),
+    'tamil': ('tamil nadu',),
+    'telugu': ('andhra pradesh', 'telangana'),
+    'marathi': ('maharashtra',),
+    'gujarati': ('gujarat',),
+    'thai': ('thailand',),
+    'vietnamese': ('vietnam',),
+    'bahasa indonesia': ('indonesia',),
+    'turkish': ('turkey', 'turkiye', 'türkiye'),
+    'persian': ('iran', 'iranian'),
+    'polish': ('poland',),
+    'ukrainian': ('ukraine', 'ukrane'),
+    'somali': ('somalia', 'djibouti', 'djiboutian'),
+    'latin': ('vatican', 'vatican city', 'ancient rome'),
+    'amharic': ('ethiopia', 'ethiopian', 'etheopia', 'ethiopa'),
+    'greek': ('greece', 'cyprus', 'cypriot'),
+    'dutch': ('netherlands', 'holland', 'suriname', 'dutchman'),
+    'swedish': ('sweden',),
+    'norwegian': ('norway',),
+    'danish': ('denmark',),
+    'finnish': ('finland',),
+    'czech': ('czechia', 'czech republic'),
+    'slovak': ('slovakia',),
+    'hungarian': ('hungary',),
+    'romanian': ('romania', 'moldova', 'moldovan'),
+    'bulgarian': ('bulgaria',),
+    'serbian': ('serbia',),
+    'croatian': ('croatia',),
+    'bosnian': ('bosnia', 'bosnia and herzegovina'),
+    'slovenian': ('slovenia',),
+    'macedonian': ('north macedonia', 'macedonia'),
+    'albanian': ('albania', 'kosovo', 'kosovar'),
+    'lithuanian': ('lithuania',),
+    'latvian': ('latvia',),
+    'estonian': ('estonia',),
+    'icelandic': ('iceland',),
+    'irish': ('ireland',),
+    'maltese': ('malta',),
+    'catalan': ('andorra', 'andorran'),
+    'luxembourgish': ('luxembourg',),
+    'belarusian': ('belarus', 'belarusian'),
+    'hebrew': ('israel', 'israeli'),
+    'malay': ('malaysia', 'brunei', 'malaysian', 'bruneian'),
+    'filipino': ('philippines', 'the philippines'),
+    'burmese': ('myanmar', 'burma'),
+    'khmer': ('cambodia', 'cambodian'),
+    'lao': ('laos', 'laotian'),
+    'nepali': ('nepal', 'nepalese'),
+    'sinhala': ('sri lanka', 'sri lankan'),
+    'pashto': ('afghanistan', 'afghan'),
+    'mongolian': ('mongolia',),
+    'kazakh': ('kazakhstan',),
+    'uzbek': ('uzbekistan',),
+    'kyrgyz': ('kyrgyzstan',),
+    'tajik': ('tajikistan',),
+    'turkmen': ('turkmenistan',),
+    'azerbaijani': ('azerbaijan',),
+    'georgian': ('georgia',),
+    'armenian': ('armenia',),
+    'dhivehi': ('maldives', 'maldivian'),
+    'dzongkha': ('bhutan', 'bhutanese'),
+    'tetum': ('timor-leste', 'east timor', 'timorese'),
+    'swahili': ('kenya', 'tanzania', 'uganda', 'kenyan', 'tanzanian', 'ugandan'),
+    'malagasy': ('madagascar', 'madagascan'),
+    'kinyarwanda': ('rwanda', 'rwandan'),
+    'kirundi': ('burundi', 'burundian'),
+    'tigrinya': ('eritrea', 'eritrean'),
+    'hausa': ('hausa',),
+    'yoruba': ('yoruba',),
+    'igbo': ('igbo',),
+    'zulu': ('south africa', 'south african'),
+    'xhosa': ('xhosa',),
+    'afrikaans': ('afrikaans',),
+    'haitian creole': ('haiti', 'haitian'),
+    'guarani': ('guarani',),
+    'quechua': ('quechua',),
+    'maori': ('maori',),
+    'samoan': ('samoa', 'american samoa'),
+    'tongan': ('tonga',),
+    'fijian': ('fiji',),
+    'bislama': ('vanuatu', 'vanuatuan'),
+    'greenlandic': ('greenland',),
+    'kurdish': ('kurdish',),
 }
+COUNTRY_TRANSLATION_ALIASES = {
+    country: language
+    for language, countries in _COUNTRY_LANGUAGE_GROUPS.items()
+    for country in countries}
 _TRANSLATION_ALIASES = {"chinese": "mandarin", "farsi": "persian",
                         "indonesian": "bahasa indonesia"}
 _TRANSLATION_ALIASES.update(COUNTRY_TRANSLATION_ALIASES)
+_TRANSLATION_ALIASES.update(
+    {language: language
+     for language in EXTRA_COMMON_PHRASE_TRANSLATIONS})
+_TRANSLATION_ALIASES.update({
+    "tagalog": "filipino", "flemish": "dutch",
+    "castilian": "spanish", "bahasa malaysia": "malay"})
+_LANGS_PATTERN = "|".join(sorted(
+    set(COMMON_PHRASE_TRANSLATIONS) | set(_TRANSLATION_ALIASES),
+    key=len, reverse=True))
 
 
 def parse_translation_target_answer(text):
@@ -510,19 +980,53 @@ def parse_translation_target_answer(text):
     low = re.sub(r"\s+", " ", raw.lower()).strip(" .,!?")
     low = re.sub(r"^(?:in|to|into)\s+", "", low)
     low = re.sub(r"^(?:the\s+)?language\s+of\s+", "", low)
+    low = re.sub(r"^the\s+", "", low)
     low = re.sub(r"\s+language$", "", low)
     low = re.sub(r"\s+please$", "", low)
     low = _TRANSLATION_ALIASES.get(low, low)
-    if low in STEEL_LANGUAGES or low == "amharic":
+    if low in STEEL_LANGUAGES or \
+            low in EXTRA_COMMON_PHRASE_TRANSLATIONS:
         return low
+    return None
+
+
+def parse_phrase_only_country_command(text):
+    """Extra phrase language for bare/talk-in country, or None.
+
+    "greece", "talk in greece", "teach me greek", and "in kenya"
+    answer that country's hello in pipe format. Extra languages
+    are phrase answers only, never STEEL WHEEL lessons, so this
+    never starts a fake Greek or Swahili starter.
+    """
+    raw = (text or "").strip()
+    if raw.lower().startswith("[session context:") and "] " in raw:
+        raw = raw.rsplit("] ", 1)[-1].strip()
+    low = re.sub(r"\s+", " ", raw.lower()).strip(" .,!?")
+    low = re.sub(r"^annie(?:\s+indigo)?\s*[:,]?\s*", "", low)
+    target = low
+    for pattern in (
+            r"^(?:please\s+)?(?:switch|change)(?:\s+(?:over|it|the language))?\s+(?:to|into)\s+(.+)$",
+            r"^(?:please\s+)?(?:speak|talk|use)\s+(?:like\s+)?(?:in\s+)?(.+)$",
+            r"^(?:let'?s|lets)\s+(?:speak|talk|use)\s+(?:in\s+)?(.+)$",
+            r"^(?:please\s+)?(?:can\s+you\s+)?teach\s+(?:me|us)\s+(?:in\s+)?(.+)$",
+            r"^(?:i\s+want\s+to\s+learn|let'?s\s+learn|learn)\s+(?:in\s+)?(.+)$",
+            r"^in\s+(.+)$"):
+        match = re.match(pattern, low)
+        if match:
+            target = match.group(1).strip()
+            break
+    target = re.sub(r"^the\s+", "", target)
+    target = re.sub(r"\s+please$", "", target)
+    target = re.sub(r"\s+language$", "", target)
+    language = _TRANSLATION_ALIASES.get(target, target)
+    if language in EXTRA_COMMON_PHRASE_TRANSLATIONS:
+        return language
     return None
 
 
 def _normalize_country_phrase_request(raw):
     """Child phrasing to the plain phrase-in-language shape."""
-    langs = "|".join(sorted(
-        set(STEEL_LANGUAGES) | set(_TRANSLATION_ALIASES),
-        key=len, reverse=True))
+    langs = _LANGS_PATTERN
     text = re.sub(r"\s+", " ", (raw or "").strip())
     people = (
         (rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?(?:how\s+do|what\s+do)\s+(?:people|they|you)\s+in\s+({langs})\s+say\s+(?:for\s+)?(.+?)(?:\s+please)?[.!?]*$",
@@ -537,6 +1041,9 @@ def _normalize_country_phrase_request(raw):
     text = re.sub(
         rf"\b(?:in|to|into)\s+(?:the\s+)?language\s+of\s+({langs})\b",
         r"in \1", text, flags=re.I)
+    text = re.sub(
+        rf"\b(in|to|into)\s+the\s+({langs})\b",
+        r"\1 \2", text, flags=re.I)
     text = re.sub(
         rf"\b(in|to|into)\s+({langs})\s+language\b",
         r"\1 \2", text, flags=re.I)
@@ -553,6 +1060,10 @@ def _clean_sentence(phrase):
     phrase = phrase.strip(" .!?")
     return {"good by": "goodbye", "good bye": "goodbye",
             "good-by": "goodbye", "goodby": "goodbye",
+            "bye": "goodbye", "byebye": "goodbye",
+            "bye bye": "goodbye", "hi": "hello",
+            "hey": "hello", "goodday": "good day",
+            "good-day": "good day",
             "thankyou": "thank you", "thanks": "thank you"}.get(
                 phrase.lower(), phrase)
 
@@ -570,9 +1081,7 @@ def parse_contextual_translation_request(text):
     if raw.lower().startswith("[session context:") and "] " in raw:
         raw = raw.rsplit("] ", 1)[-1].strip()
     raw = _normalize_country_phrase_request(raw)
-    langs = "|".join(sorted(
-        set(STEEL_LANGUAGES) | set(_TRANSLATION_ALIASES),
-        key=len, reverse=True))
+    langs = _LANGS_PATTERN
     patterns = (
         rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?(?:please\s+)?(?:can\s+you\s+)?(?:translate|say)\s+(?:that|it|this)(?:\s+(?:to|into|in)\s+({langs}))?(?:\s+for\s+me)?(?:\s+please)?[.!?]*$",
         rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?(?:how\s+(?:do|can)\s+(?:you|i)\s+say|how\s+to\s+say)\s+(?:that|it|this)\s+(?:in|to|into)\s+({langs})(?:\s+please)?[.!?]*$",
@@ -600,9 +1109,7 @@ def parse_translation_request(text):
     if raw.lower().startswith("[session context:") and "] " in raw:
         raw = raw.rsplit("] ", 1)[-1].strip()
     raw = _normalize_country_phrase_request(raw)
-    langs = "|".join(sorted(
-        set(STEEL_LANGUAGES) | set(_TRANSLATION_ALIASES),
-        key=len, reverse=True))
+    langs = _LANGS_PATTERN
     trigger = (r"(?:how\s+(?:do|can)\s+(?:you|i)\s+say|how\s+to\s+say|"
                r"tell\s+me\s+how\s+to\s+say|can\s+you\s+say|"
                r"could\s+you\s+say|would\s+you\s+say|say|translate|"
@@ -637,8 +1144,9 @@ def parse_translation_request(text):
         (rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?in\s+({langs})\s*[:,]\s*(.+?)(?:\s+please)?[.!?]*$", True),
         (rf"^(.+?)\s+in\s+({langs})(?:\s+with\s+pronunciation)?(?:\s+please)?[.!?]*$", False),
         # Child shorthand: "ukraine goodbye", "goodbye ethiopia".
-        (rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?({langs})\s+(hello|goodbye|good by|good bye|cute|thank you|thankyou|thanks)(?:\s+please)?[.!?]*$", True),
-        (rf"^(hello|goodbye|good by|good bye|cute|thank you|thankyou|thanks)\s+({langs})(?:\s+please)?[.!?]*$", False),
+        (rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?({langs})\s+(?:please\s+)?(?:say|translate)\s+(.+?)(?:\s+please)?[.!?]*$", True),
+        (rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?({langs})\s+(hello|hi|hey|goodbye|good by|good bye|bye|bye bye|good day|goodday|good-day|cute|thank you|thankyou|thanks)(?:\s+please)?[.!?]*$", True),
+        (rf"^(hello|hi|hey|goodbye|good by|good bye|bye|bye bye|good day|goodday|good-day|cute|thank you|thankyou|thanks)\s+(?:to\s+)?({langs})(?:\s+please)?[.!?]*$", False),
     )
     for pattern, lang_first in variant_patterns:
         match = re.match(pattern, raw, flags=re.I)
@@ -864,6 +1372,19 @@ _SCRIPT_RANGES = (
     (0x3040, 0x30FF),  # Japanese kana
     (0x3400, 0x9FFF),  # CJK and kanji
     (0xAC00, 0xD7AF),  # Hangul
+    (0x0370, 0x03FF),  # Greek
+    (0x0530, 0x058F),  # Armenian
+    (0x0780, 0x07BF),  # Thaana (Dhivehi)
+    (0x0A00, 0x0A7F),  # Gurmukhi
+    (0x0B00, 0x0B7F),  # Oriya
+    (0x0C80, 0x0CFF),  # Kannada
+    (0x0D00, 0x0D7F),  # Malayalam
+    (0x0D80, 0x0DFF),  # Sinhala
+    (0x0E80, 0x0EFF),  # Lao
+    (0x0F00, 0x0FFF),  # Tibetan and Dzongkha
+    (0x1000, 0x109F),  # Myanmar
+    (0x10A0, 0x10FF),  # Georgian
+    (0x1780, 0x17FF),  # Khmer
 )
 
 def is_direct_script_input(text):
