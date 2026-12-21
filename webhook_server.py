@@ -722,8 +722,6 @@ def parse_name_correction(message):
         r"(?i)\bchange\s+my\s+name\s+to\s+(.+)$",
         r"(?i)\bmy\s+name(?:\s+is|'s)\s+(.+)$",
         r"(?i)\bcall\s+me\s+(.+)$",
-        r"(?i)\bname\s+is\s+(.+)$",
-        r"(?i)^(?:i\s+am|i'm|im)\s+(.+)$",
         # Native-script statements. Optional copulas are stripped.
         r"私の名前は(.+?)(?:です|だ)?$",
         r"(?:我的名字是|我叫)(.+)$",
@@ -760,27 +758,6 @@ def parse_name_correction(message):
             return _name_statement_value(match.group(1))
     return None
 
-
-def parse_bare_name(message):
-    """A bare name answer, including multi-token Asian-script names."""
-    text = re.sub(r"\s+", " ", (message or "")).strip(
-        " \t\r\n.,!?\"'\u201c\u201d\u2018\u2019")
-    text = re.sub(r"(?i)^(?:hi|hello|hey)[, ]+", "", text)
-    if not text or text.lower() in RESERVED_NON_NAMES:
-        return None
-    tokens = text.split(" ")
-    if len(tokens) > 5:
-        return None
-    lowered = [token.lower() for token in tokens]
-    if any(token in RESERVED_NON_NAMES for token in lowered):
-        return None
-    # In the awaiting-name slot, a multi-token Latin answer is a name
-    # unless it is plainly a sentence or command. Non-Latin script is
-    # accepted whole so family/given-name order is preserved.
-    if len(tokens) > 1 and text.isascii() and any(
-            token in _NAME_SENTENCE_WORDS for token in lowered):
-        return None
-    return _clean_name(text)
 
 
 def _is_reserved_non_name(message):
@@ -1100,11 +1077,9 @@ class AnnieService:
                                 buttons=["STEM", "Language"])
 
         if is_direct_script_input(message) and not parse_name_correction(message):
-            # Known script phrases answer directly. An unknown bare
-            # script before a path is chosen may be a volunteered
-            # Asian-script name; once active, it is translation input.
-            if direct_script_answer(message) or sess["stage"] == "active":
-                return 200, payload(self.brain.direct_script_reply(message))
+            # COPPA/FERPA: bare script is translation input, never a
+            # captured name. Only an explicit name statement sets one.
+            return 200, payload(self.brain.direct_script_reply(message))
 
         pending_phrase = sess.get("pending_translation")
         language_answer = parse_language_answer(message)
@@ -1230,21 +1205,6 @@ class AnnieService:
             return 200, payload(self.brain.translate_sentence(
                 message.strip(" .!?"), sess["language"].lower()))
 
-        if sess["stage"] == "awaiting_path":
-            low_msg = message.lower().strip(" .,!?")
-            if low_msg not in ("stem", "language") and low_msg not in LANGUAGE_STARTERS:
-                # A bare name is accepted only when volunteered. It is
-                # kept in memory for this session and never stored.
-                # Choice/language words are never captured as names.
-                volunteered = parse_bare_name(message)
-                if volunteered and not (
-                        len(message.split()) > 2 and message.isascii()):
-                    sess["name"] = volunteered
-                    return 200, payload(
-                        f"Nice to meet you, {volunteered}. What shall we "
-                        "build today, STEM or Language?",
-                        buttons=["STEM", "Language"])
-
         if sess["stage"] == "awaiting_path" and message.lower().strip(" .,!?") in LANGUAGE_STARTERS:
             lang = message.lower().strip(" .,!?")
             sess["stage"] = "active"
@@ -1254,12 +1214,6 @@ class AnnieService:
             sess["started"] = now
             return 200, payload(_format_optional_name(
                 LANGUAGE_STARTERS[lang], sess.get("name")))
-        if sess["stage"] == "active" and len(message.split()) == 1 and message[:1].isupper():
-            volunteered = parse_bare_name(message)
-            if volunteered:
-                sess["name"] = volunteered
-                return 200, payload(
-                    f"Nice to meet you, {volunteered}. Let us keep going.")
         if sess["stage"] == "awaiting_path":
             low = message.lower()
             if "stem" in low:
@@ -1358,6 +1312,11 @@ class AnnieService:
             # Groq empty or error replies cannot strand the session.
             text_cont, sess["topic"] = continuation
             reply = {"text": text_cont, "quick_replies": []}
+        elif len(message.split()) == 1:
+            # Bare unknown word: exact fallback, never captured as a
+            # name and never sent to the LLM. This sits after timer
+            # and cap checks so session limits still win.
+            reply = {"text": FALLBACK_ANSWER, "quick_replies": []}
         else:
             lang_note = (f" Chosen language is {sess['language']}, reply "
                          f"in {sess['language']} unless they switch."
