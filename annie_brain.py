@@ -276,6 +276,12 @@ TRANSLATION_PHRASES = {
     ("cute", "japanese"): "In Japanese: \u304b\u308f\u3044\u3044\u3002\nPronunciation: kah-wah-ee.\nMeaning: Cute.",
     ("that is cute", "japanese"): "In Japanese: \u305d\u308c\u306f\u304b\u308f\u3044\u3044\u3067\u3059\u3002\nPronunciation: soh-reh wah kah-wah-ee dess.\nMeaning: That is cute.",
     ("that's cute", "japanese"): "In Japanese: \u305d\u308c\u306f\u304b\u308f\u3044\u3044\u3067\u3059\u3002\nPronunciation: soh-reh wah kah-wah-ee dess.\nMeaning: That is cute.",
+    ("i love you", "japanese"): "In Japanese: \u3042\u3044\u3057\u3066\u3044\u307e\u3059\u3002\nPronunciation: ah-ee-shee-teh-ee-mahss.\nMeaning: I love you.",
+    ("i love you", "korean"): "In Korean: \uc0ac\ub791\ud574\uc694\nPronunciation: sah-rahng-heh-yoh\nMeaning: I love you.",
+    ("i love you", "spanish"): "In Spanish: Te quiero.\nPronunciation: teh kee-EH-roh.\nMeaning: I love you.",
+    ("i love you", "french"): "In French: Je t'aime.\nPronunciation: zhuh TEM.\nMeaning: I love you.",
+    ("i love you", "mandarin"): "In Mandarin: \u6211\u7231\u4f60\u3002\nPronunciation: woh eye nee (W\u01d2 \u00e0i n\u01d0).\nMeaning: I love you.",
+    ("i love you", "arabic"): "In Arabic: \u0623\u062d\u0628\u0643\nPronunciation: oo-HIB-buk\nMeaning: I love you.",
     ("goodbye", "russian"): "Goodbye | \u0414\u043e \u0441\u0432\u0438\u0434\u0430\u043d\u0438\u044f | da svee-DAH-nee-ya",
     ("hello", "russian"): "Hello | \u041f\u0440\u0438\u0432\u0435\u0442 | pree-VYET",
     ("thank you", "russian"): "Thank you | \u0421\u043f\u0430\u0441\u0438\u0431\u043e | spa-SEE-ba",
@@ -407,6 +413,35 @@ def _clean_sentence(phrase):
     phrase = re.sub(r"\s+with pronunciation$", "", phrase, flags=re.I)
     return phrase.strip(" .!?")
 
+
+def parse_contextual_translation_request(text):
+    """Target language for "translate that to English", or None.
+
+    "That", "it", and "this" point at the previous phrase in the
+    session, never at a phrase literally named "translate that".
+    A full sentence such as "translate that is cute into Japanese"
+    is not contextual: the word after "that" is not a target marker.
+    No target named means English, the meaning of the last phrase.
+    """
+    raw = (text or "").strip()
+    if raw.lower().startswith("[session context:") and "] " in raw:
+        raw = raw.rsplit("] ", 1)[-1].strip()
+    langs = "|".join(sorted(
+        set(STEEL_LANGUAGES) | set(_TRANSLATION_ALIASES),
+        key=len, reverse=True))
+    patterns = (
+        rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?(?:please\s+)?(?:can\s+you\s+)?(?:translate|say)\s+(?:that|it|this)(?:\s+(?:to|into|in)\s+({langs}))?(?:\s+for\s+me)?(?:\s+please)?[.!?]*$",
+        rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?(?:how\s+(?:do|can)\s+(?:you|i)\s+say|how\s+to\s+say)\s+(?:that|it|this)\s+(?:in|to|into)\s+({langs})(?:\s+please)?[.!?]*$",
+        rf"^what\s+does\s+(?:that|it|this)\s+mean(?:\s+in\s+({langs}))?(?:\s+please)?[.!?]*$",
+        rf"^what(?:'s|\s+is)\s+(?:that|it|this)\s+in\s+({langs})(?:\s+please)?[.!?]*$",
+    )
+    for pattern in patterns:
+        match = re.match(pattern, raw, flags=re.I)
+        if match:
+            language = (match.group(1) or "english").lower()
+            return _TRANSLATION_ALIASES.get(language, language)
+    return None
+
 def parse_translation_request(text):
     """Extract phrase and language from a trigger anywhere.
 
@@ -415,6 +450,8 @@ def parse_translation_request(text):
     please translate that is cute into Japanese for me; what is
     the word for cute in Korean; in Japanese, say that is cute.
     """
+    if parse_contextual_translation_request(text):
+        return None
     raw = (text or "").strip()
     if raw.lower().startswith("[session context:") and "] " in raw:
         raw = raw.rsplit("] ", 1)[-1].strip()
@@ -497,6 +534,8 @@ def parse_bare_translation_request(text):
     The caller preserves this phrase as pending state and asks which
     language, instead of falling into a greeting or starter lesson.
     """
+    if parse_contextual_translation_request(text):
+        return None
     if parse_translation_request(text):
         return None
     raw = (text or "").strip()
@@ -630,6 +669,9 @@ DIRECT_TRANSLATIONS = {
     "안녕": "Hello", "감사합니다": "Thank you", "안녕히 가세요": "Goodbye",
     "可爱": "Cute", "你好": "Hello", "谢谢": "Thank you", "再见": "Goodbye",
     "かわいい": "Cute", "こんにちは": "Hello", "ありがとう": "Thank you",
+    "愛しています": "I love you", "あいしています": "I love you",
+    "愛してる": "I love you", "あいしてる": "I love you",
+    "大好きです": "I love you", "だいすきです": "I love you",
     "さようなら": "Goodbye", "それはかわいいです": "That is cute",
     "Привет": "Hello", "привет": "Hello", "Спасибо": "Thank you",
     "спасибо": "Thank you", "До свидания": "Goodbye",
@@ -785,6 +827,20 @@ def phrasebook_sentence_answer(phrase, language):
 
 def known_translation_for_phrase(phrase, language):
     """Exact phrasebook or composed sentence, no LLM needed."""
+    name_match = re.match(r"^my name is (.+)$", phrase.strip(),
+                          flags=re.I)
+    if name_match and language == "arabic":
+        # Translate the phrase only. The name is never captured,
+        # stored, or used as learner identity anywhere.
+        spoken = name_match.group(1).strip(" .!?")
+        arabic_names = {"lotus": ("\u0644\u0648\u062a\u0633", "LOO-tus")}
+        native_name, spoken_name = arabic_names.get(
+            spoken.lower(), (spoken, spoken))
+        display = "My name is " + spoken[:1].upper() + spoken[1:]
+        return _format_translation(
+            display, language,
+            "\u0627\u0633\u0645\u064a " + native_name,
+            "is-mee " + spoken_name)
     known = TRANSLATION_PHRASES.get((phrase.lower(), language))
     if known:
         return _known_translation_parts(phrase, language, known)
@@ -1298,24 +1354,58 @@ class AnnieBrain:
         return FALLBACK_ANSWER
 
     def respond(self, session_key, user_text):
-        if is_personal_name_statement(user_text):
+        personal = is_personal_name_statement(user_text)
+        if personal and not parse_translation_request(user_text):
             # Discard the statement entirely: no history entry, no
             # extracted value, no repetition in the reply.
             return {"text": PERSONAL_INFO_ANSWER}
         history = self.sessions.setdefault(session_key, [])
-        history.append({"role": "user", "content": user_text})
+        # A requested translation of a name phrase (say my name is
+        # Lotus in arabic) renders اسمي لوتس in the reply only.
+        # Neither the request nor the reply enters history.
+        if not personal:
+            history.append({"role": "user", "content": user_text})
         if is_greeting(user_text) or is_capability_question(user_text):
             text = fallback_reply(user_text)
-            history.append({"role": "assistant", "content": text})
+            if not personal:
+                    history.append({"role": "assistant", "content": text})
             return {"text": text}
         if is_direct_script_input(user_text):
             text = self.direct_script_reply(user_text)
-            history.append({"role": "assistant", "content": text})
+            if not personal:
+                    history.append({"role": "assistant", "content": text})
+            return {"text": text}
+        contextual_target = parse_contextual_translation_request(user_text)
+        if contextual_target:
+            # "Translate that" points at the previous phrase. Known
+            # direct-script phrases answer from the phrasebook, so
+            # 愛しています then "translate that to english" is
+            # "I love you", never the course fallback.
+            previous = None
+            for entry in reversed(history[:-1]):
+                if entry.get("role") == "user":
+                    previous = entry.get("content", "")
+                    break
+            english = (direct_script_translation(previous)
+                       if previous else None)
+            if english and contextual_target == "english":
+                text = (f"{previous.strip()} means '{english}' "
+                        "in English.")
+            elif english:
+                text = self.translate_sentence(english, contextual_target)
+            elif previous and not is_direct_script_input(previous):
+                text = self.translate_sentence(
+                    previous.strip(" .!?"), contextual_target)
+            else:
+                text = "What phrase should I translate?"
+            if not personal:
+                    history.append({"role": "assistant", "content": text})
             return {"text": text}
         parsed_translation = parse_translation_request(user_text)
         if parsed_translation:
             text = self.translate_sentence(*parsed_translation)
-            history.append({"role": "assistant", "content": text})
+            if not personal:
+                    history.append({"role": "assistant", "content": text})
             return {"text": text}
         if is_purchase_intent(user_text):
             history.append({"role": "assistant", "content": PURCHASE_ANSWER})

@@ -48,6 +48,8 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          is_purchase_intent, known_translation_answer,
                          parse_bare_translation_request,
                          parse_translation_request, direct_script_answer,
+                         direct_script_translation,
+                         parse_contextual_translation_request,
                          is_direct_script_input,
                          AnnieBrain, is_california_guard_question,
                          is_steel_single_word, is_steel_wheel_question)
@@ -568,6 +570,7 @@ def encode_session_state(sess):
     raw = json.dumps({k: sess.get(k) for k in
                       ("stage", "path", "language", "topic", "stem_topic",
                        "started", "warned", "pending_translation",
+                       "last_phrase", "last_phrase_english",
                        "demo_mode", "wrap_pending", "paused",
                        "resume_available")},
                      separators=(",", ":")).encode()
@@ -602,6 +605,15 @@ def decode_session_state(token):
             "started": data.get("started"),
             "warned": bool(data.get("warned")),
             "pending_translation": data.get("pending_translation"),
+            "last_phrase": (data.get("last_phrase")
+                            if isinstance(data.get("last_phrase"), str)
+                            and len(data.get("last_phrase")) <= 500
+                            else None),
+            "last_phrase_english": (
+                data.get("last_phrase_english")
+                if isinstance(data.get("last_phrase_english"), str)
+                and len(data.get("last_phrase_english")) <= 500
+                else None),
             "demo_mode": bool(data.get("demo_mode")),
             "wrap_pending": bool(data.get("wrap_pending")),
             "paused": bool(data.get("paused")),
@@ -1065,6 +1077,8 @@ class AnnieService:
                         "paused": bool(restored.get("paused")),
                         "resume_available": bool(restored.get("resume_available")),
                         "pending_translation": (restored.get("pending_translation") if isinstance(restored.get("pending_translation"), str) and len(restored.get("pending_translation")) <= 500 else None),
+                        "last_phrase": restored.get("last_phrase"),
+                        "last_phrase_english": restored.get("last_phrase_english"),
                         "last": now}
             if (sess and now - sess.get("last", now) > IDLE_SECONDS
                     and not (sess.get("demo_mode") or sess.get("paused")
@@ -1076,7 +1090,10 @@ class AnnieService:
                         "language": None, "topic": None,
                         "stem_topic": None,
                         "started": None, "last": now, "warned": False,
-                        "pending_translation": None, "demo_mode": False,
+                        "pending_translation": None,
+                        "last_phrase": None,
+                        "last_phrase_english": None,
+                        "demo_mode": False,
                         "wrap_pending": False, "paused": False,
                         "resume_available": False}
             sess["last"] = now
@@ -1107,6 +1124,8 @@ class AnnieService:
             sess["language"] = None
             sess["topic"] = None
             sess["pending_translation"] = None
+            sess["last_phrase"] = None
+            sess["last_phrase_english"] = None
             sess["started"] = None
             sess["warned"] = False
             sess["wrap_pending"] = False
@@ -1126,6 +1145,8 @@ class AnnieService:
             sess["language"] = None
             sess["topic"] = None
             sess["pending_translation"] = None
+            sess["last_phrase"] = None
+            sess["last_phrase_english"] = None
             sess["started"] = None
             sess["warned"] = False
             sess["wrap_pending"] = False
@@ -1138,8 +1159,40 @@ class AnnieService:
         if (is_direct_script_input(message)
                 and not is_personal_name_statement(message)):
             # Bare script is translation input, never learner identity.
+            # A known phrase becomes the previous phrase, so a follow
+            # up "translate that to english" has its context, even on
+            # a fresh worker via the signed activity token. Unknown
+            # bare script is never stored.
+            english = direct_script_translation(message)
+            if english:
+                sess["last_phrase"] = message.strip(" .!?।。")
+                sess["last_phrase_english"] = english
             return 200, payload(with_stem_return(
                 sess, self.brain.direct_script_reply(message)))
+
+        contextual_target = parse_contextual_translation_request(message)
+        if contextual_target:
+            # "Translate that" uses the previous phrase, never the
+            # course fallback. No previous phrase asks for one.
+            last = sess.get("last_phrase")
+            english = sess.get("last_phrase_english")
+            if last and english and contextual_target == "english":
+                reply = f"{last} means '{english}' in English."
+            elif english:
+                reply = self.brain.translate_sentence(
+                    english, contextual_target)
+            elif last:
+                reply = self.brain.translate_sentence(
+                    last, contextual_target)
+            else:
+                reply = "What phrase should I translate?"
+                if sess["stage"] == "awaiting_path":
+                    return 200, payload(reply,
+                                        buttons=["STEM", "Language"])
+                return 200, payload(with_stem_return(sess, reply))
+            return 200, payload(with_stem_return(
+                sess, with_language_return(
+                    sess, reply, contextual_target)))
 
         if re.match(r"^(?:back|return|go\s+back)\s+to\s+(?:the\s+)?"
                     r"(?:bridge|stem|building)(?:\s+please)?$",
@@ -1198,6 +1251,9 @@ class AnnieService:
                       if parsed_translation else None)
         if translated:
             sess["pending_translation"] = None
+            if not is_personal_name_statement(parsed_translation[0]):
+                sess["last_phrase"] = parsed_translation[0]
+                sess["last_phrase_english"] = parsed_translation[0]
             # English framing only, regardless of session language.
             # Never append a name or personal-information prompt.
             if sess["stage"] == "awaiting_path":
@@ -1500,6 +1556,8 @@ class AnnieService:
                         "language": None, "topic": None,
                         "stem_topic": None, "started": None,
                         "warned": False, "pending_translation": None,
+                        "last_phrase": None,
+                        "last_phrase_english": None,
                         "demo_mode": False, "wrap_pending": False,
                         "paused": False, "resume_available": False}
             for key in ("demo_mode", "wrap_pending", "paused",
@@ -1568,6 +1626,8 @@ class AnnieService:
                          "language": None, "topic": None,
                          "stem_topic": None, "started": None,
                          "warned": False, "pending_translation": None,
+                         "last_phrase": None,
+                         "last_phrase_english": None,
                          "demo_mode": demo, "wrap_pending": False,
                          "paused": False, "resume_available": False})
             return command_payload(
