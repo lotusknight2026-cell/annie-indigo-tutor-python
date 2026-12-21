@@ -24,6 +24,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import threading
 import time
 from datetime import datetime
@@ -524,7 +525,8 @@ def _state_secret():
 def encode_session_state(sess):
     raw = json.dumps({k: sess.get(k) for k in
                       ("stage", "name", "path", "language", "topic",
-                       "started", "warned")},
+                       "started", "warned", "pending_path",
+                       "pending_language")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -626,6 +628,64 @@ def _is_name_ask(text):
 def _is_dead_end(text):
     low = (text or "").lower()
     return any(marker in low for marker in _DEAD_END_MARKERS)
+
+
+# Choice words are never first names. Messenger has no client session
+# token, so a request can land on a fresh worker that only sees the
+# word Language; treating it as a name caused the Dec 20 glitch where
+# Annie renamed Lotus to LANGUAGE and ignored his correction.
+RESERVED_NON_NAMES = {
+    "stem", "language", "spanish", "japanese", "french", "mandarin",
+    "chinese", "somali", "hindi", "arabic", "german", "italian",
+    "portuguese", "russian", "korean", "english", "hello", "hi",
+    "hey", "start", "yes", "no", "ok", "okay",
+}
+
+_JAPANESE_NAME_READINGS = {"lotus": "\u308d\u30fc\u305f\u3059"}
+
+
+def _clean_name(raw):
+    name = (raw or "").strip(" .,!?\"'")[:30]
+    if not name or name.lower() in RESERVED_NON_NAMES:
+        return None
+    return name[:1].upper() + name[1:]
+
+
+def parse_name_correction(message):
+    """Explicit name statement or correction, or None.
+
+    Covers: my name is Lotus not Language; change my name to Lotus;
+    call me Lotus; my name is Lotus. Reserved choice words never
+    parse as the corrected name.
+    """
+    text = (message or "").strip()
+    patterns = (
+        r"(?i)\bchange\s+my\s+name\s+to\s+([A-Za-z][A-Za-z'\-]*)",
+        r"(?i)\bmy\s+name\s+is\s+([A-Za-z][A-Za-z'\-]*)",
+        r"(?i)\bcall\s+me\s+([A-Za-z][A-Za-z'\-]*)",
+        r"(?i)\bname\s+is\s+([A-Za-z][A-Za-z'\-]*)",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, text)
+        if match:
+            return _clean_name(match.group(1))
+    return None
+
+
+def _is_reserved_non_name(message):
+    return (message or "").strip().lower().strip(" .,!?") in RESERVED_NON_NAMES
+
+
+def _japanese_name_ack(name):
+    reading = _JAPANESE_NAME_READINGS.get((name or "").lower())
+    if reading:
+        return (f"\u308f\u304b\u308a\u307e\u3057\u305f\u3001{reading}"
+                "\u3055\u3093\u3002\u306a\u307e\u3048\u306f "
+                f"{reading}\u3067\u3059\u306d\u3002"
+                "\u3064\u3065\u3051\u307e\u3057\u3087\u3046\u3002")
+    return ("\u308f\u304b\u308a\u307e\u3057\u305f\u3002"
+            "\u306a\u307e\u3048\u3092 \u304b\u3048\u307e\u3057\u305f\u3002"
+            "\u3064\u3065\u3051\u307e\u3057\u3087\u3046\u3002")
 
 
 def deterministic_continuation(sess, message):
@@ -769,14 +829,18 @@ class AnnieService:
                         "language": restored.get("language"),
                         "topic": restored.get("topic"),
                         "started": restored.get("started"),
-                        "warned": bool(restored.get("warned")), "last": now}
+                        "warned": bool(restored.get("warned")),
+                        "pending_path": restored.get("pending_path"),
+                        "pending_language": restored.get("pending_language"),
+                        "last": now}
             if sess and now - sess.get("last", now) > IDLE_SECONDS:
                 self.brain.clear(session_id)
                 sess = None
             if sess is None:
                 sess = {"stage": "awaiting_name", "name": None, "path": None,
                         "language": None, "topic": None,
-                        "started": None, "last": now, "warned": False}
+                        "started": None, "last": now, "warned": False,
+                        "pending_path": None, "pending_language": None}
             sess["last"] = now
             self.sessions[session_id] = sess
 
@@ -792,23 +856,81 @@ class AnnieService:
                     "session_state": "" if closed else encode_session_state(sess),
                     "session_minutes_left": minutes_left, "closed": closed}
 
+
+        correction = parse_name_correction(message)
+        if correction and sess["stage"] != "awaiting_name":
+            sess["name"] = correction
+            if (sess.get("language") or "").lower() == "japanese":
+                return 200, payload(_japanese_name_ack(correction))
+            if sess["stage"] == "awaiting_path":
+                return 200, payload(
+                    f"Got it, {correction}. Thank you for telling me. "
+                    "What shall we build today, STEM or Language?",
+                    buttons=["STEM", "Language"])
+            return 200, payload(
+                f"Got it, {correction}. Thank you for telling me. "
+                "Let us keep going.")
+
         if sess["stage"] == "awaiting_name":
             low_msg = message.lower().strip(" .,!?")
             if not message or low_msg in ("hi", "hello", "hey", "start", "hi annie", "hello annie"):
                 return 200, payload(
                     "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
                     "What's your first name?")
-            words = message.replace(",", " ").split()
-            lowered = [w.lower().strip(".,!?") for w in words]
-            if "name" in lowered and "is" in lowered:
-                idx = lowered.index("is") + 1
-                name = words[idx] if idx < len(words) else words[-1]
-            elif lowered and lowered[0] in ("hi", "hello", "hey", "i'm", "im", "i"):
-                name = words[-1]
+            if _is_reserved_non_name(message):
+                # A choice reached a worker without the name. Remember
+                # the choice, never rename the user to it, ask name.
+                if low_msg == "stem":
+                    sess["pending_path"] = "STEM"
+                    return 200, payload(
+                        "STEM it is. What's your first name?")
+                if low_msg == "language":
+                    sess["pending_path"] = "Language"
+                    return 200, payload(
+                        "Language it is. What's your first name?")
+                if low_msg in LANGUAGE_STARTERS:
+                    sess["pending_path"] = "Language"
+                    sess["pending_language"] = (
+                        "Mandarin" if low_msg == "chinese"
+                        else low_msg.title())
+                    return 200, payload(
+                        f"{sess['pending_language']} it is. "
+                        "What's your first name?")
+                return 200, payload(
+                    "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
+                    "What's your first name?")
+            if correction:
+                name = correction
             else:
-                name = words[0]
-            name = name.strip(".,!?")[:30]
+                words = message.replace(",", " ").split()
+                lowered = [w.lower().strip(".,!?") for w in words]
+                if "name" in lowered and "is" in lowered:
+                    idx = lowered.index("is") + 1
+                    raw_name = words[idx] if idx < len(words) else words[-1]
+                elif lowered and lowered[0] in ("hi", "hello", "hey", "i'm", "im", "i"):
+                    raw_name = words[-1]
+                else:
+                    raw_name = words[0]
+                name = _clean_name(raw_name)
+            if not name:
+                return 200, payload(
+                    "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
+                    "What's your first name?")
             sess["name"] = name
+            pending_path = sess.pop("pending_path", None)
+            pending_language = sess.pop("pending_language", None)
+            if pending_path:
+                sess["stage"] = "active"
+                sess["path"] = pending_path
+                sess["started"] = now
+                if pending_language:
+                    sess["language"] = pending_language
+                    lang_key = pending_language.lower()
+                    sess["topic"] = f"{lang_key}_practice"
+                    return 200, payload(
+                        LANGUAGE_STARTERS[lang_key].format(name=name))
+                return 200, payload(
+                    PATH_REPLIES[pending_path].format(name=name))
             sess["stage"] = "awaiting_path"
             return 200, payload(
                 f"Nice to meet you, {name}. What shall we build today, "
@@ -867,6 +989,13 @@ class AnnieService:
         if just_chose_path:
             # Deterministic: zero LLM spend, no greeting reset possible.
             reply = {"text": PATH_REPLIES[just_chose_path].format(
+                name=sess["name"]), "quick_replies": []}
+        elif low.strip(" .,!?") in ("stem", "language") and not sess.get("language"):
+            # Repeating the chosen path (Dec 20 transcript) restates
+            # the starter deterministically, never an LLM rename.
+            repeat_path = "STEM" if low.strip(" .,!?") == "stem" else "Language"
+            sess["path"] = repeat_path
+            reply = {"text": PATH_REPLIES[repeat_path].format(
                 name=sess["name"]), "quick_replies": []}
         elif ("offline" in low
               and any(k in low for k in ("price", "pricing", "prices",
