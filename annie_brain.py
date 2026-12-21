@@ -253,13 +253,12 @@ DOOR_MUSIC_COUNTRY = {
     "english": "the USA", "spanish": "Mexico", "japanese": "Japan",
     "hindi": "India", "french": "France", "mandarin": "China",
     "arabic": "Egypt", "portuguese": "Brazil", "russian": "Russia",
-    "bahasa indonesia": "Indonesia", "vietnamese": 'Buổi tối ở Hà Nội, những chiếc đèn lồng đỏ và vàng sáng lung linh trên phố. Xe đạp kêu leng keng và lướt qua những chiếc lá xanh. Bên hồ, mặt nước lặng như tấm gương và phản chiếu ánh đèn. Những cành liễu dài rủ xuống, khẽ chạm vào làn gió mát. Em nghe tiếng cười, ngửi mùi bánh thơm và cảm thấy thành phố thật ấm áp.',
-    "german": 'In Berlin rascheln große grüne Bäume über den breiten Straßen. Viele Fahrräder klingeln und rollen schnell an dir vorbei. An den Wänden leuchten bunte Bilder mit Tieren, Sternen und großen Gesichtern. Auf dem Markt riecht es nach warmem Brot, süßen Erdbeeren und Blumen. Du hörst Musik, fühlst die Sonne auf deiner Haut und lächelst.', "korean": '서울에서는 반짝이는 간판들이 거리마다 색깔을 바꿔요. 멀리 푸른 산이 도시를 조용히 지켜봐요. 따뜻한 떡을 한 입 먹으면 쫀득하고 달콤해요. 버스 소리와 사람들의 웃음소리가 함께 들려요. 차가운 바람이 볼을 스치고, 마음이 신나게 뛰어요.', "italian": "A Roma le pietre dorate brillano sotto il sole caldo. Le fontane spruzzano acqua fresca e fanno un suono allegro. Piccoli scooter ronzano nelle strade strette, tra le case color crema. Da una pasticceria arriva il profumo dolce di una torta appena sfornata. Senti l'acqua sulle dita, guardi il cielo azzurro e sorridi.",
-    "tamil": 'சென்னையில் காலையில் வீட்டு வாசலில் வெள்ளைக் கோலம் பூ போல மலர்கிறது. மல்லிகைப் பூவின் மணம் காற்றில் மெதுவாகப் பரவுகிறது. கடற்கரையில் அலைகள் மணலைத் தொட்டு மெல்லச் சிரிக்கின்றன. சூடான மணல் கால்களுக்கு இடையில் மென்மையாக இருக்கிறது. நீ கடல் காற்றை முகர்ந்து, வானத்தைப் பார்த்து மகிழ்கிறாய்.', "thai": 'ในกรุงเทพฯ วัดสีทองส่องแสงระยิบระยับใต้ท้องฟ้าสีฟ้า. เรือลำเล็กแล่นบนแม่น้ำและทำให้น้ำกระเพื่อมเป็นวง. มะม่วงสุกมีกลิ่นหอมหวานและเนื้อนุ่มละมุน. น้ำมะพร้าวเย็นชื่นใจเมื่อดื่มในวันที่อากาศร้อน. เสียงระฆังเบา ๆ ดังขึ้น และเธอยิ้มอย่างมีความสุข.', "gujarati": 'અમદાવાદમાં રંગબેરંગી પતંગો આકાશમાં નાચે છે. ઘરોની છત પર બાળકો હસે છે અને પતંગની દોરી પકડે છે. મંદિરની ઘંટડીઓ મીઠો અવાજ કરે છે. ગરમ નાસ્તાની સુગંધ હવામાં ફેલાય છે અને મોંમાં પાણી આવે છે. ઠંડો પવન ગાલને સ્પર્શે છે અને મન ખુશ થઈ જાય છે.',
-    "polish": 'W Warszawie kolorowe domy stoją przy rynku jak cukierki. Twoje buty stukają cicho na gładkich kamieniach ulicy. Szeroka rzeka płynie powoli pod jasnym niebem. Zimą miękki śnieg pada na dachy i robi białe czapki. Czujesz zimne powietrze na policzkach i słyszysz śmiech dzieci.', "ukrainian": 'У Києві золоті куполи сяють над старими вулицями. Великі каштани дають прохолодну тінь і шелестять листям. Яскраві стрічки майорять на вітрі біля святкових яток. Широка річка повільно тече і блищить на сонці. Ти чуєш тихі дзвони, відчуваєш теплий вітер і усміхаєшся.', "persian": 'در تهران، کوه\u200cهای برفی مثل کلاه\u200cهای سفید بزرگ در آسمان می\u200cدرخشند. گل\u200cهای رز صورتی و قرمز در باغ\u200cها بوی شیرینی دارند. مامان برایم چای داغ می\u200cریزد و بخار آن روی صورتم می\u200cنشیند. انارهای سرخ را باز می\u200cکنیم و دانه\u200cهای براق آن\u200cها در دستم می\u200cجهند. مزه\u200cی انار ترش و شیرین است و زبانم را قلقلک می\u200cدهد. با چای و انار، شهر مثل یک قصه\u200cی گرم و رنگی می\u200cشود.',
-    "turkish": "İstanbul'da martılar denizin üstünde uçup neşeyle bağırıyor. Mavi su güneşte parlıyor ve serin rüzgâr yüzümü okşuyor. Pazarda kırmızı, sarı ve turuncu baharatlar küçük tepeler gibi duruyor. Baharatların kokusu burnumu gıdıklıyor ve beni gülümsetiyor. Yumuşak lokumu ısırıyorum, ağzım tatlı pudra ile doluyor. Bu şehir bana deniz, renk ve şeker tadı veriyor.", "telugu": 'హైదరాబాద్\u200cలో పెద్ద వంపు ద్వారాలు ఆకాశాన్ని తాకినట్లు నిలబడతాయి. బజార్లలో రంగురంగుల దుకాణాలు, గాజులు మెరుస్తూ కనిపిస్తాయి. నా చేతిలోని గాజులు చిన్న గంటల్లా శబ్దం చేస్తాయి. సరస్సు నీరు నీలంగా మెరిసి, చల్లని గాలి వీస్తుంది. పడవలు నెమ్మదిగా నీటిపై ఊగుతూ వెళతాయి. ఈ నగరం నాకు రంగులు, శబ్దాలు, నీటి వాసనతో నిండిన కథలా అనిపిస్తుంది.', "marathi": 'पुण्याभोवती हिरव्या टेकड्या मऊ उशांसारख्या दिसतात. पाऊस पडतो तेव्हा थेंब माझ्या हातावर थंडगार वाटतात. रस्त्यावर सायकली घंटा वाजवत धावतात. गरम वडापाव आणि भजी यांचा सुगंध हवेत पसरतो. मी चटणी लावलेला घास खातो आणि तोंडाला झणझणीत चव लागते. पावसातले हे शहर मला खेळायला आणि हसायला बोलावते.',
-    "bengali": 'ঢাকায় রঙিন রিকশা রাস্তায় টুংটাং করে চলে। রিকশার গায়ে ফুল, পাখি আর নদীর ছবি আঁকা থাকে। নদীতে ছোট নৌকা ঢেউয়ের সঙ্গে দুলতে থাকে। হঠাৎ বৃষ্টি নামে আর ঠান্ডা ফোঁটা আমার মুখে পড়ে। ভেজা মাটির গন্ধে বাতাস মিষ্টি হয়ে ওঠে। এই শহর যেন রং, গান আর বৃষ্টির এক বড় গল্প।', "urdu": 'کراچی میں رنگین بسیں سڑکوں پر دوڑتی اور ہارن بجاتی ہیں۔ بازار میں پکے آموں کی میٹھی خوشبو پھیلتی ہے۔ مصالحوں کی تیز مہک میری ناک کو گدگداتی ہے۔ سمندر کی لہریں ریت پر آ کر جھاگ بناتی ہیں۔ آسمان میں رنگ برنگی پتنگیں ہوا کے ساتھ ناچتی ہیں۔ یہ شہر مجھے ذائقے، ہوا اور سمندر کی آواز سناتا ہے۔', "somali": 'Muqdisho guryaha cadcad waxay u ifayaan qorraxda hoosteeda. Biyaha badda waa cagaar buluug ah oo aad u qurux badan. Doonyo yaryar ayaa mowjadaha dul sabeynaya. Shaaha kulul wuxuu leeyahay caraf macaan oo sanka i galaysa. Dabeysha badda ayaa wejigayga si jilicsan u taabanaysa. Magaaladani waxay ii tahay sheeko iftiin, biyo, iyo shaah leh.',
-    "latin": 'In urbe Vaticana campanae mane suaviter sonant. Horti virides flores et arbores altas habent. Marmor album in sole lucet et manu frigidum sentitur. In tectis pictis angeli et stellae colores vivos ostendunt. Ego capita tollo et picturas quasi caelum miror. Haec urbs parva sonos, flores, et lucem mihi dat.',
+    "bahasa indonesia": "Indonesia", "vietnamese": "Vietnam", "german": "Germany",
+    "korean": "Korea", "italian": "Italy", "tamil": "India",
+    "thai": "Thailand", "gujarati": "India", "polish": "Poland",
+    "ukrainian": "Ukraine", "persian": "Iran", "turkish": "Turkey",
+    "telugu": "India", "marathi": "India", "bengali": "Bangladesh",
+    "urdu": "Pakistan", "somali": "Somalia", "latin": "Italy",
 }
 
 def shuffle_reminder(lang):
@@ -758,6 +757,139 @@ def five_words_text(lang):
         lines.append(f"{index}. {meaning.upper()} | {native} | "
                      f"{pronunciation} | Meaning: {meaning}.")
     return "\n".join(lines) + story_next_text(lang)
+
+def three_words_text(lang):
+    """Compact welcome words: hello, thank you, goodbye, each
+    with native script, pronunciation, and English meaning.
+    Japanese native stays pure hiragana."""
+    phrases = _culture_phrase_set(lang)
+    order = (("hello", "Hello"), ("thank_you", "Thank you"),
+             ("goodbye", "Goodbye"))
+    lines = [f"Learn 3 {_story_lang_label(lang)} words. "
+             "Say each one!"]
+    for index, (key, meaning) in enumerate(order, 1):
+        entry = phrases.get(key) or {}
+        native = entry.get("native", meaning)
+        pronunciation = entry.get("pronunciation", meaning)
+        lines.append(f"{index}. {meaning.upper()} | {native} | "
+                     f"{pronunciation} | Meaning: {meaning}.")
+    return "\n".join(lines)
+
+# Annie v1.0.10: typed story intent. A story request is never
+# a language re-teach and never the translation fallback.
+STORY_LANGUAGE_ALIASES = {
+    "chinese": "mandarin", "indonesian": "bahasa indonesia",
+    "farsi": "persian"}
+STORY_CITY_ALIASES = {"vatican": "vatican city"}
+
+def _story_normalize(text):
+    low = _v103_actual(text)
+    low = low.replace("\u00e3", "a").replace("\u00e1", "a")
+    low = re.sub(r"^[^a-z]+", "", low)
+    return low.strip(" .,!?")
+
+def _story_target(name):
+    """Door language for a named door city or language, else None."""
+    name = (name or "").strip(" .,!?")
+    name = re.sub(r"^(?:the\s+)?(?:city\s+of\s+)?", "", name)
+    name = re.sub(r"\s+please$", "", name).strip()
+    if name in STORY_CITY_ALIASES:
+        name = STORY_CITY_ALIASES[name]
+    lang = story_language_for_city(name)
+    if lang:
+        return lang
+    name = STORY_LANGUAGE_ALIASES.get(name, name)
+    return name if name in DOOR_STORY_CITY else None
+
+def story_intent(text):
+    """(lang_or_None, mode) for a typed story request, else None.
+
+    lang None means a story was asked for with no door named;
+    the caller uses the current or last door, or asks with door
+    choice buttons. Topic form (story about Tokyo, story about
+    Japanese, living in Paris) tells the English story first,
+    with native replay on the end buttons. Medium form (story
+    in Japanese, Japanese story) tells the full native story.
+    A living-in question about a non-door place is not a story
+    intent and keeps the culture answer."""
+    low = _story_normalize(text)
+    match = re.match(
+        r"(?:what(?:'s| is) it like (?:living|to live) in"
+        r"|how is it living in) (.+)$", low)
+    if match:
+        lang = _story_target(match.group(1))
+        return (lang, "english") if lang else None
+    tail = None
+    match = re.match(
+        r"(?:please )?(?:can you |could you |will you )?"
+        r"(?:tell|read|give|show)(?: me| us)? "
+        r"(?:a|the|another) (?:city |tiny )?story\b(.*)$", low)
+    if match:
+        tail = match.group(1).strip()
+    if tail is None:
+        match = re.match(
+            r"(?:i want (?:to hear )?|want to hear |hear )?"
+            r"(?:a |the |another )?(?:city |tiny )?story"
+            r"(?: time)?\b(.*)$", low)
+        if match:
+            tail = match.group(1).strip()
+    if tail is None:
+        match = re.match(r"(.+?) story(?: please)?$", low)
+        if match:
+            lang = _story_target(match.group(1))
+            if lang:
+                mode = ("language" if match.group(1).strip()
+                        in DOOR_STORY_CITY
+                        or match.group(1).strip()
+                        in STORY_LANGUAGE_ALIASES else "english")
+                return (lang, mode)
+        return None
+    tail = re.sub(r"\s+please$", "", tail).strip(" .,!?")
+    if not tail:
+        return (None, "english")
+    match = re.match(r"about (.+)$", tail)
+    if match:
+        topic = match.group(1).strip()
+        medium = re.match(r"(.+?) in ([a-z ]+)$", topic)
+        if medium:
+            lang = _story_target(medium.group(1))
+            medium_lang = _story_target(medium.group(2))
+            if lang and medium_lang == lang and lang != "english":
+                return (lang, "language")
+        lang = _story_target(topic)
+        return (lang, "english") if lang else (None, "english")
+    match = re.match(r"in ([a-z ]+)$", tail)
+    if match:
+        lang = _story_target(match.group(1))
+        if lang:
+            return (lang, "english" if lang == "english"
+                    else "language")
+        return (None, "english")
+    return None
+
+def story_door_choice_reply():
+    """No door named and none current: ask, never translate."""
+    return {"text": ("Which door story do you want? Tap a "
+                     "story, or pick any door at the top of "
+                     "the page!"),
+            "quick_replies": [
+                "Tell me a story about Tokyo",
+                "Tell me a story about Paris",
+                "Tell me a story about Chicago",
+                "Try Another Door"],
+            "scroll_top": True}
+
+def teach_me_language(text):
+    """Door language for teach me X, else None."""
+    low = _story_normalize(text)
+    match = re.match(
+        r"(?:please )?(?:can you |could you )?"
+        r"(?:teach (?:me|us)|i want to learn|let'?s learn|learn)"
+        r" (.+)$", low)
+    if not match:
+        return None
+    return _story_target(match.group(1))
+
 
 def is_music_request_text(text):
     low = _v103_actual(text).strip(" .,!?")
@@ -7690,6 +7822,7 @@ class AnnieBrain:
         self.pending_door = {}
         self.pending_story = {}
         self.pending_next = {}
+        self.last_door = {}
         self.transport = transport or _groq_transport
         self.calls = 0
 
@@ -7698,6 +7831,7 @@ class AnnieBrain:
         self.pending_door.pop(session_key, None)
         self.pending_story.pop(session_key, None)
         self.pending_next.pop(session_key, None)
+        self.last_door.pop(session_key, None)
 
     def translate_sentence(self, phrase, language):
         """Phrasebook first, then structured LLM, then fallback."""
@@ -7745,6 +7879,54 @@ class AnnieBrain:
         return FALLBACK_ANSWER
 
     def respond(self, session_key, user_text):
+        _actual_early = _actual_user_text(user_text)
+        if is_safety_question(_actual_early):
+            return {"text": SAFETY_QA_ANSWER,
+                    "quick_replies": ["For Parents Q&A", "STEM",
+                                      "Language"]}
+        _feed_early = kira_feed_answer(
+            _actual_early, self.pending_next.get(session_key)
+            or self.last_door.get(session_key))
+        if _feed_early:
+            return {"text": _feed_early[0],
+                    "quick_replies": [kira_feed_button(
+                                          _feed_early[1])]
+                    + story_next_buttons(_feed_early[1])}
+        _story = story_intent(_actual_early)
+        if _story is not None:
+            _lang, _mode = _story
+            if not _lang:
+                _chosen = re.search(
+                    r"chosen language is ([a-z ]+?)(?:,|\.|$)",
+                    (user_text or "").lower())
+                _lang = (story_language_for_city(
+                             self.pending_story.get(session_key))
+                         or self.pending_next.get(session_key)
+                         or self.last_door.get(session_key)
+                         or (_story_target(_chosen.group(1))
+                             if _chosen else None))
+            if not _lang:
+                return story_door_choice_reply()
+            self.pending_story.pop(session_key, None)
+            self.pending_door.pop(session_key, None)
+            self.pending_next[session_key] = _lang
+            self.last_door[session_key] = _lang
+            return {"text": direct_city_story(
+                        door_story_city(_lang), _mode, {}),
+                    "quick_replies": story_end_buttons(_lang),
+                    "voice_lang": ("english" if _mode == "english"
+                                   else _lang)}
+        _teach = teach_me_language(_actual_early)
+        if _teach in LANGUAGE_STARTERS:
+            self.pending_door.pop(session_key, None)
+            self.pending_story[session_key] = door_story_city(
+                _teach)
+            self.last_door[session_key] = _teach
+            return {"text": (LANGUAGE_STARTERS[_teach]
+                             + "\n\n" + three_words_text(_teach)
+                             + city_story_prompt(_teach)),
+                    "quick_replies": city_story_buttons(_teach),
+                    "voice_lang": _teach}
         # v1.0.4: yes opens the pending door offer. Any other
         # reply clears it, so yes is never a random word.
         pending_door = self.pending_door.pop(session_key, None)
@@ -7755,9 +7937,11 @@ class AnnieBrain:
                      else pending_door.title())
             self.pending_story[session_key] = door_story_city(
                 pending_door)
+            self.last_door[session_key] = pending_door
             return {"text": ("Opening the " + label + " door at "
                              "the top of the page!\n"
                              + LANGUAGE_STARTERS[pending_door]
+                             + "\n\n" + three_words_text(pending_door)
                              + city_story_prompt(pending_door)),
                     "quick_replies": city_story_buttons(pending_door),
                     "open_door": pending_door.replace(" ", "-"),
@@ -7782,6 +7966,7 @@ class AnnieBrain:
                     is_story_language_choice(actual, story_lang)
                     and not is_story_yes(actual)) else "english")
                 self.pending_next[session_key] = story_lang
+                self.last_door[session_key] = story_lang
                 return {"text": direct_city_story(
                             pending_story, mode, {}),
                         "quick_replies": story_end_buttons(story_lang),
@@ -7790,6 +7975,7 @@ class AnnieBrain:
             if is_story_no(actual):
                 display = CULTURE_CITIES[pending_story][0]
                 self.pending_next[session_key] = story_lang
+                self.last_door[session_key] = story_lang
                 return {"text": ("Okay, skip the " + display
                                  + " story!"
                                  + story_next_text(story_lang)),
@@ -7839,10 +8025,10 @@ class AnnieBrain:
             # history, and no personal life question follows.
             return {"text": heart}
         if is_music_request_text(user_text):
-            return {"text": "Tap \u266b Shuffle by Kira and I will play "
+            return {"text": "Tap \u266b Music Shuffle by Kira and I will play "
                     "a short original instrumental clip for this "
                     "country. Press it again for a new clip!",
-                    "quick_replies": ["\u266b Shuffle", "Language", "STEM"]}
+                    "quick_replies": ["\u266b Music Shuffle", "Language", "STEM"]}
         _actual103 = _actual_user_text(user_text)
         _thanks103 = romanized_thanks_answer(_actual103)
         if _thanks103:

@@ -568,7 +568,12 @@ window.annieSpeak=(t,k)=>speakAnnie(t,k);
           button.dataset.choice = choice;
           button.dataset.ready = Array.isArray(buttons) && buttons.length ? "true" : "false";
           button.disabled = busy || closed || button.dataset.ready !== "true";
-          button.addEventListener("click", () => sendMessage(choice));
+          button.addEventListener("click", () => {
+            if (String(choice).includes("Music Shuffle")) {
+              userInteracted = true; window.__annieInteracted = true;
+              if (window.anniePlayMusic) window.anniePlayMusic();
+            } else sendMessage(choice);
+          });
           quick.appendChild(button);
         });
       }
@@ -623,15 +628,25 @@ window.annieSpeak=(t,k)=>speakAnnie(t,k);
 
       async function sendMessage(message) {
         const clean = String(message || "").trim();
-        if (!clean || busy || closed) return;
+        if (!clean) return;
+        if (clean.includes("Music Shuffle") || /^(?:\u266b\s*)?(?:please\s+)?(?:play|shuffle|hear|listen to|start)?\s*(?:some\s+|a\s+|the\s+|country\s+)?(?:music|song|clip)(?:\s+shuffle|\s+please)?[.!?]*$/i.test(clean)) {
+          userInteracted = true; window.__annieInteracted = true;
+          input.value = "";
+          if (window.anniePlayMusic) window.anniePlayMusic();
+          return;
+        }
+        if (busy || closed) return;
         userInteracted = true;
         addMessage(clean, "user");
         input.value = "";
         setBusy(true);
         status.textContent = "Annie is thinking.";
+        const ctl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+        const timer = ctl ? setTimeout(() => ctl.abort(), 12000) : null;
         try {
           const response = await fetch("/chat", {
             method: "POST",
+            signal: ctl ? ctl.signal : undefined,
             headers: {"Content-Type": "application/json"},
             body: JSON.stringify({
               session_id: sessionId,
@@ -643,14 +658,20 @@ window.annieSpeak=(t,k)=>speakAnnie(t,k);
           const data = await readJson(response);
           if (!response.ok) {
             addMessage(friendlyError(data, "Annie could not answer just now. Try again."), "system");
+            showButtons(["STEM", "Language", "Try Another Door"]);
             status.textContent = "Ready to try again.";
             return;
           }
           handleReply(data);
         } catch (_) {
-          addMessage("The connection paused. Check your signal and try again.", "system");
+          addMessage("Annie could not reach her lesson brain just now. " +
+            "If you are offline, open ANNIE OFFLINE - DOUBLE CLICK.html. " +
+            "Or restart START ANNIE and leave the black window open, " +
+            "then tap a door again.", "system");
+          showButtons(["STEM", "Language", "Try Another Door"]);
           status.textContent = "Ready to try again.";
         } finally {
+          if (timer) clearTimeout(timer);
           // Always clear busy; setBusy keeps controls locked only when
           // the session is closed. Checking input.disabled here would
           // never re-enable, since setBusy(true) disabled it.
@@ -705,8 +726,11 @@ window.annieSpeak=(t,k)=>speakAnnie(t,k);
         body.append("session_state", sessionState);
         body.append("access_code", codeInput.value.trim());
         body.append("audio", blob, "voice.webm");
+        const ctl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+        const timer = ctl ? setTimeout(() => ctl.abort(), 30000) : null;
         try {
-          const response = await fetch("/voice", {method: "POST", body});
+          const response = await fetch("/voice", {method: "POST", body,
+            signal: ctl ? ctl.signal : undefined});
           const data = await readJson(response);
           if (!response.ok) {
             addMessage(friendlyError(data, "Annie could not hear that clearly. Try typing instead."), "system");
@@ -718,7 +742,9 @@ window.annieSpeak=(t,k)=>speakAnnie(t,k);
         } catch (_) {
           addMessage("Voice paused. You can keep building by typing.", "system");
           status.textContent = "Ready to type.";
+          showButtons(["STEM", "Language", "Try Another Door"]);
         } finally {
+          if (timer) clearTimeout(timer);
           setBusy(false);
         }
       }
@@ -767,7 +793,7 @@ function shuffleDoors(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.
 function doorTone(hz){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=doorTone.ctx||(doorTone.ctx=new C());if(c.state==='suspended')c.resume();[1,1.25,1.5].forEach((m,i)=>{const o=c.createOscillator(),g=c.createGain(),f=c.createBiquadFilter();o.type='triangle';o.frequency.value=Math.min(880,hz*m);f.type='lowpass';f.frequency.value=1800;const t=c.currentTime+i*.09;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(f);f.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.55)})}catch(e){}}
 function updateProgress(){document.getElementById('progress-label').textContent=visited.length+'/27 doors visited this session';document.getElementById('progress-bar').style.width=(visited.length/27*100)+'%'}
 function renderDoors(){doorsEl.innerHTML='';shuffleDoors(LOBBY_DOORS).forEach(d=>{const b=document.createElement('button');b.type='button';b.className='door'+(visited.includes(d.id)?' visited':'');b.style.background='linear-gradient(160deg,'+d.color+','+d.color+'bb)';b.setAttribute('aria-label',d.language+' door, '+d.carving_style+', example cities '+d.example_cities);b.innerHTML='<span class="glyph"></span><b></b><span class="native"></span><span class="carve"></span>';b.querySelector('.glyph').textContent=d.script_glyph;b.querySelector('b').textContent=d.language;b.querySelector('.native').textContent=d.native_name;b.querySelector('.carve').textContent=d.carving_style+' · '+d.example_cities;b.onclick=()=>openDoor(d);doorsEl.appendChild(b)});doorsEl.classList.remove('shuffling');void doorsEl.offsetWidth;doorsEl.classList.add('shuffling');updateProgress()}
-function openDoor(d){userInteracted=true;window.__annieInteracted=true;window.__annieSelectedKey=d.language_key;document.querySelectorAll('.door').forEach(el=>{if((el.getAttribute('aria-label')||'').startsWith(d.language+' door'))el.classList.add('opening')});if(window.annieRevealKira)window.annieRevealKira(d);doorTone(d.tone);kiraChirp();voiceLang=d.language_key;const greet=(VOICE_MAP[d.language_key]||[])[2];if(!visited.includes(d.id)){visited.push(d.id);try{sessionStorage.setItem('annie-doors',JSON.stringify(visited))}catch(e){}}document.getElementById('kira-line').textContent='Kira: STAMP TIME energy! '+d.language+' door, '+d.example_cities+'.';updateProgress();renderDoorsKeep();log.scrollIntoView({behavior:'smooth'});const go=()=>sendMessage('teach me '+d.language_key);if(greet&&!annieMuted){Promise.race([speakAnnie(greet,d.language_key),new Promise(r=>setTimeout(r,4500))]).then(go)}else go()}
+function openDoor(d){userInteracted=true;window.__annieInteracted=true;window.__annieSelectedKey=d.language_key;document.querySelectorAll('.door').forEach(el=>{if((el.getAttribute('aria-label')||'').startsWith(d.language+' door'))el.classList.add('opening')});if(window.annieRevealKira)window.annieRevealKira(d);doorTone(d.tone);kiraChirp();voiceLang=d.language_key;if(!visited.includes(d.id)){visited.push(d.id);try{sessionStorage.setItem('annie-doors',JSON.stringify(visited))}catch(e){}}document.getElementById('kira-line').textContent='Kira: STAMP TIME energy! '+d.language+' door, '+d.example_cities+'.';updateProgress();renderDoorsKeep();log.scrollIntoView({behavior:'smooth'});if(window.annieSendMessage)window.annieSendMessage('teach me '+d.language_key);else sendMessage('teach me '+d.language_key)}
 function renderDoorsKeep(){doorsEl.querySelectorAll('.door').forEach(el=>{if(visited.some(id=>el.getAttribute('aria-label').startsWith(LOBBY_DOORS.find(d=>d.id===id).language+' door')))el.classList.add('visited')})}
 const _rb=document.getElementById?document.getElementById('random-door'):null;if(_rb)_rb.onclick=()=>{renderDoors();const d=LOBBY_DOORS[Math.floor(Math.random()*LOBBY_DOORS.length)];setTimeout(()=>openDoor(d),450)};
 const _pb=document.getElementById?document.getElementById('pick-door'):null;if(_pb)_pb.onclick=()=>{doorsEl.scrollIntoView({behavior:'smooth',block:'center'});const f=doorsEl.querySelector('.door');if(f)f.focus()};
@@ -843,13 +869,7 @@ function kiraShelf(){const s=document.getElementById('kira-badge-shelf');if(!s)r
  s.textContent=b.length?('My badges on this device: '+b.map(k=>k==='break'?'Break Badge':kiraOutfit(k).badge).join(', ')+'.')
   :'No badges yet on this device. Finish a door adventure to earn one.'}
 function kiraAnnieLine(o){const line='Look! Kira is wearing clothes from '+o.place+' today! She has '+o.outfit+'.';
- const kl=document.getElementById('kira-line');if(kl)kl.textContent='Kira: '+line;
- const prev=suppressAutoSpeak;suppressAutoSpeak=true;
- try{if(typeof addMessage==='function')addMessage(line,'annie');else if(typeof add==='function')add(line,'a')}catch(e){}
- suppressAutoSpeak=prev;
- let tries=0;const speakLater=()=>{if(annieMuted)return;
-  if(window.speechSynthesis&&speechSynthesis.speaking&&tries++<24){setTimeout(speakLater,900);return}
-  speakAnnie(line,'english')};setTimeout(speakLater,5200)}
+ const kl=document.getElementById('kira-line');if(kl)kl.textContent='Kira: '+line}
 function kiraDress(key,announce){kiraKey=key;kiraPaint();
  const pet=document.getElementById('kira-pet');
  if(pet){pet.classList.remove('kira-run');void pet.offsetWidth;pet.classList.add('kira-run')}
@@ -1007,6 +1027,7 @@ window.annieStopMusic=stopMusic;
    synthesis. Every door has its own timbre, rhythm, scale,
    and playing technique. No recordings, no generic piano. */
 function playMusic(seconds){
+ if(typeof seconds!=='number'||!isFinite(seconds)||seconds<=0)seconds=13.2;
  const label=document.getElementById('now-playing');
  const muted=window.annieIsMuted?window.annieIsMuted():
   (typeof annieMuted!=='undefined'&&annieMuted);
@@ -1219,7 +1240,7 @@ function playMusic(seconds){
 
  window.anniePlayMusic=playMusic;
  const musicBtn=document.getElementById('music-shuffle');
- if(musicBtn)musicBtn.onclick=playMusic;
+ if(musicBtn)musicBtn.onclick=()=>playMusic();
  document.addEventListener('click',e=>{
   if(e.target.id==='mute-btn')setTimeout(()=>{if(window.annieIsMuted?window.annieIsMuted():(typeof annieMuted!=='undefined'&&annieMuted))stopMusic()},80);
   const door=e.target.closest?e.target.closest('.door'):null;if(!door)return;
@@ -1455,9 +1476,10 @@ function playMusic(seconds){
  window.annieBreakReward=show;
 })();
 
-/* Annie v1.0.9: Feed Kira, sticker book, stamp cutoff fix. */
-(function annieV109(){
- if(!document.body||document.getElementById('annie-v109'))return;
+/* Annie v1.0.10: Feed Kira, sticker book, stamp cutoff fix,
+   door lesson first, Music Shuffle plays, send never sticks. */
+(function annieV110(){
+ if(!document.body||document.getElementById('annie-v110'))return;
  const FOODS={
  english:['the USA','Chicago deep dish pizza','🍕'],spanish:['Mexico','taco','🌮'],
  japanese:['Japan','onigiri rice ball','🍙'],hindi:['India','samosa','🥟'],
@@ -1598,8 +1620,9 @@ function playMusic(seconds){
    const p=document.getElementById('annie-qa');
    if(p)p.scrollIntoView({behavior:'smooth'})}},true);
  paintBook();
- const marker=document.createElement('span');marker.id='annie-v109';
- marker.dataset.version='annie-v109';marker.hidden=true;
+ const marker=document.createElement('span');marker.id='annie-v110';
+ marker.dataset.version='annie-v110';marker.textContent='Annie v1.0.10';
+ marker.style.cssText='display:block;text-align:center;font-size:12px;opacity:.65;padding:6px';
  document.body.appendChild(marker);
 })();
 
@@ -3821,11 +3844,15 @@ class AnnieService:
             elif re.match(r"^(?:choose\s+)?language(?:\s+please)?$", low):
                 path = "Language"
             else:
-                if len(message.split()) == 1:
+                if len(message.split()) == 1 and low not in (
+                        "story", "music", "shuffle", "hello", "hi"):
                     return 200, payload(random_word_answer(message),
                                         buttons=["STEM", "Language"])
-                return 200, payload(FALLBACK_ANSWER,
-                                    buttons=["STEM", "Language"])
+                if low in ("story", "music", "shuffle"):
+                    path = "Language"
+                else:
+                    return 200, payload(FALLBACK_ANSWER,
+                                        buttons=["STEM", "Language"])
             sess["stage"] = "active"
             sess["path"] = path
             if not sess.get("started"):
@@ -3990,7 +4017,8 @@ class AnnieService:
             reply = {"text": text_cont,
                      "quick_replies": list(continuation[2])
                      if len(continuation) > 2 else []}
-        elif len(message.split()) == 1:
+        elif len(message.split()) == 1 and message.lower().strip(
+                " .,!?") not in ("story", "music", "shuffle"):
             # Bare unknown word: translation/course offer, never
             # captured as identity and never sent to the LLM. This
             # sits after timer and cap checks so limits still win.
