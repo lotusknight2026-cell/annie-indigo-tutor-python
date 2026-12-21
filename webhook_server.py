@@ -960,7 +960,7 @@ class AnnieService:
             return 200, payload(translated)
 
         if is_steel_single_word(message):
-            # Single word steel: locked STEEL WHEEL info plus link.
+            # Single word steel or wheel: locked STEEL WHEEL info plus link.
             if sess["stage"] == "awaiting_path":
                 return 200, payload(STEEL_SINGLE_ANSWER,
                                     buttons=["STEM", "Language"])

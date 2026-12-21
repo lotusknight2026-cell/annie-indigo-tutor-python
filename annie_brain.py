@@ -32,20 +32,34 @@ STEEL_WHEEL_ANSWER = (
 
 
 def is_steel_wheel_question(text):
-    """True for what-is STEEL WHEEL questions, never price questions."""
-    low = (text or "").lower().replace("\u2019", "'")
-    if "steel wheel" not in low:
+    """True for STEEL WHEEL information questions, never price questions.
+
+    "steel" is accepted as shorthand in a question, so "what is steel"
+    routes to the same locked answer as "what is steel wheel". Program,
+    course, curriculum, and class suffixes are accepted. A translation
+    request such as "what is steel in Spanish" is never hijacked.
+    """
+    low = _actual_user_text(text)
+    if "steel" not in low:
         return False
     if any(k in low for k in ("price", "pricing", "cost", "how much",
-                              "buy", "purchase", "enroll", "sign up")):
+                              "buy", "purchase", "enroll", "sign up",
+                              "signup", "register", "join", "link",
+                              "access", "checkout", "order")):
         return False
+    if parse_translation_request(text):
+        return False
+    subject = (r"steel(?:\s+wheel)?"
+               r"(?:\s+(?:program|course|curriculum|class|classes))?")
     patterns = (
-        r"what(?:'s| is| does)?\s+(?:the\s+)?steel wheel",
-        r"tell me about\s+(?:the\s+)?steel wheel",
-        r"explain\s+(?:the\s+)?steel wheel",
-        r"how does\s+(?:the\s+)?steel wheel work",
-        r"steel wheel\s+(?:mean|means|stand for|acronym)",
-        r"^\s*steel wheel\s*\??\s*$",
+        r"what(?:'s|s| is| does)?\s+(?:the\s+)?" + subject + r"\b",
+        r"tell me about\s+(?:the\s+)?" + subject + r"\b",
+        r"explain\s+(?:the\s+)?" + subject + r"\b",
+        r"how does\s+(?:the\s+)?" + subject + r"\s+work\b",
+        subject + r"\s+(?:mean|means|stand for|acronym)\b",
+        # Bare program wording is an information request. Bare
+        # "steel wheel" itself stays link-only under the sales rule.
+        r"^\s*steel(?:\s+wheel)?\s+(?:program|curriculum)\s*\??\s*$",
     )
     return any(re.search(p, low) for p in patterns)
 
@@ -122,15 +136,15 @@ CAPABILITIES_ANSWER = (
     "I can teach you STEM in 27 languages! Ask me: "
     "Say [WORD] in [LANGUAGE] or Link to courses")
 
-# Single word "steel" is shorthand for STEEL WHEEL: give the locked
-# info and the course link together, never the random-word fallback.
-# "steel wheel" alone stays link-only (sales rule) and "what is
-# steel wheel" stays info-only.
+# Single word "steel" or "wheel" is shorthand for STEEL WHEEL: give
+# the locked info and the course link together, never the random-word
+# fallback. "steel wheel" alone stays link-only (sales rule), while
+# "what is steel" and "what is steel wheel" stay info-only.
 STEEL_SINGLE_ANSWER = STEEL_WHEEL_ANSWER + " " + PURCHASE_ANSWER
 
 
 def is_steel_single_word(text):
-    return _actual_user_text(text).strip(" .,!?") == "steel"
+    return _actual_user_text(text).strip(" .,!?") in ("steel", "wheel")
 
 PERSONAL_INFO_ANSWER = (
     "I do not collect names or personal information. "
@@ -210,7 +224,7 @@ def is_purchase_intent(text):
         return False
     if any(k in (text or "").lower() for k in ("price", "pricing", "cost", "how much")):
         return False
-    if (is_steel_wheel_question(text) and re.search(r"\b(?:what|tell|explain|how|stand|mean)", (text or "").lower())) or parse_translation_request(text):
+    if is_steel_wheel_question(text) or parse_translation_request(text):
         return False
     low = (text or "").lower().replace("\u2019", "'")
     # Session context is metadata, not the user's request.
