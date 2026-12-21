@@ -58,7 +58,8 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          parse_contextual_translation_request,
                          is_direct_script_input,
                          AnnieBrain, is_california_guard_question,
-                         culture_answer, heart_answer,
+                         culture_answer, culture_superpower_answer,
+                         CULTURE_COUNTRIES, heart_answer,
                          is_steel_single_word, is_steel_wheel_question)
 from counters import LANES, default_store, parse_access_codes
 import voice as voice_mod
@@ -582,7 +583,9 @@ def encode_session_state(sess):
                        "started", "warned", "pending_translation",
                        "last_phrase", "last_phrase_english",
                        "demo_mode", "wrap_pending", "paused",
-                       "resume_available")},
+                       "resume_available", "culture_progress",
+                       "culture_badges", "culture_game",
+                       "culture_build")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -655,6 +658,31 @@ def decode_session_state(token):
             "wrap_pending": bool(data.get("wrap_pending")),
             "paused": bool(data.get("paused")),
             "resume_available": bool(data.get("resume_available")),
+            "culture_progress": {
+                key: max(0, min(3, int(value)))
+                for key, value in (
+                    data.get("culture_progress") or {}).items()
+                if key in CULTURE_COUNTRIES
+                and isinstance(value, (int, float))}
+            if isinstance(data.get("culture_progress"), dict) else {},
+            "culture_badges": [
+                key for key in (data.get("culture_badges") or [])
+                if key in CULTURE_COUNTRIES][:40]
+            if isinstance(data.get("culture_badges"), list) else [],
+            "culture_game": (
+                {"country": data["culture_game"]["country"],
+                 "lie_index": int(data["culture_game"].get(
+                     "lie_index", 0))}
+                if isinstance(data.get("culture_game"), dict)
+                and data["culture_game"].get("country")
+                in CULTURE_COUNTRIES else None),
+            "culture_build": (
+                {"country": data["culture_build"]["country"],
+                 "step": max(1, min(2, int(
+                     data["culture_build"].get("step", 1))))}
+                if isinstance(data.get("culture_build"), dict)
+                and data["culture_build"].get("country")
+                in CULTURE_COUNTRIES else None),
         }
     except Exception:
         return None
@@ -1417,7 +1445,7 @@ def start_stem_activity(sess, activity_id):
         buttons = ["Yes", "No", "Maybe", "More choices"]
     elif activity_id == "paper_airplane":
         topic = "paper_airplane"
-        text = "Paper airplane time. You need " + materials + ". " + start
+        text = "Paper Airplane time. You need " + materials + ". " + start
         buttons = ["More choices"]
     elif activity_id == "tower":
         topic = "tower"
@@ -1935,6 +1963,10 @@ class AnnieService:
                         "pending_translation": (restored.get("pending_translation") if isinstance(restored.get("pending_translation"), str) and len(restored.get("pending_translation")) <= 500 else None),
                         "last_phrase": restored.get("last_phrase"),
                         "last_phrase_english": restored.get("last_phrase_english"),
+                        "culture_progress": restored.get("culture_progress") or {},
+                        "culture_badges": restored.get("culture_badges") or [],
+                        "culture_game": restored.get("culture_game"),
+                        "culture_build": restored.get("culture_build"),
                         "last": now}
             if (sess and now - sess.get("last", now) > IDLE_SECONDS
                     and not (sess.get("demo_mode") or sess.get("paused")
@@ -1954,7 +1986,9 @@ class AnnieService:
                         "last_phrase_english": None,
                         "demo_mode": False,
                         "wrap_pending": False, "paused": False,
-                        "resume_available": False}
+                        "resume_available": False,
+                        "culture_progress": {}, "culture_badges": [],
+                        "culture_game": None, "culture_build": None}
             sess["last"] = now
             self.sessions[session_id] = sess
 
@@ -1996,6 +2030,8 @@ class AnnieService:
             sess["wrap_pending"] = False
             sess["paused"] = False
             sess["resume_available"] = False
+            sess["culture_game"] = None
+            sess["culture_build"] = None
             sess["stage"] = "awaiting_path"
             greeting = "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
             return 200, payload(
@@ -2023,6 +2059,8 @@ class AnnieService:
             sess["wrap_pending"] = False
             sess["paused"] = False
             sess["resume_available"] = False
+            sess["culture_game"] = None
+            sess["culture_build"] = None
             sess["stage"] = "awaiting_path"
             return 200, payload(CAPABILITIES_ANSWER,
                                 buttons=["STEM", "Language"])
@@ -2047,7 +2085,22 @@ class AnnieService:
                                     buttons=["STEM", "Language"])
             return 200, payload(heart_reply, buttons=[])
 
-        culture_reply = culture_answer(message)
+        superpower_reply = culture_superpower_answer(message, sess)
+        if superpower_reply:
+            reply_text, buttons = superpower_reply
+            if (sess.get("path") == "STEM"
+                    and sess["stage"] == "active"
+                    and not (sess.get("culture_game")
+                             or sess.get("culture_build"))):
+                label = ("bridge" if _activity_id_from_topic(
+                    sess.get("topic")) == "paper_bridge"
+                    else "project")
+                reply_text += (f"\nBack to our {label}: "
+                               + self._resume_prompt(sess))
+                buttons = ["More choices"]
+            return 200, payload(reply_text, buttons=buttons)
+
+        culture_reply = culture_answer(message, sess)
         if culture_reply and sess["stage"] == "awaiting_path":
             # Culture companion before the path choice: short
             # travel story, four parts, both buttons kept, never

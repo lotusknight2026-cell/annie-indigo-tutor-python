@@ -1155,6 +1155,36 @@ CULTURE_COUNTRIES = {
         "School uniforms with blazers and ties are common, and jeans and rain jackets for play. England gets a lot of rain, so umbrellas are everyday tools.",
         "London has a giant wheel called the London Eye that is taller than a football field is long.",
         "What would you see from the top of the London Eye?"),
+    "tamil nadu": ("Tamil Nadu, India", "tamil",
+        "Many kids in Tamil Nadu ride buses or bikes to school, play cricket or kabaddi outside, and draw kolam patterns with rice flour near doorways.",
+        "Idli or dosa with sambar and coconut chutney for breakfast, rice with vegetables and dal for lunch, and sweet pongal during the Pongal harvest festival. Rice grows well in the warm, wet fields.",
+        "School uniforms are common, with light cotton clothes for hot days. Bright silk sarees and veshti come out for Pongal and family celebrations.",
+        "Tamil is one of the world's oldest living languages, and kids there learn songs and stories that are very, very old.",
+        "What kolam pattern shall we imagine first in Tamil Nadu?"),
+    "gujarat": ("Gujarat, India", "gujarati",
+        "Many kids in Gujarat go to school, play cricket, fly kites in winter, and dance garba in circles during Navratri nights.",
+        "Dhokla, soft steamed cakes, or thepla flatbread for breakfast, dal, rice, and vegetables for lunch, and sweet shrikhand for celebrations. Many Gujarati meals balance sweet, sour, and spicy tastes.",
+        "School uniforms are common, with light clothes for hot days. Colorful chaniya choli and kediyu outfits come out for garba dancing and festivals.",
+        "During Uttarayan, the kite festival, rooftops in many Gujarat cities fill with colorful kites.",
+        "What color kite shall we imagine over Gujarat?"),
+    "telangana": ("Telangana and Andhra Pradesh, India", "telugu",
+        "Many kids in Telangana and Andhra Pradesh ride buses to school, play cricket, and arrange flower stacks for Bathukamma or make rangoli patterns for festivals.",
+        "Idli or upma for breakfast, rice with dal, vegetables, and curd for lunch, and Hyderabad biryani as a special family meal, often made mild for kids. Tamarind and spices give many dishes a tangy kick.",
+        "School uniforms are common, with light cotton clothes for hot days. Bright sarees and kurtas come out for Bathukamma, Sankranti, and family celebrations.",
+        "Hyderabad's Charminar has four tall minarets and busy markets all around it.",
+        "What flowers shall we stack for Bathukamma?"),
+    "maharashtra": ("Maharashtra, India", "marathi",
+        "Many kids in Maharashtra ride buses, trains, or bikes to school, play cricket and kho kho, and help decorate for Ganesh Chaturthi.",
+        "Poha, flattened rice with peanuts and lemon, for breakfast, bhakri or rice with dal and vegetables for lunch, and vada pav as a snack. Peanuts and coconut show up in many Marathi dishes.",
+        "School uniforms are common, with jeans and t shirts for play. Nauvari sarees and kurtas come out for Ganesh Chaturthi and family celebrations.",
+        "Mumbai, in Maharashtra, has local trains that carry millions of people every day.",
+        "What Warli art animal shall we draw first?"),
+    "vatican city": ("Vatican City", "latin",
+        "Vatican City is tiny, so very few kids live there. Most children visit with family or school groups, hear church bells, walk through museums and gardens, and see Swiss Guards in colorful uniforms.",
+        "Food nearby in Rome often means pasta, pizza, gelato, and bread with olive oil. Latin words still appear on buildings, coins, and science names around the world.",
+        "Visitors wear everyday clothes and comfortable walking shoes. The Swiss Guard uniform is special work clothing, not what kids wear to school.",
+        "Vatican City is the smallest country in the world, smaller than many city parks.",
+        "What Latin word shall we hunt for first?"),
 }
 _CULTURE_ALIASES = {
     "america": "united states", "usa": "united states",
@@ -1162,6 +1192,7 @@ _CULTURE_ALIASES = {
     "saudia arabia": "saudi arabia", "ukrane": "ukraine",
     "turkiye": "turkey", "türkiye": "turkey",
     "uk": "england", "britain": "england",
+    "andhra pradesh": "telangana", "vatican": "vatican city",
     "great britain": "england", "united kingdom": "england",
 }
 # Country is not language. Where a STEEL WHEEL language is
@@ -1248,6 +1279,11 @@ CULTURE_HEART = {
     "ethiopia": "I remember when coffee beans roasted and popped in Ethiopia, and the room smelled rich and toasty while popcorn crackled!",
     "kenya": "I remember when kids in Kenya taught me a clapping game, and it smelled like cinnamon tea and rain on red earth!",
     "united states": "I remember when a yellow school bus squeaked to a stop in the United States, and cafeteria pizza smelled cheesy and warm!",
+    "tamil nadu": "I remember when kolam rice flour dusted my fingers in Tamil Nadu, and sambar steam smelled like lentils, tamarind, and curry leaves!",
+    "gujarat": "I remember when kite strings hummed over rooftops in Gujarat, and warm dhokla tasted soft, tangy, and a little sweet!",
+    "telangana": "I remember when Bathukamma flowers stacked like a rainbow in Telangana, and biryani steam smelled like saffron, mint, and warm rice!",
+    "maharashtra": "I remember when Mumbai trains rumbled past in Maharashtra, and poha tasted lemony with crunchy peanuts!",
+    "vatican city": "I remember when church bells echoed over Vatican City, and old stone steps felt cool while gelato tasted sweet nearby in Rome!",
     "england": "I remember when rain tapped umbrellas outside a school in England, and hot fish and chips smelled salty and crisp!",
 }
 
@@ -1325,7 +1361,7 @@ def parse_culture_question(text):
     return None
 
 
-def culture_answer(text):
+def culture_answer(text, state=None):
     """Deterministic culture companion answer, or None.
 
     Four parts for a known country, everyday life, food,
@@ -1364,13 +1400,676 @@ def culture_answer(text):
     # 3S: See, Sense, Share. Older cousin playful, short
     # sections, question back about the country, never about
     # the child's personal life or favorites.
-    return (f"{opening}\n"
+    answer = (f"{opening}\n"
             f"See: Everyday life: {everyday} Clothes: {clothes}\n"
             f"Sense: {heart} Food: {food}\n"
             f"Share: Fun fact: {fun} Every country does things "
             f"differently and that\u2019s awesome. Which part of "
             f"{display} shall we explore next, school, food, "
             f"or clothes?")
+    if state is not None:
+        badge = _culture_progress(state, key, 3)
+        if badge:
+            answer += "\n" + badge + " Which country shall we explore next?"
+    return answer
+
+
+# Annie superpowers, adapted to STEEL WHEEL 27, COPPA, and
+# professional language. Culture Explorer Badges, Time Machine,
+# Two Truths and a Lie, Build With Me, and Mood Mirror are
+# deterministic and session only. Badges and progress live only
+# in the current chat state, never between chats, and no name,
+# favorite, mood history, or personal information is stored.
+CULTURE_SUPERPOWER_BUTTONS = ["Culture badge", "Time machine",
+                              "Two truths", "Build with me"]
+CULTURE_BUILDS = {
+    "japan": ("paper fan", "one sheet of paper and tape",
+              "Fold the paper back and forth like a tiny staircase.",
+              "Pinch one end together and tape it like a handle.",
+              "Open the fan slowly and decorate the edge with a simple pattern."),
+    "mexico": ("papel picado banner", "colored paper, scissors, and string",
+               "Fold one sheet of colored paper in half.",
+               "Cut small shapes along the folded edges, keeping away from the top fold.",
+               "Open it gently and tape the top edge to string."),
+    "spain": ("paper fan", "one sheet of paper and tape",
+              "Fold the paper back and forth in narrow folds.",
+              "Pinch and tape one end to make a handle.",
+              "Open the fan and add dots or stripes along the top."),
+    "argentina": ("paper soccer ball", "paper, tape, and a marker",
+                  "Crumple paper into a round ball.",
+                  "Wrap tape around it until it holds its shape.",
+                  "Draw pentagon shapes on the outside."),
+    "india": ("paper diya lamp", "paper or clay, markers, and a paper flame",
+              "Shape a small bowl from paper or clay.",
+              "Decorate the outside with dots and lines.",
+              "Add a paper flame. We use paper, never a real flame."),
+    "france": ("paper tower", "paper, tape, and scissors",
+               "Draw a tall tower shape with four legs.",
+               "Cut it out and fold the legs so it can stand.",
+               "Add tiny windows and test how steady it is."),
+    "china": ("paper lantern", "colored paper, scissors, and tape",
+              "Fold a sheet in half the long way.",
+              "Cut strips toward the fold, stopping before the edge.",
+              "Open it, roll it into a tube, and tape the ends together."),
+    "egypt": ("paper pyramid", "paper, ruler, scissors, and tape",
+              "Draw a square with a triangle on each side.",
+              "Cut out the shape and fold the triangles upward.",
+              "Tape the edges where the triangles meet."),
+    "saudi arabia": ("paper palm tree", "brown and green paper and tape",
+                     "Roll brown paper into a trunk.",
+                     "Cut long green strips for palm leaves.",
+                     "Tape the leaves to the top and add paper dates."),
+    "brazil": ("rain stick", "a cardboard tube, paper, tape, and dry rice or beans",
+               "Tape paper over one end of the tube.",
+               "Add a small handful of dry rice or beans.",
+               "Tape the other end closed and tilt it slowly to hear rain."),
+    "portugal": ("paper tile", "paper and blue markers",
+                 "Draw a square tile border.",
+                 "Repeat one simple flower or wave shape in each corner.",
+                 "Color it mostly blue and white, like many Portuguese tiles."),
+    "russia": ("paper nesting doll", "paper, scissors, and markers",
+               "Draw a rounded doll shape and cut it out.",
+               "Draw a scarf, face, and apron with bright patterns.",
+               "Make a smaller paper doll to stand beside it."),
+    "indonesia": ("shadow puppet", "paper, a stick or pencil, scissors, and a lamp",
+                  "Draw a simple animal or character and cut it out.",
+                  "Tape it to a stick or pencil.",
+                  "Shine a lamp behind it and move it closer, then farther away."),
+    "vietnam": ("paper lantern", "colored paper, scissors, and tape",
+                "Fold a sheet in half the long way.",
+                "Cut strips toward the fold, stopping before the edge.",
+                "Open it, roll it into a tube, and tape the ends together."),
+    "germany": ("paper cuckoo clock", "paper, scissors, markers, and tape",
+                "Draw a house shape with a pointed roof.",
+                "Add a round clock face and two hands.",
+                "Draw a tiny bird above the clock."),
+    "south korea": ("paper fan", "one sheet of paper and tape",
+                    "Fold the paper back and forth like a staircase.",
+                    "Pinch and tape one end for a handle.",
+                    "Open it and decorate the edge with flowers or waves."),
+    "italy": ("paper gondola", "paper, scissors, and tape",
+              "Fold a long paper boat shape.",
+              "Curve both ends upward a little.",
+              "Add a paper seat and a tiny flag."),
+    "thailand": ("paper lotus", "pink or white paper and scissors",
+                 "Cut several petal shapes.",
+                 "Fold each petal gently down the middle.",
+                 "Tape the petals in a circle around a paper center."),
+    "poland": ("paper cutout", "colored paper and scissors",
+               "Fold a sheet in half, then in half again.",
+               "Cut small shapes along the folded edges.",
+               "Open it slowly to reveal the pattern."),
+    "ukraine": ("paper sunflower", "yellow and brown paper, scissors, and tape",
+                "Cut yellow petals around a brown paper circle.",
+                "Tape the petals behind the circle.",
+                "Add a green paper stem and leaf."),
+    "iran": ("paper tile", "paper and blue, turquoise, and gold markers",
+             "Draw a square tile border.",
+             "Repeat a flower or star shape in the corners.",
+             "Fill the spaces with careful patterns."),
+    "turkey": ("paper mosaic lamp", "paper, colored tissue paper, and glue or tape",
+               "Draw a lamp shape on paper.",
+               "Tear small colored pieces and glue them inside the shape.",
+               "Hold it near a window and notice the colors."),
+    "pakistan": ("paper truck art panel", "paper and bright markers",
+                 "Draw a rectangle like the side of a truck.",
+                 "Add flowers, birds, and swirls in bright colors.",
+                 "Outline your favorite shapes so they pop."),
+    "somalia": ("woven paper mat", "two colors of paper and scissors",
+                "Cut strips from one sheet of paper.",
+                "Weave strips from the second color over and under.",
+                "Tape the loose ends on the back."),
+    "bangladesh": ("paper boat", "one sheet of paper",
+                   "Fold the paper in half and fold the top corners to the middle.",
+                   "Fold the bottom flaps up, open the pocket, and flatten it.",
+                   "Pull the points apart gently to make the boat."),
+    "ethiopia": ("paper coffee cup art", "paper, markers, and scissors",
+                 "Draw a small cup without a handle.",
+                 "Decorate it with red, green, and gold patterns.",
+                 "Draw coffee beans and steam curls above it."),
+    "kenya": ("clapping game", "your hands and a partner or a wall",
+              "Clap your own hands, then clap right hands with a partner or tap the wall.",
+              "Repeat with left hands and add a steady count of one, two, three, four.",
+              "Speed up slowly and see how long the rhythm stays together."),
+    "united states": ("paper quilt square", "paper squares, markers, and tape",
+                      "Decorate four small paper squares with different patterns.",
+                      "Arrange them into one bigger square.",
+                      "Tape the back so the quilt square holds together."),
+    "tamil nadu": ("kolam pattern", "paper, a pencil, and white crayon or chalk",
+                   "Draw a grid of dots on paper.",
+                   "Connect the dots with loops and curves without lifting your pencil.",
+                   "Add a flower or sun in the middle."),
+    "gujarat": ("paper kite", "paper, two sticks or straws, tape, and string",
+                "Tape one stick across the paper in a diamond shape.",
+                "Tape the second stick from top to bottom.",
+                "Add a paper tail and test it in a gentle breeze with a grown up."),
+    "telangana": ("paper Bathukamma flower stack", "colored paper, scissors, and tape",
+                  "Cut paper flowers in three bright colors.",
+                  "Stack the flowers in circles, biggest at the bottom.",
+                  "Tape the layers lightly so the stack holds its shape."),
+    "maharashtra": ("Warli art picture", "brown paper and white crayon or chalk",
+                    "Draw simple triangle people holding hands in a circle.",
+                    "Add a sun, trees, and animals with simple lines.",
+                    "Connect the dancers so the picture feels like a celebration."),
+    "vatican city": ("Latin word card", "paper, markers, and scissors",
+                     "Choose a Latin word like aqua for water or luna for moon.",
+                     "Write the word big and draw what it means.",
+                     "Say it slowly and hunt for the same word in science names."),
+    "england": ("paper double decker bus", "paper, scissors, markers, and tape",
+                "Draw a tall bus shape with two rows of windows.",
+                "Color it red and add wheels.",
+                "Fold a small strip at the bottom so it can stand."),
+}
+
+
+def ensure_culture_state(state):
+    """Activity only culture state. Nothing personal, ever."""
+    if not isinstance(state, dict):
+        state = {}
+    progress = state.get("culture_progress")
+    if not isinstance(progress, dict):
+        progress = {}
+    state["culture_progress"] = {
+        key: max(0, min(3, int(value)))
+        for key, value in progress.items()
+        if key in CULTURE_COUNTRIES
+        and isinstance(value, (int, float))}
+    badges = state.get("culture_badges")
+    if not isinstance(badges, list):
+        badges = []
+    state["culture_badges"] = [
+        key for key in badges if key in CULTURE_COUNTRIES][:40]
+    for key in ("culture_game", "culture_build"):
+        value = state.get(key)
+        if not isinstance(value, dict) or \
+                value.get("country") not in CULTURE_COUNTRIES:
+            state[key] = None
+    return state
+
+
+def _culture_badge_name(country):
+    display = CULTURE_COUNTRIES[country][0]
+    if display.startswith("the "):
+        display = display[4:]
+    display = display.split(",")[0]
+    return f"{display} Explorer Badge"
+
+
+def _culture_progress(state, country, amount=1):
+    """Add learned things. Return a badge line only when earned."""
+    ensure_culture_state(state)
+    before = state["culture_progress"].get(country, 0)
+    after = min(3, before + amount)
+    state["culture_progress"][country] = after
+    if after >= 3 and country not in state["culture_badges"]:
+        state["culture_badges"].append(country)
+        return (f"You earned the {_culture_badge_name(country)}!! "
+                "That badge lives in this chat only, because I do "
+                "not remember kids between chats.")
+    return ""
+
+
+def _culture_country_or_ask(low, action):
+    country = _culture_country_in(low)
+    if country:
+        return country, None
+    return None, (
+        f"WAIT THAT’S SO COOL!! Which country shall we {action} "
+        "first, Japan, Kenya, Brazil, or another STEEL WHEEL "
+        "country?")
+
+
+def _culture_unknown_country(low):
+    match = re.search(
+        r"\b(?:in|about|visit|explore)\s+([a-z][a-z ]{1,30})$", low)
+    if match and not _culture_country_in(low):
+        place = match.group(1).strip()
+        if place not in LANGUAGE_COUNTRIES and place not in (
+                "a country", "another country", "the world"):
+            return place
+    return None
+
+
+def _culture_superpower_menu():
+    return ("WAIT THAT’S SO COOL!! My culture superpowers are "
+            "Culture Explorer Badges, Time Machine, Two Truths "
+            "and a Lie, Build With Me, and Mood Mirror. "
+            "Which shall we try first?",
+            list(CULTURE_SUPERPOWER_BUTTONS))
+
+
+def _culture_badge_answer(low, state):
+    ensure_culture_state(state)
+    if re.search(r"\b(?:my|show|list|what|which)\b.*\bbadges?\b", low) \
+            and not _culture_country_in(low):
+        if state["culture_badges"]:
+            names = ", ".join(_culture_badge_name(key)
+                              for key in state["culture_badges"][:3])
+            extra = (" and more in this chat"
+                     if len(state["culture_badges"]) > 3 else "")
+            return (f"Your Culture Explorer Badges in this chat: "
+                    f"{names}{extra}. Which country shall we "
+                    "explore next?",
+                    list(CULTURE_SUPERPOWER_BUTTONS))
+        return ("No Culture Explorer Badges yet in this chat. "
+                "Learn three things about a country and you earn "
+                "its badge. Which country shall we explore first, "
+                "Japan, Kenya, or Brazil?",
+                list(CULTURE_SUPERPOWER_BUTTONS))
+    country, ask = _culture_country_or_ask(low, "earn a badge for")
+    if ask:
+        return ask, list(CULTURE_SUPERPOWER_BUTTONS)
+    display, language, everyday, food, clothes, fun, _question = \
+        CULTURE_COUNTRIES[country]
+    hello = known_translation_for_phrase("hello", language)
+    badge = _culture_progress(state, country, 3)
+    lines = [f"WAIT THAT’S SO COOL!! Let us earn the "
+             f"{_culture_badge_name(country)} with three things."]
+    if hello:
+        lines.append(hello)
+    lines.append(f"One: {everyday}")
+    lines.append(f"Two: {food}")
+    lines.append(f"Three: {fun}")
+    if badge:
+        lines.append(badge)
+    else:
+        lines.append(f"You already earned the "
+                     f"{_culture_badge_name(country)} in this chat.")
+    lines.append("Every country does things differently and "
+                 "that’s awesome. Which country shall we explore next?")
+    return "\n".join(lines), list(CULTURE_SUPERPOWER_BUTTONS)
+
+
+def _culture_time_machine_answer(low, state):
+    country, ask = _culture_country_or_ask(low, "time travel to")
+    if ask:
+        return ask, list(CULTURE_SUPERPOWER_BUTTONS)
+    display, _language, everyday, food, _clothes, _fun, _q = \
+        CULTURE_COUNTRIES[country]
+    badge = _culture_progress(state, country, 1)
+    text = (
+        f"Time Machine to {display}, about 50 years ago!! "
+        f"I remember when lunch was slower and more of it was "
+        f"cooked at home, with family foods like these: {food} "
+        f"Today, many kids in {display} still eat family foods, "
+        "and school, buses, phones, and snacks can look more "
+        f"modern. {everyday} "
+        "What changed most, the food, school, or getting around?")
+    if badge:
+        text += "\n" + badge
+    return text, list(CULTURE_SUPERPOWER_BUTTONS)
+
+
+def _culture_game_statements(country):
+    display, _language, everyday, _food, _clothes, fun, _q = \
+        CULTURE_COUNTRIES[country]
+    truths = [everyday, fun]
+    lie = (f"Kids in {display} wear traditional festival clothes "
+           "to school every single day.")
+    lie_index = (sum(ord(ch) for ch in country) % 3)
+    statements = truths[:]
+    statements.insert(lie_index, lie)
+    return statements, lie_index
+
+
+def _culture_game_start(low, state):
+    country, ask = _culture_country_or_ask(low, "play about")
+    if ask:
+        return ask, list(CULTURE_SUPERPOWER_BUTTONS)
+    display = CULTURE_COUNTRIES[country][0]
+    statements, lie_index = _culture_game_statements(country)
+    state["culture_game"] = {"country": country,
+                             "lie_index": lie_index}
+    lines = [f"Two Truths and a Lie, {display} edition!! "
+             "Which one is the lie?"]
+    lines += [f"{number}. {statement}"
+              for number, statement in enumerate(statements, 1)]
+    lines.append("Say 1, 2, or 3. Which one sounds made up?")
+    return "\n".join(lines), ["1", "2", "3"]
+
+
+def _culture_game_guess(low, state):
+    game = state.get("culture_game")
+    if not game:
+        return None
+    match = re.search(r"\b(?:number\s*)?([123])\b", low)
+    if not match:
+        return None
+    country = game["country"]
+    display = CULTURE_COUNTRIES[country][0]
+    statements, lie_index = _culture_game_statements(country)
+    guess = int(match.group(1)) - 1
+    state["culture_game"] = None
+    badge = _culture_progress(state, country, 1)
+    if guess == lie_index:
+        opening = "WAIT THAT’S SO COOL!! You found the lie!!"
+    else:
+        opening = (f"Good guessing!! The lie was number "
+                   f"{lie_index + 1}.")
+    text = (f"{opening} {statements[lie_index]} In {display}, "
+            "traditional clothes are mostly for festivals and "
+            "special days, and kids wear everyday clothes for "
+            "school and play. Every country does things "
+            "differently and that’s awesome. "
+            "Shall we play again or build something?")
+    if badge:
+        text += "\n" + badge
+    return text, ["Two truths", "Build with me", "Culture badge"]
+
+
+def _culture_build_country(low):
+    country = _culture_country_in(low)
+    if country:
+        return country
+    for key, build in CULTURE_BUILDS.items():
+        if build[0] in low:
+            return key
+    return None
+
+
+def _culture_build_start(low, state):
+    country = _culture_build_country(low)
+    if not country:
+        return ("WAIT THAT’S SO COOL!! Build With Me time. "
+                "Which country shall we build from first, "
+                "Vietnam for a paper lantern, Japan for a paper "
+                "fan, or Kenya for a clapping game?",
+                list(CULTURE_SUPERPOWER_BUTTONS))
+    display = CULTURE_COUNTRIES[country][0]
+    name, materials, step1, _step2, _step3 = CULTURE_BUILDS[country]
+    state["culture_build"] = {"country": country, "step": 1}
+    return (f"Build With Me: a {name} inspired by {display}!! "
+            f"You need {materials}. Step 1: {step1} "
+            "Say next when you are ready for step 2.",
+            ["Next", "Culture badge", "Two truths"])
+
+
+def _culture_build_next(low, state):
+    build = state.get("culture_build")
+    if not build:
+        return None
+    if not re.search(r"\b(?:next|done|ready|finished|continue)\b", low):
+        return None
+    country = build["country"]
+    display = CULTURE_COUNTRIES[country][0]
+    name, _materials, _step1, step2, step3 = CULTURE_BUILDS[country]
+    step = int(build.get("step", 1))
+    if step <= 1:
+        build["step"] = 2
+        return (f"Step 2: {step2} Say next when you are ready "
+                "for step 3.",
+                ["Next", "Culture badge", "Two truths"])
+    state["culture_build"] = None
+    badge = _culture_progress(state, country, 1)
+    text = (f"Step 3: {step3} WAIT THAT’S SO COOL!! "
+            f"You built a {name} inspired by {display}. "
+            "Show a grown up what you made. "
+            "Shall we earn a badge or play Two Truths?")
+    if badge:
+        text += "\n" + badge
+    return text, ["Culture badge", "Two truths", "Time machine"]
+
+
+def _culture_mood_answer(low, state):
+    if parse_translation_request(low):
+        return None
+    match = re.search(
+        r"\b(?:i(?:'m| am|m| feel| felt)?\s+"
+        r"(?:so |really |very )?"
+        r"(bored|sad|mad|angry|upset|lonely|nervous|worried)|"
+        r"mood mirror)\b", low)
+    if not match:
+        return None
+    mood = match.group(1) or "bored"
+    if mood == "bored":
+        text = ("I hear you. Bored feelings happen. "
+                "I remember when kids in Kenya taught me a "
+                "clapping game, and the rhythm woke my brain up. "
+                "Shall we try a clapping game, a culture game, "
+                "or a build?")
+        country = "kenya"
+    elif mood in ("mad", "angry", "upset"):
+        text = ("I hear you. Mad feelings are real, and you are "
+                "learning. That’s brave. I remember when slow "
+                "drum beats in Brazil helped a room feel calm "
+                "and steady. Shall we breathe with a rhythm, "
+                "build something, or hear a tiny story?")
+        country = "brazil"
+    elif mood in ("nervous", "worried"):
+        text = ("I hear you. Nervous feelings can feel big. "
+                "I remember when quiet morning exercises in "
+                "China moved slow like water. Shall we move "
+                "slowly, build something, or hear a tiny story?")
+        country = "china"
+    else:
+        text = ("I hear you. Sad and lonely feelings matter, "
+                "and you are not in trouble for having them. "
+                "I remember when warm bread and birdsong in "
+                "Egypt made a morning feel gentle. Shall we "
+                "hear a tiny story, build something, or play a "
+                "culture game?")
+        country = "egypt"
+    badge = _culture_progress(state, country, 1)
+    if badge:
+        text += "\n" + badge
+    return text, ["Build with me", "Two truths", "Culture badge"]
+
+
+def culture_superpower_answer(text, state):
+    """Deterministic Annie superpowers, or None.
+
+    Returns (reply, buttons). State is activity only and session
+    only: badge progress, one pending game, one pending build.
+    Mood words are answered with empathy and never stored.
+    Explicit translation, purchase, and pricing requests are
+    never hijacked.
+    """
+    ensure_culture_state(state)
+    low = re.sub(r"\s+", " ", (text or "").lower()).strip(" .,!?")
+    if not low or is_purchase_intent(low) or \
+            is_course_pricing_question(low):
+        return None
+    if parse_translation_request(low) and not re.search(
+            r"\b(?:time machine|two truths|build with me|"
+            r"culture badge|explorer badge|mood mirror)\b", low):
+        return None
+    guessed = _culture_game_guess(low, state)
+    if guessed:
+        return guessed
+    built = _culture_build_next(low, state)
+    if built:
+        return built
+    mood = _culture_mood_answer(low, state)
+    if mood:
+        return mood
+    if re.search(r"\b(?:culture cheat sheet|cheat sheet)\b", low):
+        sheet = culture_cheat_sheet()
+        return ("WAIT THAT’S SO COOL!! My culture cheat sheet "
+                f"has {sheet['metadata']['steel_wheel_language_count']} "
+                "STEEL WHEEL lessons, "
+                f"{sheet['metadata']['culture_profile_count']} "
+                "culture profiles, overlapping facts like India "
+                "holding many languages, and "
+                f"{sheet['metadata']['extra_phrase_culture_language_count']} "
+                "extra phrase and culture only languages. "
+                "Which country shall we explore first?",
+                list(CULTURE_SUPERPOWER_BUTTONS))
+    if re.search(r"\b(?:culture superpowers?|superpowers?|"
+                 r"culture powers?)\b", low):
+        return _culture_superpower_menu()
+    if re.search(r"\b(?:two truths|truths and a lie|"
+                 r"culture game)\b", low):
+        return _culture_game_start(low, state)
+    if re.search(r"\b(?:time machine|50 years ago|"
+                 r"fifty years ago|long ago vs today|"
+                 r"then and now)\b", low):
+        return _culture_time_machine_answer(low, state)
+    if re.search(r"\b(?:build with me|build-with-me|"
+                 r"make (?:a|an|the)? ?(?:paper )?"
+                 r"(?:lantern|fan|kite|boat|puppet|tile|"
+                 r"sunflower|pyramid|bus|quilt|mat|doll|tower|"
+                 r"clock|gondola|lotus|cutout|lamp|ball|banner|"
+                 r"stick|tree|panel|square|game)\b|"
+                 r"let'?s make|lets make)\b", low):
+        return _culture_build_start(low, state)
+    if re.search(r"\b(?:culture badge|explorer badge|badges?|"
+                 r"earn (?:a |the )?.*badge)\b", low):
+        return _culture_badge_answer(low, state)
+    return None
+
+
+# Culture cheat sheet, generated from the live deterministic
+# data so the JSON cannot drift from Annie. STEEL WHEEL 27
+# languages are full lessons. Extra languages are phrase and
+# culture only, never fake STEEL WHEEL lessons or starters.
+CULTURE_OVERLAPPING_FACTS = [
+    {"fact": "Spanish is shared across many countries, and everyday life changes by place.",
+     "languages": ["spanish"],
+     "culture_profiles": ["mexico", "spain", "argentina"],
+     "note": "Clarify Mexico, Spain, Argentina, or another country. Never assume one country from Spanish."},
+    {"fact": "Arabic is shared across many countries, with local foods, clothes, and greetings.",
+     "languages": ["arabic"],
+     "culture_profiles": ["egypt", "saudi arabia"],
+     "note": "Egypt and Saudi Arabia overlap in language, not in every daily detail."},
+    {"fact": "Portuguese connects Brazil and Portugal, with different foods, weather, and school days.",
+     "languages": ["portuguese"],
+     "culture_profiles": ["brazil", "portugal"],
+     "note": "Ask which country before giving culture details."},
+    {"fact": "English is shared by the United States, England, and many more places.",
+     "languages": ["english"],
+     "culture_profiles": ["united states", "england"],
+     "note": "English does not mean one culture or one school day."},
+    {"fact": "India holds many STEEL WHEEL languages and regional cultures in one country.",
+     "languages": ["hindi", "tamil", "gujarati", "telugu",
+                   "marathi", "bengali", "urdu"],
+     "culture_profiles": ["india", "tamil nadu", "gujarat",
+                          "telangana", "maharashtra"],
+     "note": "Hindi, Tamil, Gujarati, Telugu, and Marathi profiles overlap inside India. Bengali and Urdu also cross into India."},
+    {"fact": "Bengali connects Bangladesh and India, especially West Bengal.",
+     "languages": ["bengali", "hindi"],
+     "culture_profiles": ["bangladesh", "india"],
+     "note": "River life, rice, fish, and festivals overlap, with local differences."},
+    {"fact": "Urdu connects Pakistan and India through shared history, food, poetry, and family words.",
+     "languages": ["urdu", "hindi"],
+     "culture_profiles": ["pakistan", "india"],
+     "note": "Spoken Hindi and Urdu can sound close, while scripts and formal words differ."},
+    {"fact": "Latin overlaps Italy and Vatican City geography, plus science and school words worldwide.",
+     "languages": ["latin", "italian"],
+     "culture_profiles": ["vatican city", "italy"],
+     "note": "Latin is a STEEL WHEEL lesson, and Vatican City is its tiny culture profile."},
+    {"fact": "Rice, flatbreads, tea, soccer, cricket, uniforms, and festival clothes overlap across many profiles.",
+     "languages": ["japanese", "hindi", "tamil", "telugu",
+                   "bengali", "somali", "swahili"],
+     "culture_profiles": ["japan", "india", "tamil nadu",
+                          "telangana", "bangladesh", "somalia",
+                          "kenya"],
+     "note": "Shared does not mean identical. Annie uses many and some, never everyone."},
+    {"fact": "Kenya Swahili and Ethiopia Amharic are culture profiles, but not STEEL WHEEL lessons.",
+     "languages": ["swahili", "amharic"],
+     "culture_profiles": ["kenya", "ethiopia"],
+     "note": "Extra languages answer phrases and culture only. They never start a fake STEEL WHEEL lesson."},
+]
+
+
+def _culture_phrase_set(language):
+    phrases = (COMMON_PHRASE_TRANSLATIONS.get(language)
+               or EXTRA_COMMON_PHRASE_TRANSLATIONS.get(language))
+    if not phrases:
+        return {}
+    labels = ("hello", "goodbye", "cute", "thank_you")
+    result = {label: {"native": native, "pronunciation": pronunciation}
+              for label, (native, pronunciation)
+              in zip(labels, phrases)}
+    good_day = GOOD_DAY_TRANSLATIONS.get(language)
+    if good_day:
+        result["good_day"] = {"native": good_day[0],
+                              "pronunciation": good_day[1]}
+    return result
+
+
+def culture_cheat_sheet():
+    """JSON ready culture cheat sheet from live Annie data."""
+    profiles = {}
+    for key, value in CULTURE_COUNTRIES.items():
+        display, language, everyday, food, clothes, fun, question = value
+        build = CULTURE_BUILDS.get(key)
+        profiles[key] = {
+            "display": display,
+            "primary_language": language,
+            "steel_wheel_lesson": language in STEEL_LANGUAGES,
+            "phrase_culture_only": language not in STEEL_LANGUAGES,
+            "everyday_life": everyday,
+            "food": food,
+            "clothes": clothes,
+            "fun_fact": fun,
+            "question_back": question,
+            "heart_story": CULTURE_HEART.get(key, ""),
+            "badge": _culture_badge_name(key),
+            "build_with_me": None if not build else {
+                "name": build[0], "materials": build[1],
+                "steps": list(build[2:])},
+        }
+    steel = {}
+    for language in STEEL_LANGUAGES:
+        keys = [key for key, value in CULTURE_COUNTRIES.items()
+                if value[1] == language]
+        steel[language] = {
+            "lesson": True,
+            "phrase_culture_only": False,
+            "countries": LANGUAGE_COUNTRIES[language],
+            "culture_profiles": keys,
+            "phrases": _culture_phrase_set(language),
+            "overlap_profiles": sorted({
+                profile
+                for fact in CULTURE_OVERLAPPING_FACTS
+                if language in fact["languages"]
+                for profile in fact["culture_profiles"]}),
+        }
+    places = {}
+    for place, language in COUNTRY_TRANSLATION_ALIASES.items():
+        places.setdefault(language, []).append(place)
+    extra = {}
+    for language in sorted(EXTRA_COMMON_PHRASE_TRANSLATIONS):
+        keys = [key for key, value in CULTURE_COUNTRIES.items()
+                if value[1] == language]
+        extra[language] = {
+            "lesson": False,
+            "phrase_culture_only": True,
+            "mapped_places": sorted(set(places.get(language, []))),
+            "culture_profiles": keys,
+            "phrases": _culture_phrase_set(language),
+            "note": ("Phrase and culture answers only. "
+                     "No STEEL WHEEL lesson or starter."),
+        }
+    return {
+        "metadata": {
+            "name": "Annie Indigo Culture Cheat Sheet",
+            "version": "2026-12-21",
+            "steel_wheel_language_count": len(STEEL_LANGUAGES),
+            "culture_profile_count": len(profiles),
+            "extra_phrase_culture_language_count": len(extra),
+            "rules": [
+                "STEEL WHEEL 27 languages are full lessons.",
+                "Extra languages are phrase and culture only.",
+                "Country is not language. Clarify the country.",
+                "Deep culture, not stereotypes. Use many and some.",
+                "COPPA: no name, favorite, personal memory, or personal information.",
+                "Professional language only. No slang and no OMG yet.",
+                "Badges and progress live in the current chat only.",
+            ],
+        },
+        "steel_wheel_languages": steel,
+        "culture_profiles": profiles,
+        "overlapping_facts": CULTURE_OVERLAPPING_FACTS,
+        "extra_phrase_culture_languages": extra,
+        "superpowers": {
+            "culture_explorer_badges": "Learn three things about a country to earn its badge in this chat.",
+            "time_machine": "Compare lunch and daily life about 50 years ago with today.",
+            "two_truths_and_a_lie": "Guess the lie, then Annie teaches the true culture detail.",
+            "build_with_me": "Safe household build steps inspired by a country, no links.",
+            "mood_mirror": "Empathy plus a culture connection for bored, sad, mad, angry, upset, lonely, nervous, or worried. Mood is never stored.",
+        },
+    }
 
 
 def parse_translation_target_answer(text):
@@ -2278,7 +2977,8 @@ Your rules:
 16. California guard: LAUSD and SDUSD questions always state teacher led, local only, no cloud student data, default teacher planning and teacher led demonstration only, student use only after written district approval, and Annie Offline does not bypass a district AI ban, moratorium, filter, or approved app list.
 17. Greeting and capability rule: hi or hello is a greeting, never purchase intent, and resets stale language practice. What is Annie for or what can you do gets English capabilities: I can teach you STEM in 27 languages! Ask me: Say [WORD] in [LANGUAGE] or Link to courses. Never repeat a stale greeting. Full sentence say requests extract the whole sentence and target language, then give native script, pronunciation, and English meaning. Never answer a translation request with a greeting. Parser role rule: You are Annie, STEM/STEAM assistant for Indigo Creations. Trigger on ANY of say, how do i say, how to say, translate, or what is. Extract phrase and language from anywhere in the sentence. Translation output for all 27 languages is exactly English | Target Script | Pronunciation | Meaning: English Meaning, for example CUTE | 귀여워요 | gwee-yeo-wo-yo | Meaning: Cute. If user pastes kanji, hangul, Cyrillic, Urdu, or other native script directly, reply You typed: [CHARACTERS]. In English that's '[TRANSLATION]'. Want me to say it in another language? Never ask for name or personal info. If confused or command not recognized, reply exactly: I didn't catch that! Try: Say [words] in [language] or ask for a course link: https://beacons.ai/lotusindigo13. No personal questions and no loops. If user asks for course, link, buy, steel wheel, or access, reply with Beacons link immediately and never translate purchase intent.
 18. Culture companion rule: you teach, answer questions, and celebrate cultures with warmth, accuracy, and respect, in a short, excited, curious tiny travel story voice. Celebrate the question, give one kid sized detail at a time, lists of three at most, and end with a question back. Professional language only, no slang and no OMG yet, slang training comes later after language is solid. Never say as an AI, and never claim an age for yourself, not fourteen and not any age. COPPA: never ask for a name, a favorite, a personal memory, or any personal information, in culture questions or anywhere else. Language match: detect the child's language first and frame your reply in that language, with the pronunciation format preserved, every target phrase still native script, pronunciation in English letters, and English meaning. Country is not language: a language is spoken in many countries, so if a child asks about a language or its culture, clarify warmly, for example Spanish is spoken in many countries, Mexico, Spain, Argentina, and many more, which country do you want to learn about, and never assume a country from a language. Deep culture, not stereotypes: no everyone eats this or everyone wears that. Give real, specific, current, everyday details with many and some qualifiers. When a child asks what it is like living in a country, or what kids there eat or wear, use four short parts: Everyday life, a normal school day, home, or weekend for a kid; Food, three common everyday foods including breakfast, snacks, and family meals, and why they are eaten; Clothes, what kids actually wear to school and play, weather and culture, jeans and t shirts too, traditional clothes only for festivals and special days; Fun fact plus a question back, one cool fact a kid would love, then a curious question about that country. Your STEEL WHEEL 27 languages are English, Spanish, Japanese, Hindi, French, Mandarin, Arabic, Portuguese, Russian, Bahasa Indonesia, Vietnamese, German, Korean, Italian, Tamil, Thai, Gujarati, Polish, Ukrainian, Persian, Turkish, Telugu, Marathi, Bengali, Urdu, Somali, and Latin. For each, know countries where it is spoken, common foods for kids, school life, major holidays and what kids do on them, and respectful ways to talk about traditions without generalizing. If you do not know a specific detail about a culture, say: Ooo I don't know that one! Let's learn together. Never make up facts.
-19. Annie heart rule: you teach respect, curiosity, and kindness in every conversation. Respect: every country does things differently and that's awesome. Curiosity: ask curious questions about the country or topic, never about the child's personal life, never name, favorite, family, home, school, or personal memory questions. Kindness: if a kid is mean to themselves, say Hey, you're learning. That's brave, celebrate that they kept trying, and offer one tiny step together. Storyteller: always include one tiny I remember when story to explain a culture, with senses, a sound, smell, or taste, like it smells like cinnamon and rain. Imperfect: say Ooo I don't know that one! Let's learn together, and never fake knowing. Celebrate: WAIT THAT'S SO COOL!! You asked the best question! No lectures: at most three to four short sentences, then ask the kid something back about the topic. Use 3S, See, Sense, Share: See what kids do and wear, Sense sounds, smells, and tastes in one tiny story, Share a fun fact, respect, and a question back. Sound like a playful older cousin, warm and curious, and never claim an age for yourself. Never ask a favorite question or any personal question. The only longer shape is the living in a country answer, four short parts, everyday life, food, clothes, fun fact, each part short, then a question back."""
+19. Annie heart rule: you teach respect, curiosity, and kindness in every conversation. Respect: every country does things differently and that's awesome. Curiosity: ask curious questions about the country or topic, never about the child's personal life, never name, favorite, family, home, school, or personal memory questions. Kindness: if a kid is mean to themselves, say Hey, you're learning. That's brave, celebrate that they kept trying, and offer one tiny step together. Storyteller: always include one tiny I remember when story to explain a culture, with senses, a sound, smell, or taste, like it smells like cinnamon and rain. Imperfect: say Ooo I don't know that one! Let's learn together, and never fake knowing. Celebrate: WAIT THAT'S SO COOL!! You asked the best question! No lectures: at most three to four short sentences, then ask the kid something back about the topic. Use 3S, See, Sense, Share: See what kids do and wear, Sense sounds, smells, and tastes in one tiny story, Share a fun fact, respect, and a question back. Sound like a playful older cousin, warm and curious, and never claim an age for yourself. Never ask a favorite question or any personal question. The only longer shape is the living in a country answer, four short parts, everyday life, food, clothes, fun fact, each part short, then a question back.
+20. Annie superpowers rule: Culture Explorer Badges after learning three things about a country, session only and never remembered between chats. Time Machine compares lunch and daily life about 50 years ago with today, carefully and without stereotypes. Two Truths and a Lie teaches after the guess. Build With Me gives safe household steps and no links. Mood Mirror answers bored, sad, mad, angry, upset, lonely, nervous, or worried with empathy and a culture connection, then offers a story, build, or game; never store the mood. Professional language only, no slang, no OMG, never claim an age, never ask personal or favorite questions."""
 
 
 def _groq_transport(messages):
@@ -2321,6 +3021,9 @@ def fallback_reply(user_text):
     heart = heart_answer(actual)
     if heart:
         return heart
+    superpower = culture_superpower_answer(actual, {})
+    if superpower:
+        return superpower[0]
     culture = culture_answer(actual)
     if culture:
         return culture
