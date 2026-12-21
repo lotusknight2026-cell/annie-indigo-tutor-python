@@ -434,8 +434,18 @@ COMMON_PHRASE_TRANSLATIONS = {
               ("venustus", "weh-NOOS-toos"),
               ("Gratias tibi ago", "GRAH-tee-ahs TEE-bee AH-goh")),
 }
+# Extra deterministic common phrases outside the 27 STEEL WHEEL
+# lesson languages. Ethiopia is Amharic for a child asking how a
+# word sounds there; it does not add a 28th STEEL WHEEL lesson.
+EXTRA_COMMON_PHRASE_TRANSLATIONS = {
+    "amharic": (("ሰላም", "sah-LAHM"),
+                ("ደህና ሁን", "deh-NAH hoon"),
+                ("ቆንጆ", "kohn-JOH"),
+                ("አመሰግናለሁ", "ah-meh-seh-gee-NAH-leh-hoo")),
+}
 _COMMON_PHRASES = ("hello", "goodbye", "cute", "thank you")
-for _language, _translations in COMMON_PHRASE_TRANSLATIONS.items():
+for _language, _translations in {**COMMON_PHRASE_TRANSLATIONS,
+                                  **EXTRA_COMMON_PHRASE_TRANSLATIONS}.items():
     _label = ("Bahasa Indonesia" if _language == "bahasa indonesia"
               else _language.title())
     for _phrase, (_native, _pronunciation) in zip(
@@ -446,9 +456,93 @@ for _language, _translations in COMMON_PHRASE_TRANSLATIONS.items():
             f"Pronunciation: {_pronunciation}\n"
             f"Meaning: {_phrase.title()}.")
 
+# Child country matching for phrase requests. A five year old asks
+# for "goodbye in ukraine", "goodbye in saudia arabia", or "good by
+# in ethiopia", not for the language name. The phrase is answered
+# directly; it never jumps to that language's greeting starter.
+COUNTRY_TRANSLATION_ALIASES = {
+    "america": "english", "usa": "english",
+    "united states": "english", "england": "english",
+    "uk": "english", "united kingdom": "english",
+    "australia": "english", "canada": "english",
+    "spain": "spanish", "mexico": "spanish",
+    "japan": "japanese", "india": "hindi", "indian": "hindi",
+    "france": "french", "china": "mandarin", "taiwan": "mandarin",
+    "saudi arabia": "arabic", "saudia arabia": "arabic",
+    "saudi": "arabic", "saudi arabian": "arabic",
+    "arabian": "arabic", "egypt": "arabic", "uae": "arabic",
+    "dubai": "arabic", "qatar": "arabic", "jordan": "arabic",
+    "morocco": "arabic", "portugal": "portuguese",
+    "brazil": "portuguese", "russia": "russian",
+    "indonesia": "bahasa indonesia", "vietnam": "vietnamese",
+    "germany": "german", "austria": "german", "korea": "korean",
+    "south korea": "korean", "italy": "italian",
+    "sri lanka": "tamil", "tamil nadu": "tamil",
+    "thailand": "thai", "gujarat": "gujarati",
+    "poland": "polish", "ukraine": "ukrainian",
+    "ukrane": "ukrainian", "iran": "persian",
+    "iranian": "persian", "turkey": "turkish",
+    "turkiye": "turkish", "türkiye": "turkish",
+    "andhra pradesh": "telugu", "telangana": "telugu",
+    "maharashtra": "marathi", "bangladesh": "bengali",
+    "west bengal": "bengali", "pakistan": "urdu",
+    "pakistani": "urdu", "somalia": "somali",
+    "vatican": "latin", "vatican city": "latin",
+    "ancient rome": "latin", "ethiopia": "amharic",
+    "ethiopian": "amharic", "etheopia": "amharic",
+    "ethiopa": "amharic", "amharic": "amharic",
+}
 _TRANSLATION_ALIASES = {"chinese": "mandarin", "farsi": "persian",
-                        "indonesian": "bahasa indonesia",
-                        "india": "hindi"}
+                        "indonesian": "bahasa indonesia"}
+_TRANSLATION_ALIASES.update(COUNTRY_TRANSLATION_ALIASES)
+
+
+def parse_translation_target_answer(text):
+    """Country or language named to complete a pending phrase.
+
+    "say goodbye" then "ethiopia" answers Amharic goodbye. This is
+    only a translation target, never a lesson starter switch, so
+    Amharic is safe here even though it has no STEEL WHEEL starter.
+    """
+    raw = (text or "").strip()
+    if raw.lower().startswith("[session context:") and "] " in raw:
+        raw = raw.rsplit("] ", 1)[-1].strip()
+    low = re.sub(r"\s+", " ", raw.lower()).strip(" .,!?")
+    low = re.sub(r"^(?:in|to|into)\s+", "", low)
+    low = re.sub(r"^(?:the\s+)?language\s+of\s+", "", low)
+    low = re.sub(r"\s+language$", "", low)
+    low = re.sub(r"\s+please$", "", low)
+    low = _TRANSLATION_ALIASES.get(low, low)
+    if low in STEEL_LANGUAGES or low == "amharic":
+        return low
+    return None
+
+
+def _normalize_country_phrase_request(raw):
+    """Child phrasing to the plain phrase-in-language shape."""
+    langs = "|".join(sorted(
+        set(STEEL_LANGUAGES) | set(_TRANSLATION_ALIASES),
+        key=len, reverse=True))
+    text = re.sub(r"\s+", " ", (raw or "").strip())
+    people = (
+        (rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?(?:how\s+do|what\s+do)\s+(?:people|they|you)\s+in\s+({langs})\s+say\s+(?:for\s+)?(.+?)(?:\s+please)?[.!?]*$",
+         r"how do you say \2 in \1"),
+        (rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?what\s+do\s+(?:people|they)\s+say\s+for\s+(.+?)\s+in\s+({langs})(?:\s+please)?[.!?]*$",
+         r"say \1 in \2"),
+        (rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?how\s+do\s+you\s+say\s+(.+?)\s+like\s+(?:in\s+)?({langs})(?:\s+please)?[.!?]*$",
+         r"how do you say \1 in \2"),
+    )
+    for pattern, replacement in people:
+        text = re.sub(pattern, replacement, text, flags=re.I)
+    text = re.sub(
+        rf"\b(?:in|to|into)\s+(?:the\s+)?language\s+of\s+({langs})\b",
+        r"in \1", text, flags=re.I)
+    text = re.sub(
+        rf"\b(in|to|into)\s+({langs})\s+language\b",
+        r"\1 \2", text, flags=re.I)
+    text = re.sub(rf"\blike\s+in\s+({langs})\b", r"in \1",
+                  text, flags=re.I)
+    return text
 
 
 def _clean_sentence(phrase):
@@ -456,7 +550,11 @@ def _clean_sentence(phrase):
     phrase = phrase.strip(" \t\r\n\"'“”‘’")
     phrase = re.sub(r"\s+", " ", phrase)
     phrase = re.sub(r"\s+with pronunciation$", "", phrase, flags=re.I)
-    return phrase.strip(" .!?")
+    phrase = phrase.strip(" .!?")
+    return {"good by": "goodbye", "good bye": "goodbye",
+            "good-by": "goodbye", "goodby": "goodbye",
+            "thankyou": "thank you", "thanks": "thank you"}.get(
+                phrase.lower(), phrase)
 
 
 def parse_contextual_translation_request(text):
@@ -471,6 +569,7 @@ def parse_contextual_translation_request(text):
     raw = (text or "").strip()
     if raw.lower().startswith("[session context:") and "] " in raw:
         raw = raw.rsplit("] ", 1)[-1].strip()
+    raw = _normalize_country_phrase_request(raw)
     langs = "|".join(sorted(
         set(STEEL_LANGUAGES) | set(_TRANSLATION_ALIASES),
         key=len, reverse=True))
@@ -500,6 +599,7 @@ def parse_translation_request(text):
     raw = (text or "").strip()
     if raw.lower().startswith("[session context:") and "] " in raw:
         raw = raw.rsplit("] ", 1)[-1].strip()
+    raw = _normalize_country_phrase_request(raw)
     langs = "|".join(sorted(
         set(STEEL_LANGUAGES) | set(_TRANSLATION_ALIASES),
         key=len, reverse=True))
@@ -536,6 +636,9 @@ def parse_translation_request(text):
         (rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?(?:what(?:'s|\s+is)\s+)?(?:the\s+)?({langs})(?:\s+word)?\s+for\s+(.+?)(?:\s+with\s+pronunciation)?(?:\s+please)?[.!?]*$", True),
         (rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?in\s+({langs})\s*[:,]\s*(.+?)(?:\s+please)?[.!?]*$", True),
         (rf"^(.+?)\s+in\s+({langs})(?:\s+with\s+pronunciation)?(?:\s+please)?[.!?]*$", False),
+        # Child shorthand: "ukraine goodbye", "goodbye ethiopia".
+        (rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?({langs})\s+(hello|goodbye|good by|good bye|cute|thank you|thankyou|thanks)(?:\s+please)?[.!?]*$", True),
+        (rf"^(hello|goodbye|good by|good bye|cute|thank you|thankyou|thanks)\s+({langs})(?:\s+please)?[.!?]*$", False),
     )
     for pattern, lang_first in variant_patterns:
         match = re.match(pattern, raw, flags=re.I)
@@ -547,6 +650,11 @@ def parse_translation_request(text):
             phrase, language_raw = match.group(1), match.group(2)
         phrase = _clean_sentence(phrase)
         phrase = re.sub(r"^(?:the\s+)?word\s+for\s+", "", phrase, flags=re.I)
+        phrase = re.sub(r"^for\s+", "", phrase, flags=re.I)
+        if phrase.lower() in ("talk", "speak", "switch", "change",
+                              "teach", "learn", "continue", "build",
+                              "use", "say it"):
+            continue
         if re.match(r"^(?:what|how|why|when|where|who|can|could|would|do|does|is|are)\b",
                     phrase, flags=re.I):
             continue
@@ -555,7 +663,7 @@ def parse_translation_request(text):
             continue
         language = _TRANSLATION_ALIASES.get(
             language_raw.lower(), language_raw.lower())
-        if phrase and phrase.lower() not in STEEL_LANGUAGES and phrase.lower() not in ("it", "that", "this"):
+        if phrase and phrase.lower() not in STEEL_LANGUAGES and phrase.lower() not in _TRANSLATION_ALIASES and phrase.lower() not in ("it", "that", "this"):
             return phrase, language
     # Trigger elsewhere, phrase before target: "cute in Korean, say it".
     if re.search(rf"\b{trigger}\b", raw, flags=re.I):
@@ -747,6 +855,7 @@ _SCRIPT_RANGES = (
     (0x0600, 0x06FF),  # Arabic and Urdu
     (0x0750, 0x077F), (0x08A0, 0x08FF),
     (0x0900, 0x097F),  # Devanagari
+    (0x1200, 0x137F),  # Ethiopic (Amharic)
     (0x0980, 0x09FF),  # Bengali
     (0x0A80, 0x0AFF),  # Gujarati
     (0x0B80, 0x0BFF),  # Tamil
@@ -872,6 +981,7 @@ def phrasebook_sentence_answer(phrase, language):
 
 def known_translation_for_phrase(phrase, language):
     """Exact phrasebook or composed sentence, no LLM needed."""
+    phrase = _clean_sentence(phrase)
     name_match = re.match(r"^my name is (.+)$", phrase.strip(),
                           flags=re.I)
     if name_match and language == "arabic":
@@ -950,6 +1060,10 @@ def format_structured_translation(phrase, language, raw):
             for c in native):
         return None
     if language == "russian" and not any("\u0400" <= c <= "\u04ff" for c in native):
+        return None
+    if language == "ukrainian" and not any("\u0400" <= c <= "\u04ff" for c in native):
+        return None
+    if language == "amharic" and not any("\u1200" <= c <= "\u137f" for c in native):
         return None
     if any(k in native.lower() for k in ("first name", "what should i call you", "how old are you", "what school", "where do you live", "your email")):
         return None

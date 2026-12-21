@@ -49,7 +49,8 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          is_active_sentence_translation_candidate,
                          is_purchase_intent, known_translation_answer,
                          parse_bare_translation_request,
-                         parse_translation_request, direct_script_answer,
+                         parse_translation_request, parse_translation_target_answer,
+                         direct_script_answer,
                          direct_script_translation,
                          parse_contextual_translation_request,
                          is_direct_script_input,
@@ -928,7 +929,8 @@ COUNTRY_LANGUAGE_ALIASES = {
     "spain": "spanish", "mexico": "spanish",
     "japan": "japanese", "india": "hindi", "france": "french",
     "china": "mandarin", "taiwan": "mandarin",
-    "saudi arabia": "arabic", "egypt": "arabic",
+    "saudi arabia": "arabic", "saudia arabia": "arabic",
+    "saudi": "arabic", "egypt": "arabic",
     "uae": "arabic", "dubai": "arabic", "qatar": "arabic",
     "jordan": "arabic", "morocco": "arabic",
     "portugal": "portuguese", "brazil": "portuguese",
@@ -1977,7 +1979,9 @@ class AnnieService:
                 return 200, payload(stem_return_prompt(sess),
                                     buttons=["More choices"])
         pending_phrase = sess.get("pending_translation")
-        language_answer = parse_language_answer(message)
+        language_answer = (parse_translation_target_answer(message)
+                           if pending_phrase else
+                           parse_language_answer(message))
         if pending_phrase and language_answer:
             # The language answer completes the preserved sentence.
             # Never replace it with that language's greeting lesson.
@@ -1988,6 +1992,14 @@ class AnnieService:
                 # Translation interrupt: answer, return to the
                 # bridge step, never switch path or topic.
                 return 200, payload(with_stem_return(sess, translated))
+            if language_answer == "amharic":
+                # Ethiopia phrase only. Amharic has no STEEL WHEEL
+                # starter, so preserve the current path exactly.
+                if sess["stage"] == "awaiting_path":
+                    return 200, payload(translated,
+                                        buttons=["STEM", "Language"])
+                return 200, payload(with_language_return(
+                    sess, translated, language_answer))
             sess["stage"] = "active"
             sess["path"] = "Language"
             sess["language"] = _language_label(language_answer)
