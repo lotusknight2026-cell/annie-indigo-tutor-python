@@ -13,11 +13,10 @@ LLM_API_KEY, LLM_BASE_URL, LLM_MODEL, PAGE_ACCESS_TOKEN, VERIFY_TOKEN,
 APP_SECRET, DATABASE_URL, ANNIE_ACCESS_CODES, ANNIE_CORS_ORIGINS,
 ANNIE_RATE_LIMIT_PER_MINUTE.
 
-COPPA and FERPA safety rules enforced in code: Annie never asks for
-a name or other personal information. Greeting offers exactly STEM
-and Language directly. A volunteered name may be used only in the
-current in-memory session and is never stored in the session token,
-logs, or counters. Lane caps are checked before any Groq
+COPPA and FERPA safety rules enforced in code: Annie never asks for,
+captures, stores, or repeats a learner name or other personal
+information, even if volunteered. Greeting offers exactly STEM
+and Language directly. Lane caps are checked before any Groq
 call, 10 minute session with 2 minute warning and mantra close,
 15 minute idle wipe, input capped 500 characters, logs counts only.
 """
@@ -38,6 +37,8 @@ import requests
 from flask import Flask, Response, abort, jsonify, request
 
 from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_ANSWER,
+                         PERSONAL_INFO_ANSWER, is_personal_name_statement,
+                         random_word_answer,
                          LANGUAGE_STARTERS, MANTRA, PURCHASE_ANSWER,
                          STEEL_LANGUAGES, STEEL_WHEEL_ANSWER,
                          is_capability_question, is_greeting,
@@ -73,7 +74,7 @@ OVER_CAP = {
     "district": "Your district pool is full for this month. It refills next month.",
     "messenger": "Annie needs a rest for today. Come back tomorrow to build more.",
 }
-DAILY_FULL = ("That is a full day of building for one name. "
+DAILY_FULL = ("That is a full day of building for this session. "
               "Rest, show a grown up what you made, and come back tomorrow.")
 
 TEST_PAGE = r"""<!doctype html>
@@ -537,12 +538,11 @@ def _state_secret():
 
 
 def encode_session_state(sess):
-    # COPPA/FERPA: a volunteered name is in-memory session state only.
-    # It is deliberately excluded from this client-carried token.
+    # COPPA/FERPA: only activity state rides the token. No learner
+    # identity or personal information exists in session state.
     raw = json.dumps({k: sess.get(k) for k in
                       ("stage", "path", "language", "topic",
-                       "started", "warned", "pending_path",
-                       "pending_language", "pending_translation")},
+                       "started", "warned", "pending_translation")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -561,12 +561,18 @@ def decode_session_state(token):
             body + "=" * (-len(body) % 4)))
         if data.get("stage") not in ("awaiting_name", "awaiting_path", "active"):
             return None
-        if data.get("stage") == "awaiting_name":
-            # Legacy tokens migrate to the no-name-prompt flow.
-            data["stage"] = "awaiting_path"
-        data.pop("name", None)
-        data.pop("name_asked", None)
-        return data
+        # Legacy tokens migrate to the direct STEM/Language flow.
+        # Whitelist activity fields only; discard anything else.
+        return {
+            "stage": ("awaiting_path" if data.get("stage") == "awaiting_name"
+                      else data.get("stage")),
+            "path": data.get("path"),
+            "language": data.get("language"),
+            "topic": data.get("topic"),
+            "started": data.get("started"),
+            "warned": bool(data.get("warned")),
+            "pending_translation": data.get("pending_translation"),
+        }
     except Exception:
         return None
 
@@ -596,42 +602,30 @@ ANNIE_OFFLINE_PRICING_ANSWER = (
 # so the model (or its empty reply fallback) intermittently re-greeted
 # and asked the first name again after STEM or Language was clicked.
 PATH_REPLIES = {
-    "STEM": ("Great choice, {name}. STEM it is. What shall we build "
+    "STEM": ("Great choice. STEM it is. What shall we build "
              "first, a paper bridge, a paper airplane, or a tower that "
              "stands tall?"),
-    "Language": ("Great choice, {name}. Language it is. Which language "
+    "Language": ("Great choice. Language it is. Which language "
                  "shall we start with, Spanish, Japanese, French, or "
                  "another STEEL WHEEL language?"),
 }
 
-# LANGUAGE_STARTERS imported from annie_brain: all 27, native plus pronunciation.
+# LANGUAGE_STARTERS imported from annie_brain: all 27, native plus
+# pronunciation, with no learner-identity placeholder.
 
-def _format_optional_name(template, name=None):
-    """Format a starter/path reply without requiring a name.
-
-    A volunteered name is session-only. With no name, remove the
-    name placeholder and its surrounding punctuation cleanly.
-    """
-    text = template.format(name=name or "")
-    if name:
-        return text
-    text = text.replace("、さん", "").replace("-san", "")
-    text = re.sub(r"[,，、]\s*([!.?！？。])", r"\1", text)
-    text = re.sub(r"\s+([!.?])", r"\1", text)
-    text = re.sub(r",\s*\n", "\n", text)
-    text = re.sub(r" {2,}", " ", text)
-    return text
-
-_NAME_ASK_MARKERS = ("first name", "what's your name", "what is your name",
-                     "whats your name", "your name?")
+_PERSONAL_PROMPT_MARKERS = (
+    "first name", "what's your name", "what is your name",
+    "whats your name", "your name?", "what should i call you",
+    "how old are you", "what school", "where do you live",
+    "your email")
 
 # Dead end fallback phrases that must never reach an active session.
 _DEAD_END_MARKERS = ("circuits wiggled", "say that one more time")
 
 
-def _is_name_ask(text):
+def _is_personal_prompt(text):
     low = (text or "").lower()
-    return any(marker in low for marker in _NAME_ASK_MARKERS)
+    return any(marker in low for marker in _PERSONAL_PROMPT_MARKERS)
 
 
 def _is_dead_end(text):
@@ -639,136 +633,11 @@ def _is_dead_end(text):
     return any(marker in low for marker in _DEAD_END_MARKERS)
 
 
-# Choice words are never first names. Messenger has no client session
-# token, so a request can land on a fresh worker that only sees the
-# word Language; treating it as a name caused the Dec 20 glitch where
-# Annie renamed Lotus to LANGUAGE and ignored his correction.
-RESERVED_NON_NAMES = {
-    "stem", "language", "spanish", "japanese", "french", "mandarin",
-    "chinese", "somali", "hindi", "arabic", "german", "italian",
-    "portuguese", "russian", "korean", "english", "hello", "hi",
-    "hey", "start", "yes", "no", "ok", "okay", "switch", "change",
-    "speak", "talk", "say", "to", "in", "please", "now", "lets",
-    "let's", "use", "using", "language", "languages",
-} | set(STEEL_LANGUAGES) | {"chinese", "indonesian", "farsi", "bahasa"} | set(STEEL_LANGUAGES) | {"chinese", "indonesian", "farsi", "bahasa"} | set(STEEL_LANGUAGES) | {"chinese", "indonesian", "farsi", "bahasa"}
-
-_JAPANESE_NAME_READINGS = {"lotus": "\u308d\u30fc\u305f\u3059"}
-
-
-_NAME_JOINERS = {"'", "\u2019", "\u02bc", "-", "\u00b7", ".",
-                 "\u200c", "\u200d"}
-_NAME_SENTENCE_WORDS = {
-    "the", "a", "an", "is", "are", "am", "i", "you", "we", "what",
-    "how", "why", "when", "where", "please", "build", "bridge",
-    "paper", "tower", "airplane", "stem", "language", "switch",
-    "change", "speak", "say", "cute", "hello", "hi", "hey",
-}
-
-
-def _clean_name(raw):
-    """Validate a first/full name in any script, preserving it exactly.
-
-    Python's \\w excludes many combining marks, so Indic and Thai names
-    such as अनन्या, স্নেহা, அருண், and สมชาย were rejected and Annie
-    looped back to asking the first name. Unicode categories are the
-    correct test: letters (L*) plus marks (M*), with ZWNJ/ZWJ kept for
-    Urdu, Persian, and Indic conjuncts. Multi-token names are kept
-    whole. Non-ASCII spelling is never title-cased or transliterated.
-    """
-    name = re.sub(r"\s+", " ", (raw or "")).strip(
-        " \t\r\n.,!?\"'\u201c\u201d\u2018\u2019")
-    if not name or len(name) > 60:
-        return None
-    tokens = name.split(" ")
-    if len(tokens) > 5:
-        return None
-    for token in tokens:
-        if token.lower() in RESERVED_NON_NAMES:
-            return None
-        if not token or not unicodedata.category(token[0]).startswith("L"):
-            return None
-        for char in token[1:]:
-            category = unicodedata.category(char)
-            if not (category.startswith(("L", "M"))
-                    or char in _NAME_JOINERS):
-                return None
-    if name.isascii():
-        # Preserve the entered spelling apart from the long-standing
-        # first-letter capitalization for a lowercase Latin name.
-        return name[:1].upper() + name[1:]
-    return name
-
-
-def _name_statement_value(raw):
-    value = re.split(r"[,;]", raw or "", maxsplit=1)[0]
-    value = re.split(r"\s+not\s+", value, maxsplit=1,
-                     flags=re.I)[0]
-    value = re.sub(r"\s+please$", "", value.strip(), flags=re.I)
-    return _clean_name(value)
-
-
-def parse_name_correction(message):
-    """Explicit name statement or correction in English or Asian scripts.
-
-    Covers bare English forms (my name is / call me / change my name
-    to), native-script statements for Hindi, Marathi, Bengali, Tamil,
-    Telugu, Gujarati, Urdu, Arabic, Persian, Thai, Korean, Japanese,
-    Chinese, Vietnamese, and Bahasa, plus common romanized dialect
-    forms. The captured name keeps its exact script and spacing.
-    Reserved choice/language words never parse as a name.
-    """
-    text = (message or "").strip()
-    patterns = (
-        r"(?i)\bchange\s+my\s+name\s+to\s+(.+)$",
-        r"(?i)\bmy\s+name(?:\s+is|'s)\s+(.+)$",
-        r"(?i)\bcall\s+me\s+(.+)$",
-        # Native-script statements. Optional copulas are stripped.
-        r"私の名前は(.+?)(?:です|だ)?$",
-        r"(?:我的名字是|我叫)(.+)$",
-        r"(?:내|제)\s*이름은\s*(.+?)(?:입니다|이에요|예요|이다)?$",
-        r"मेरा\s+नाम\s+(.+?)(?:\s+है)?$",
-        r"(?:माझे|माझं)\s+नाव\s+(.+?)(?:\s+आहे)?$",
-        r"আমার\s+নাম\s+(.+)$",
-        r"(?:என்|எனது)\s+பெயர்\s+(.+)$",
-        r"నా\s+పేరు\s+(.+)$",
-        r"મારું\s+નામ\s+(.+?)(?:\s+છે)?$",
-        r"میرا\s+نام\s+(.+?)(?:\s+ہے)?$",
-        r"(?:أنا\s+)?اسمي\s+(.+)$",
-        r"اسم\s+من\s+(.+?)(?:\s+است)?$",
-        r"(?:ฉัน|ผม|ดิฉัน)ชื่อ\s*(.+)$",
-        r"ชื่อของฉันคือ\s*(.+)$",
-        r"(?i)\b(?:tên\s+tôi\s+là|tôi\s+tên\s+là)\s+(.+)$",
-        r"(?i)\bnama\s+saya\s+(.+)$",
-        # Romanized dialect statements.
-        r"(?i)\bmera\s+naam\s+(.+?)(?:\s+hai)?$",
-        r"(?i)\b(?:maza|majha|maajha)\s+(?:nav|naav)\s+(.+?)(?:\s+(?:aahe|ahe))?$",
-        r"(?i)\bamar\s+naam\s+(.+)$",
-        r"(?i)\ben\s+peyar\s+(.+)$",
-        r"(?i)\bnaa\s+peru\s+(.+)$",
-        r"(?i)\bmaru\s+naam\s+(.+?)(?:\s+chhe)?$",
-        r"(?i)\bismi\s+(.+)$",
-        r"(?i)\b(?:chan|phom|pom)\s+chue\s+(.+)$",
-        r"(?i)\bwatashi\s+no\s+namae\s+wa\s+(.+?)(?:\s+desu)?$",
-        r"(?i)\b(?:wo\s+de\s+mingzi\s+shi|wo\s+jiao)\s+(.+)$",
-        r"(?i)\bnae\s+ireumeun\s+(.+)$",
-    )
-    for pattern in patterns:
-        match = re.search(pattern, text)
-        if match:
-            return _name_statement_value(match.group(1))
-    return None
-
-
-
-def _is_reserved_non_name(message):
-    return (message or "").strip().lower().strip(" .,!?") in RESERVED_NON_NAMES
-
-
 def parse_language_switch(message):
     """Target language key for switch/change/speak commands, or None.
 
     Switch, change, speak, and language names are commands, never
-    first names. Covers switch to French, change to Mandarin, speak
+    learner identity. Covers switch to French, change to Mandarin, speak
     Russian, talk in French, and let's speak Japanese.
     """
     low = (message or "").strip().lower().strip(" .,!?")
@@ -806,27 +675,6 @@ def _language_label(lang_key):
     return labels.get(lang_key, lang_key.title())
 
 
-def _japanese_name_ack(name):
-    reading = _JAPANESE_NAME_READINGS.get((name or "").lower())
-    if reading:
-        return (f"\u308f\u304b\u308a\u307e\u3057\u305f\u3001{reading}"
-                "\u3055\u3093\u3002\nWakarimashita, "
-                f"{name}-san.\nMeaning: I understand, {name}.\n\u306a\u307e\u3048\u306f "
-                f"{reading}\u3067\u3059\u306d\u3002\n"
-                f"Namae wa {name} desu ne.\nMeaning: Your name is {name}, right?\n"
-                "\u3064\u3065\u3051\u307e\u3057\u3087\u3046\u3002\n"
-                "Tsuzukemashou.\nMeaning: Let us continue.")
-    return ("\u308f\u304b\u308a\u307e\u3057\u305f\u3002"
-            "\u306a\u307e\u3048\u3092 \u304b\u3048\u307e\u3057\u305f\u3002"
-            "\u3064\u3065\u3051\u307e\u3057\u3087\u3046\u3002")
-
-
-def _russian_name_ack(name):
-    """Name correction: English | Cyrillic | Pronunciation."""
-    return (f"Got it, {name}. | \u041f\u043e\u043d\u044f\u0442\u043d\u043e, {name}. | pa-NYAT-na, {name}.\n"
-            "Thank you for the correction. | \u0421\u043f\u0430\u0441\u0438\u0431\u043e \u0437\u0430 \u043f\u043e\u043f\u0440\u0430\u0432\u043a\u0443. | spa-SEE-ba za pa-PRAHF-koo.\n"
-            "Let us continue. | \u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u043c. | pra-DOHL-zhim.")
-
 def deterministic_continuation(sess, message):
     """Known follow ups answered in code, zero LLM spend.
 
@@ -835,29 +683,28 @@ def deterministic_continuation(sess, message):
     and gentle troubleshooting, so a Groq hiccup or a fresh worker
     can never strand the session. Topic rides the signed state token.
     """
-    name = sess.get("name") or "friend"
     low = (message or "").lower()
     topic = sess.get("topic")
     if sess.get("path") == "STEM":
         if any(k in low for k in ("bent", "fell", "collapsed", "broke",
                                   "sagged", "did not hold", "didn't hold")):
-            return (f"That bend is data, {name}. Fold the paper edges up "
+            return (f"That bend is data. Fold the paper edges up "
                     "like little walls, test the coin again, and tell me: "
                     "did it hold longer this time?", "paper_bridge")
         if "airplane" in low or "plane" in low:
-            return (f"Paper airplane time, {name}. Fold one sheet in "
+            return (f"Paper airplane time. Fold one sheet in "
                     "half, fold the top corners to the middle, fold the "
                     "wings down, and predict: far or loopy? Throw gently "
                     "and tell me what you noticed.", "paper_airplane")
         if "tower" in low:
-            return (f"Tower time, {name}. Stack cups or blocks, one at a "
+            return (f"Tower time. Stack cups or blocks, one at a "
                     "time, and predict how tall before it wobbles. Test "
                     "it, count the layers, and tell me your number.",
                     "tower")
         if any(k in low for k in ("build idea", "idea", "paper bridge",
                                   "bridge", "what shall we build",
                                   "what can we build", "build something")):
-            return (f"Let us build a paper bridge, {name}. Step one, put "
+            return (f"Let us build a paper bridge. Step one, put "
                     "two books a hand apart. Step two, lay one sheet of "
                     "paper across. Step three, predict: will it hold a "
                     "coin? Test it gently and tell me what happened.",
@@ -865,7 +712,7 @@ def deterministic_continuation(sess, message):
         if topic == "paper_bridge" and any(
                 k in low for k in ("held", "worked", "done", "finished",
                                    "yes", "it did")):
-            return (f"It held, {name}, strong engineering. Now move the "
+            return (f"It held, strong engineering. Now move the "
                     "books a little wider and predict again. How wide can "
                     "your bridge stretch before it bends?", "paper_bridge")
     if sess.get("path") == "Language":
@@ -876,25 +723,25 @@ def deterministic_continuation(sess, message):
         if language == "russian":
             # Every Russian line: English | Cyrillic | Pronunciation.
             if any(k in low for k in ("privet", "\u043f\u0440\u0438\u0432\u0435\u0442")):
-                return (f"Hello, {name}! | \u041f\u0440\u0438\u0432\u0435\u0442, {name}! | pree-VYET, {name}!\n"
+                return (f"Hello! | \u041f\u0440\u0438\u0432\u0435\u0442! | pree-VYET!\n"
                         "How do you feel today? | \u041a\u0430\u043a \u0442\u044b \u0441\u0435\u0433\u043e\u0434\u043d\u044f \u0441\u0435\u0431\u044f \u0447\u0443\u0432\u0441\u0442\u0432\u0443\u0435\u0448\u044c? | kahk tih see-VOHD-nya see-BYA CHOOST-voo-yesh?",
                         "russian_feelings")
             if topic == "russian_feelings" and any(k in low for k in (
                     "khorosho", "normalno", "plokho", "good", "okay", "ok",
                     "bad", "fine", "great", "\u0445\u043e\u0440\u043e\u0448\u043e",
                     "\u043d\u043e\u0440\u043c\u0430\u043b\u044c\u043d\u043e", "\u043f\u043b\u043e\u0445\u043e")):
-                return (f"Good to hear, {name}! | \u0425\u043e\u0440\u043e\u0448\u043e \u0441\u043b\u044b\u0448\u0430\u0442\u044c, {name}! | ha-ra-SHOH SLIH-shat, {name}!\n"
+                return (f"Good to hear! | \u0425\u043e\u0440\u043e\u0448\u043e \u0441\u043b\u044b\u0448\u0430\u0442\u044c! | ha-ra-SHOH SLIH-shat!\n"
                         "Now say thank you. | \u0422\u0435\u043f\u0435\u0440\u044c \u0441\u043a\u0430\u0436\u0438: \u0441\u043f\u0430\u0441\u0438\u0431\u043e. | tee-PYEHR ska-ZHEE: spa-SEE-ba.",
                         "russian_thanks")
             if any(k in low for k in ("spasibo", "\u0441\u043f\u0430\u0441\u0438\u0431\u043e")):
-                return (f"You are welcome, {name}! | \u041f\u043e\u0436\u0430\u043b\u0443\u0439\u0441\u0442\u0430, {name}! | pa-ZHAH-loo-sta, {name}!\n"
+                return (f"You are welcome! | \u041f\u043e\u0436\u0430\u043b\u0443\u0439\u0441\u0442\u0430! | pa-ZHAH-loo-sta!\n"
                         "Now we count: one, two, three. | \u0422\u0435\u043f\u0435\u0440\u044c \u0441\u0447\u0438\u0442\u0430\u0435\u043c: \u043e\u0434\u0438\u043d, \u0434\u0432\u0430, \u0442\u0440\u0438. | tee-PYEHR shee-TAH-yem: ah-DEEN, dvah, tree.\n"
                         "Can you repeat it? | \u041c\u043e\u0436\u0435\u0448\u044c \u043f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c? | MOH-zhesh pa-vta-REECH?",
                         "russian_counting")
             if topic == "russian_counting" and any(k in low for k in (
                     "odin", "dva", "tri", "\u043e\u0434\u0438\u043d",
                     "\u0434\u0432\u0430", "\u0442\u0440\u0438")):
-                return (f"Well done, {name}! | \u041c\u043e\u043b\u043e\u0434\u0435\u0446, {name}! | ma-la-DYETS, {name}!\n"
+                return (f"Well done! | \u041c\u043e\u043b\u043e\u0434\u0435\u0446! | ma-la-DYETS!\n"
                         "What do you like to build? | \u0427\u0442\u043e \u0442\u044b \u043b\u044e\u0431\u0438\u0448\u044c \u0441\u0442\u0440\u043e\u0438\u0442\u044c? | shtoh tih LYOO-beesh STROH-eet?",
                         "russian_building")
             if topic == "russian_building":
@@ -902,18 +749,18 @@ def deterministic_continuation(sess, message):
                         "What color will your build be? | \u041a\u0430\u043a\u043e\u0433\u043e \u0446\u0432\u0435\u0442\u0430 \u0431\u0443\u0434\u0435\u0442 \u0442\u0432\u043e\u044f \u043f\u043e\u0441\u0442\u0440\u043e\u0439\u043a\u0430? | ka-KOH-va TSVYEH-ta BOO-deet tva-YA pa-STROY-ka?",
                         "russian_color")
             if topic == "russian_color":
-                return (f"Beautiful choice, {name}! | \u041a\u0440\u0430\u0441\u0438\u0432\u044b\u0439 \u0432\u044b\u0431\u043e\u0440, {name}! | kra-SEE-vih VHIH-bar, {name}!\n"
+                return (f"Beautiful choice! | \u041a\u0440\u0430\u0441\u0438\u0432\u044b\u0439 \u0432\u044b\u0431\u043e\u0440! | kra-SEE-vih VHIH-bar!\n"
                         "What shall we build from this color? | \u0427\u0442\u043e \u043c\u044b \u043f\u043e\u0441\u0442\u0440\u043e\u0438\u043c \u0438\u0437 \u044d\u0442\u043e\u0433\u043e \u0446\u0432\u0435\u0442\u0430? | shtoh mih pa-STROH-eem eez EH-ta-va TSVYEH-ta?",
                         "russian_building_idea")
         if language == "spanish" or "spanish" in low:
             if "gracias" in low:
-                return (f"\u00a1De nada, {name}!\nDEH NAH-dah, {name}!\nMeaning: You are welcome, {name}!\n"
+                return (f"\u00a1De nada!\nDEH NAH-dah!\nMeaning: You are welcome!\n"
                         "Cuenta conmigo: uno, dos, tres.\n"
                         "KWEN-tah kohn-MEE-goh: OO-noh, dohs, tres.\nMeaning: Count with me: one, two, three.",
                         "spanish_practice")
             if any(k in low for k in ("hola", "hello", "practice",
                                       "say it", "again")):
-                return (f"\u00a1Muy bien, {name}!\nMOO-ee bee-EN, {name}!\nMeaning: Very good, {name}!\n"
+                return (f"\u00a1Muy bien!\nMOO-ee bee-EN!\nMeaning: Very good!\n"
                         "Ahora di gracias.\nah-OH-rah dee GRAH-see-ahs.\nMeaning: Now say thank you.",
                         "spanish_practice")
     return None
@@ -921,7 +768,6 @@ def deterministic_continuation(sess, message):
 
 def generic_continuation(sess, message=""):
     """Socratic continuation when the LLM reply is unusable."""
-    name = sess.get("name") or "friend"
     if is_greeting(message) or is_capability_question(message):
         return CAPABILITIES_ANSWER
     if re.match(r"^(?:what|how|why|when|where|can|do|does|is|are)\b",
@@ -929,17 +775,17 @@ def generic_continuation(sess, message=""):
         return FALLBACK_ANSWER
     if (sess.get("path") == "Language"
             and (sess.get("language") or "").lower() == "russian"):
-        return (f"Good practice, {name}! | \u0425\u043e\u0440\u043e\u0448\u0430\u044f \u043f\u0440\u0430\u043a\u0442\u0438\u043a\u0430, {name}! | ha-ROH-sha-ya PRAHK-tee-ka, {name}!\n"
+        return (f"Good practice! | \u0425\u043e\u0440\u043e\u0448\u0430\u044f \u043f\u0440\u0430\u043a\u0442\u0438\u043a\u0430! | ha-ROH-sha-ya PRAHK-tee-ka!\n"
                 "Say hello one more time, slow and proud. | \u0421\u043a\u0430\u0436\u0438 \u043f\u0440\u0438\u0432\u0435\u0442 \u0435\u0449\u0451 \u0440\u0430\u0437, \u043c\u0435\u0434\u043b\u0435\u043d\u043d\u043e \u0438 \u0433\u043e\u0440\u0434\u043e. | ska-ZHEE pree-VYET yesh-CHOH rahs, MYED-leen-na ee GOR-da.\n"
                 "Which word was easiest? | \u041a\u0430\u043a\u043e\u0435 \u0441\u043b\u043e\u0432\u043e \u0431\u044b\u043b\u043e \u0441\u0430\u043c\u044b\u043c \u043b\u0451\u0433\u043a\u0438\u043c? | ka-KOH-yeh SLOH-va BIH-la SAH-mihm LYOHK-keem?")
     if sess.get("path") == "Language" and sess.get("language"):
         starter = LANGUAGE_STARTERS.get(sess["language"].lower())
         if starter:
-            return starter.format(name=name)
+            return starter
     if sess.get("path") == "STEM":
-        return (f"Good building, {name}. What did you notice just now, "
+        return (f"Good building. What did you notice just now, "
                 "and what is one small change we can test next?")
-    return (f"Good thinking, {name}. We chose {sess.get('path')}. What "
+    return (f"Good thinking. We chose {sess.get('path')}. What "
             "did you notice, and what shall we try next?")
 
 
@@ -1004,29 +850,25 @@ class AnnieService:
         now = self.clock()
         with self.lock:
             sess = self.sessions.get(session_id)
-            memory_name = sess.get("name") if sess else None
             restored = decode_session_state(session_state)
             if restored:
                 # Signed client state wins: Render may route each request
                 # to a different worker with empty in memory sessions.
-                sess = {"stage": restored["stage"], "name": memory_name,
+                sess = {"stage": restored["stage"],
                         "path": restored.get("path"),
                         "language": restored.get("language"),
                         "topic": restored.get("topic"),
                         "started": restored.get("started"),
                         "warned": bool(restored.get("warned")),
-                        "pending_path": restored.get("pending_path"),
-                        "pending_language": restored.get("pending_language"),
                         "pending_translation": (restored.get("pending_translation") if isinstance(restored.get("pending_translation"), str) and len(restored.get("pending_translation")) <= 500 else None),
                         "last": now}
             if sess and now - sess.get("last", now) > IDLE_SECONDS:
                 self.brain.clear(session_id)
                 sess = None
             if sess is None:
-                sess = {"stage": "awaiting_path", "name": None, "path": None,
+                sess = {"stage": "awaiting_path", "path": None,
                         "language": None, "topic": None,
                         "started": None, "last": now, "warned": False,
-                        "pending_path": None, "pending_language": None,
                         "pending_translation": None}
             sess["last"] = now
             self.sessions[session_id] = sess
@@ -1046,20 +888,16 @@ class AnnieService:
 
         if is_greeting(message):
             # Hi/hello resets stale language practice and is never
-            # purchase intent. Preserve a volunteered session-only
-            # name in memory; never prompt for one.
+            # purchase intent or a personal-information prompt.
             self.brain.clear(session_id)
             sess["path"] = None
             sess["language"] = None
             sess["topic"] = None
-            sess["pending_path"] = None
-            sess["pending_language"] = None
             sess["pending_translation"] = None
             sess["started"] = None
             sess["warned"] = False
             sess["stage"] = "awaiting_path"
-            greeting = (f"Hi, {sess['name']}! " if sess.get("name")
-                        else "Hi, I'm Annie Indigo, your STEEL WHEEL guide. ")
+            greeting = "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
             return 200, payload(
                 greeting + CAPABILITIES_ANSWER +
                 " What shall we build today, STEM or Language?",
@@ -1076,9 +914,9 @@ class AnnieService:
             return 200, payload(CAPABILITIES_ANSWER,
                                 buttons=["STEM", "Language"])
 
-        if is_direct_script_input(message) and not parse_name_correction(message):
-            # COPPA/FERPA: bare script is translation input, never a
-            # captured name. Only an explicit name statement sets one.
+        if (is_direct_script_input(message)
+                and not is_personal_name_statement(message)):
+            # Bare script is translation input, never learner identity.
             return 200, payload(self.brain.direct_script_reply(message))
 
         pending_phrase = sess.get("pending_translation")
@@ -1122,7 +960,7 @@ class AnnieService:
             return 200, payload(translated)
 
         if is_purchase_intent(message):
-            # Purchase intent wins before language, switch, name, and
+            # Purchase intent wins before language, switch, and
             # path handling. Always English links, never translation.
             if sess["stage"] == "awaiting_path":
                 return 200, payload(PURCHASE_ANSWER,
@@ -1132,7 +970,7 @@ class AnnieService:
         switch_lang = parse_language_switch(message)
         if switch_lang:
             label = _language_label(switch_lang)
-            # Preserve any volunteered session-only name and timer. From
+            # Preserve only activity state and timer. From
             # awaiting_path this starts Language; active STEM or
             # another language switches deterministically.
             sess["stage"] = "active"
@@ -1142,41 +980,15 @@ class AnnieService:
             if not sess.get("started"):
                 sess["started"] = now
             return 200, payload(
-                _format_optional_name(LANGUAGE_STARTERS[switch_lang], sess.get("name")))
+                LANGUAGE_STARTERS[switch_lang])
 
-        correction = parse_name_correction(message)
-        if correction:
-            # Volunteered only: keep in this in-memory session, never
-            # store it in the token, logs, or counters.
-            had_name = bool(sess.get("name"))
-            sess["name"] = correction
-            pending_path = sess.pop("pending_path", None)
-            pending_language = sess.pop("pending_language", None)
-            if pending_path and sess["stage"] != "active":
-                sess["stage"] = "active"
-                sess["path"] = pending_path
-                sess["started"] = now
-                if pending_language:
-                    sess["language"] = pending_language
-                    lang_key = pending_language.lower()
-                    sess["topic"] = f"{lang_key}_practice"
-                    return 200, payload(_format_optional_name(
-                        LANGUAGE_STARTERS[lang_key], correction))
-                return 200, payload(_format_optional_name(
-                    PATH_REPLIES[pending_path], correction))
-            if (sess.get("language") or "").lower() == "japanese":
-                return 200, payload(_japanese_name_ack(correction))
-            if (sess.get("language") or "").lower() == "russian":
-                return 200, payload(_russian_name_ack(correction))
+        if is_personal_name_statement(message):
+            # Discard the statement entirely. No value is extracted,
+            # echoed, stored in session/history, or sent to the LLM.
             if sess["stage"] == "awaiting_path":
-                ack = (f"Got it, {correction}. Thank you for telling me. "
-                       if had_name else f"Nice to meet you, {correction}. ")
-                return 200, payload(
-                    ack + "What shall we build today, STEM or Language?",
-                    buttons=["STEM", "Language"])
-            return 200, payload(
-                f"Got it, {correction}. Thank you for telling me. "
-                "Let us keep going.")
+                return 200, payload(PERSONAL_INFO_ANSWER,
+                                    buttons=["STEM", "Language"])
+            return 200, payload(PERSONAL_INFO_ANSWER)
 
         if is_california_guard_question(message):
             # Exact locked California guard, deterministic, zero LLM.
@@ -1212,8 +1024,7 @@ class AnnieService:
             sess["language"] = _language_label(lang)
             sess["topic"] = f"{lang}_practice"
             sess["started"] = now
-            return 200, payload(_format_optional_name(
-                LANGUAGE_STARTERS[lang], sess.get("name")))
+            return 200, payload(LANGUAGE_STARTERS[lang])
         if sess["stage"] == "awaiting_path":
             low = message.lower()
             if "stem" in low:
@@ -1221,6 +1032,9 @@ class AnnieService:
             elif "language" in low:
                 path = "Language"
             else:
+                if len(message.split()) == 1:
+                    return 200, payload(random_word_answer(message),
+                                        buttons=["STEM", "Language"])
                 return 200, payload(FALLBACK_ANSWER,
                                     buttons=["STEM", "Language"])
             sess["stage"] = "active"
@@ -1270,20 +1084,20 @@ class AnnieService:
                         else deterministic_continuation(sess, message))
         if just_chose_path:
             # Deterministic: zero LLM spend, no greeting reset possible.
-            reply = {"text": _format_optional_name(PATH_REPLIES[just_chose_path], sess.get("name")), "quick_replies": []}
+            reply = {"text": PATH_REPLIES[just_chose_path], "quick_replies": []}
         elif low.strip(" .,!?") in ("stem", "language"):
             # Repeating the chosen path restates it deterministically.
             # Language with a chosen language restates that starter,
-            # preserving name and language, never an LLM rename.
+            # preserving only activity language.
             repeat_path = "STEM" if low.strip(" .,!?") == "stem" else "Language"
             sess["path"] = repeat_path
             if repeat_path == "Language" and sess.get("language"):
                 lang_key = sess["language"].lower()
-                reply = {"text": _format_optional_name(LANGUAGE_STARTERS[lang_key], sess.get("name")), "quick_replies": []}
+                reply = {"text": LANGUAGE_STARTERS[lang_key], "quick_replies": []}
             else:
                 if repeat_path == "STEM":
                     sess["language"] = None
-                reply = {"text": _format_optional_name(PATH_REPLIES[repeat_path], sess.get("name")), "quick_replies": []}
+                reply = {"text": PATH_REPLIES[repeat_path], "quick_replies": []}
         elif is_california_guard_question(message):
             reply = {"text": CALIFORNIA_GUARD_ANSWER,
                      "quick_replies": [], "exact": True}
@@ -1306,17 +1120,18 @@ class AnnieService:
             lang = low.strip(" .,!?")
             sess["language"] = _language_label(lang)
             sess["topic"] = f"{lang}_practice"
-            reply = {"text": _format_optional_name(LANGUAGE_STARTERS[lang], sess.get("name")), "quick_replies": []}
+            reply = {"text": LANGUAGE_STARTERS[lang], "quick_replies": []}
         elif continuation:
             # Known follow up: deterministic steps, zero LLM spend, so
             # Groq empty or error replies cannot strand the session.
             text_cont, sess["topic"] = continuation
             reply = {"text": text_cont, "quick_replies": []}
         elif len(message.split()) == 1:
-            # Bare unknown word: exact fallback, never captured as a
-            # name and never sent to the LLM. This sits after timer
-            # and cap checks so session limits still win.
-            reply = {"text": FALLBACK_ANSWER, "quick_replies": []}
+            # Bare unknown word: translation/course offer, never
+            # captured as identity and never sent to the LLM. This
+            # sits after timer and cap checks so limits still win.
+            reply = {"text": random_word_answer(message),
+                     "quick_replies": []}
         else:
             lang_note = (f" Chosen language is {sess['language']}, reply "
                          f"in {sess['language']} unless they switch."
@@ -1331,14 +1146,12 @@ class AnnieService:
                               "Pronunciation on every line, and the same native plus "
                               "pronunciation pairing for every other "
                               "language.")
-            name_note = (f"volunteered session name is {sess['name']}, "
-                         if sess.get("name") else "no name collected, ")
-            context = (f"[Session context: {name_note}"
+            context = (f"[Session context: no personal information collected, "
                        f"chosen path is {sess.get('path')}.{lang_note} "
-                       f"Never ask for a name or personal information.] "
+                       f"Never ask for, capture, store, or repeat a learner name or personal information.] "
                        f"{message}")
             reply = self.brain.respond(session_id, context)
-            if _is_name_ask(reply["text"]) or _is_dead_end(reply["text"]):
+            if _is_personal_prompt(reply["text"]) or _is_dead_end(reply["text"]):
                 # LLM drift, empty reply, or provider error fallback on
                 # a fresh worker: never ask for personal information and never
                 # surface a dead end mid session. Continue Socratically.
