@@ -59,6 +59,7 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          is_direct_script_input,
                          AnnieBrain, is_california_guard_question,
                          culture_answer, culture_superpower_answer, CULTURE_CITIES,
+                         kira_award_stamp,
                          CULTURE_COUNTRIES, heart_answer,
                          is_steel_single_word, is_steel_wheel_question)
 from counters import LANES, default_store, parse_access_codes
@@ -589,7 +590,9 @@ def encode_session_state(sess):
                        "culture_last_game", "culture_last_country",
                        "culture_game_offer", "culture_language", "mystery_door", "kindness_quest", "mystery_stamps", "kindness_badge", "mystery_count",
                        "culture_quirk_offer", "city_progress",
-                       "city_badges", "city_pending", "city_last")},
+                       "city_badges", "city_pending", "city_last",
+                       "kira_stamps", "kira_mission",
+                       "kira_mission_count")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -773,6 +776,23 @@ def decode_session_state(token):
             "mystery_count": (
                 max(0, int(data.get("mystery_count")))
                 if isinstance(data.get("mystery_count"),
+                              (int, float)) else 0),
+            "kira_stamps": [
+                code for code in (data.get("kira_stamps") or [])
+                if isinstance(code, str)
+                and re.match(r"^(?:city|language|build|kindness):"
+                             r"[a-z0-9_ -]{1,48}$", code)][:64]
+            if isinstance(data.get("kira_stamps"), list) else [],
+            "kira_mission": (
+                {"city": data["kira_mission"]["city"],
+                 "action": max(0, min(11, int(
+                     data["kira_mission"].get("action", 0))))}
+                if isinstance(data.get("kira_mission"), dict)
+                and data["kira_mission"].get("city")
+                in CULTURE_CITIES else None),
+            "kira_mission_count": (
+                max(0, int(data.get("kira_mission_count")))
+                if isinstance(data.get("kira_mission_count"),
                               (int, float)) else 0),
         }
     except Exception:
@@ -1753,6 +1773,18 @@ def with_language_return(sess, reply, target_language):
     return reply
 
 
+def _language_starter(sess, lang):
+    sess["culture_language"] = None if lang == "english" else lang
+    return LANGUAGE_STARTERS[lang] + kira_award_stamp(
+        sess, "language", lang, language=lang)
+
+
+def _build_stamp(sess, project):
+    return kira_award_stamp(
+        sess, "build", project or "stem",
+        language=sess.get("stem_language"))
+
+
 def deterministic_continuation(sess, message):
     """Known follow ups answered in code, zero LLM spend.
 
@@ -1810,30 +1842,33 @@ def deterministic_continuation(sess, message):
                 return ("Good noticing. " + spec[5],
                         activity_id + "_reflect", ["More choices"])
             if topic == activity_id + "_reflect":
+                stamp = _build_stamp(sess, activity_id)
                 preserve_stem_place(sess)
                 text, buttons = open_stem_menu(
                     sess, intro="You engineered that. How did your feelings change when it worked? Pick another STEM/STEAM build. I shuffled today's choices:")
-                return text, "stem_project_menu", buttons
+                return text + stamp, "stem_project_menu", buttons
         if topic == "paper_airplane" and (prediction or len(low.split()) <= 4):
             return ("Good prediction. Throw it gently once, then "
                     "tell me: did it fly far, loop, or dive? What "
                     "did you notice first?", "paper_airplane_test",
                     ["More choices"])
         if topic == "paper_airplane_test":
+            stamp = _build_stamp(sess, "paper_airplane")
             preserve_stem_place(sess)
             text, buttons = open_stem_menu(
                 sess, intro="Good noticing. What small change made the biggest difference? Pick another STEM/STEAM build. I shuffled today's choices:")
-            return text, "stem_project_menu", buttons
+            return text + stamp, "stem_project_menu", buttons
         if topic == "tower" and (prediction or any(ch.isdigit() for ch in low)
                                  or len(low.split()) <= 4):
             return ("Good prediction. Build one layer at a time, "
                     "count as you go, and tell me your number when "
                     "it first wobbles.", "tower_test", ["More choices"])
         if topic == "tower_test":
+            stamp = _build_stamp(sess, "tower")
             preserve_stem_place(sess)
             text, buttons = open_stem_menu(
                 sess, intro="Good noticing. What small change made the biggest difference? Pick another STEM/STEAM build. I shuffled today's choices:")
-            return text, "stem_project_menu", buttons
+            return text + stamp, "stem_project_menu", buttons
         if prediction and not topic:
             text, buttons = open_stem_menu(sess)
             return text, "stem_project_menu", buttons
@@ -1880,10 +1915,11 @@ def deterministic_continuation(sess, message):
                     "What changes first?", "paper_bridge_retest",
                     ["More choices"])
         if topic == "paper_bridge_reflect":
+            stamp = _build_stamp(sess, "paper_bridge")
             preserve_stem_place(sess)
             text, buttons = open_stem_menu(
                 sess, intro="You engineered that. Pick another STEM/STEAM build. I shuffled today's choices:")
-            return text, "stem_project_menu", buttons
+            return text + stamp, "stem_project_menu", buttons
         if (str(topic or "").startswith("paper_bridge")
                 and topic != "paper_bridge_predict"
                 and any(k in low for k in ("held", "worked", "done",
@@ -2073,6 +2109,9 @@ class AnnieService:
                         "mystery_stamps": restored.get("mystery_stamps") or [],
                         "kindness_badge": bool(restored.get("kindness_badge")),
                         "mystery_count": restored.get("mystery_count") or 0,
+                        "kira_stamps": restored.get("kira_stamps") or [],
+                        "kira_mission": restored.get("kira_mission"),
+                        "kira_mission_count": restored.get("kira_mission_count") or 0,
                         "last": now}
             if (sess and now - sess.get("last", now) > IDLE_SECONDS
                     and not (sess.get("demo_mode") or sess.get("paused")
@@ -2100,7 +2139,7 @@ class AnnieService:
                         "culture_game_offer": None,
                         "culture_quirk_offer": None, "city_progress": {},
                         "city_badges": [], "city_pending": None,
-                        "city_last": None, "culture_language": None, "mystery_door": None, "kindness_quest": None, "mystery_stamps": [], "kindness_badge": False, "mystery_count": 0}
+                        "city_last": None, "culture_language": None, "mystery_door": None, "kindness_quest": None, "mystery_stamps": [], "kindness_badge": False, "mystery_count": 0, "kira_stamps": [], "kira_mission": None, "kira_mission_count": 0}
             sess["last"] = now
             self.sessions[session_id] = sess
 
@@ -2489,7 +2528,7 @@ class AnnieService:
             sess["topic"] = f"{switch_lang}_practice"
             if not sess.get("started"):
                 sess["started"] = now
-            starter = LANGUAGE_STARTERS[switch_lang]
+            starter = _language_starter(sess, switch_lang)
             if saved_bridge and re.match(
                     r"(?:please\s+)?(?:can\s+you\s+)?teach\s+(?:me|us)\b"
                     r"|(?:i\s+want\s+to\s+learn|let'?s\s+learn|learn)\b",
@@ -2559,7 +2598,7 @@ class AnnieService:
             sess["language"] = _language_label(lang)
             sess["topic"] = f"{lang}_practice"
             sess["started"] = now
-            return 200, payload(LANGUAGE_STARTERS[lang])
+            return 200, payload(_language_starter(sess, lang))
         if sess["stage"] == "awaiting_path":
             low = message.lower().strip(" .,!?")
             if re.match(r"^(?:choose\s+)?stem(?:\s+please)?$", low):
@@ -2645,12 +2684,12 @@ class AnnieService:
                 sess["path"] = "Language"
                 sess["language"] = _language_label(lang_key)
                 sess["topic"] = f"{lang_key}_practice"
-                reply = {"text": LANGUAGE_STARTERS[lang_key],
+                reply = {"text": _language_starter(sess, lang_key),
                          "quick_replies": []}
             elif repeat_path == "Language" and sess.get("language"):
                 sess["path"] = repeat_path
                 lang_key = sess["language"].lower()
-                reply = {"text": LANGUAGE_STARTERS[lang_key], "quick_replies": []}
+                reply = {"text": _language_starter(sess, lang_key), "quick_replies": []}
             elif repeat_path == "STEM":
                 sess["path"] = repeat_path
                 preserve_stem_place(sess)
@@ -2718,7 +2757,7 @@ class AnnieService:
             sess["path"] = "Language"
             sess["language"] = _language_label(lang)
             sess["topic"] = f"{lang}_practice"
-            reply = {"text": LANGUAGE_STARTERS[lang],
+            reply = {"text": _language_starter(sess, lang),
                      "quick_replies": []}
         elif continuation:
             # Known follow up: deterministic steps, zero LLM spend, so
@@ -3026,6 +3065,8 @@ class AnnieService:
         return status, payload
 
 
+STAMP_GRID_PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8">\n<title>Wonderland Passport Kira Stamp Grid</title>\n<style>body{font-family:system-ui;margin:24px;color:#241b4d;text-align:center}h1{color:#3b2a8f;margin-bottom:4px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:680px;margin:20px auto}.cell{aspect-ratio:1;border:3px solid #3b2a8f;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:56px;color:#d9d2ff;box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 6px #f2b705}.legend{font-weight:700}button{font:inherit;font-weight:800;padding:10px 22px;border:0;border-radius:999px;background:#5b3df5;color:#fff}@media print{button{display:none}}</style></head>\n<body><h1>Wonderland Passport</h1><h2>Kira Stamp Grid</h2>\n<p><strong>STAMP TIME!! Kira has the ink! Stomp!</strong></p>\n<p>Icons only. No names. Color or stamp each square you earn.</p>\n<p class="legend">&#9733; city &nbsp; &#9679; language &nbsp; &#9650; build &nbsp; &#9829; kindness</p>\n<div class="grid" aria-label="Printable stamp grid, four by four, icons only, no names">\n<div class="cell">&#9733;</div><div class="cell">&#9679;</div><div class="cell">&#9650;</div><div class="cell">&#9829;</div>\n<div class="cell">&#9733;</div><div class="cell">&#9679;</div><div class="cell">&#9650;</div><div class="cell">&#9829;</div>\n<div class="cell">&#9733;</div><div class="cell">&#9679;</div><div class="cell">&#9650;</div><div class="cell">&#9829;</div>\n<div class="cell">&#9733;</div><div class="cell">&#9679;</div><div class="cell">&#9650;</div><div class="cell">&#9829;</div>\n</div>\n<p>After every city, Kira gives a kindness mission. Tell Annie it is done for a Kindness Stamp.</p>\n<button onclick="window.print()">Print stamp grid</button>\n</body></html>\n'
+
 def create_app(service=None, transcribe_fn=None, synthesize_fn=None):
     app = Flask(__name__)
     svc = service or AnnieService()
@@ -3059,6 +3100,13 @@ def create_app(service=None, transcribe_fn=None, synthesize_fn=None):
             "media-src blob: data:; base-uri 'none'; form-action 'self'")
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    @app.get("/stamp-grid")
+    def stamp_grid_page():
+        response = Response(STAMP_GRID_PAGE, mimetype="text/html")
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
     @app.get("/health")

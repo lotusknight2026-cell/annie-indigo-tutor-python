@@ -1747,6 +1747,8 @@ def _culture_answer_english(text, state=None):
             # and CREATE still earn the city badge, so no instant
             # country badge and Dakar never earns a wrong badge.
             _city_mark(state, key, "visit")
+            answer += kira_award_stamp(state, "city", key)
+            answer += kira_kindness_mission(state, key)
             state["city_last"] = key
             entry = _city_entry(state, key)
             answer += "\n" + _city_progress_line(state, key)
@@ -1984,6 +1986,7 @@ def ensure_culture_state(state):
         {"turn": max(1, min(3, int(quest.get("turn", 1))))}
         if isinstance(quest, dict) else None)
     state["kindness_badge"] = bool(state.get("kindness_badge"))
+    _kira_clean_state(state)
     try:
         state["mystery_count"] = max(0, int(state.get("mystery_count") or 0))
     except (TypeError, ValueError):
@@ -2071,7 +2074,8 @@ def _culture_progress(state, country, amount=1):
         state["culture_badges"].append(country)
         return (f"You earned the {_culture_badge_name(country)}!! "
                 "That badge lives in this chat only, because I do "
-                "not remember kids between chats.")
+                "not remember kids between chats."
+                + kira_award_stamp(state, "city", country))
     return ""
 
 
@@ -2179,6 +2183,7 @@ def _culture_time_machine_answer(low, state):
         "and school, buses, phones, and snacks can look more "
         f"modern. {everyday} "
         "What changed most, the food, school, or getting around?")
+    text += kira_award_stamp(state, "build", country)
     if badge:
         text += "\n" + badge
     text += _culture_game_offer(state, country)
@@ -3069,12 +3074,16 @@ def _city_badge_finish(state, city):
                if key != city][:2]
     buttons = [f"{CULTURE_CITIES[key][0]} explorer" for key in choices]
     buttons.append("My badges")
+    buttons.append("Kindness mission done")
     lead = (f"Your {_city_badge_name(city)} already shines in this chat!!"
             if already else
             f"{display.upper()} EXPLORER BADGE UNLOCKED!!")
+    stamp = kira_award_stamp(state, "city", city)
+    mission = kira_kindness_mission(state, city)
     return (f"{lead} YOU DID IT!! You are the main character of this adventure, and now you are a {display} Explorer! "
             f"You learned {spec['learned']}, built {spec['created']}, "
-            f"and said {spec['hello_word']}! Next city?", buttons)
+            f"and said {spec['hello_word']}! Next city?"
+            + stamp + mission, buttons)
 
 
 def _city_mark(state, city, stage):
@@ -3105,14 +3114,18 @@ def _city_visit_answer(city, state):
     state["city_last"] = city
     state["culture_last_country"] = spec["country"] if spec["country"] in CULTURE_COUNTRIES else None
     lines.append(_city_progress_line(state, city))
+    stamp = kira_award_stamp(state, "city", city)
+    if stamp:
+        lines.append(stamp.strip())
+    lines.append(kira_kindness_mission(state, city).strip())
     if not entry["play"]:
         state["city_pending"] = {"city": city, "stage": "play_offer", "turn": 1}
         lines.append(f"Next, PLAY {spec['play_name']}. Want to play a game about it?")
-        return "\n".join(lines), [f"Play {display} game", "My badges", "New city"]
+        return "\n".join(lines), [f"Play {display} game", "Kindness mission done", "My badges", "New city"]
     if not entry["create"]:
         state["city_pending"] = {"city": city, "stage": "create_offer", "turn": 1}
         lines.append(f"Next, CREATE your {spec['create_name']}. Ready to create?")
-        return "\n".join(lines), [f"Create {display} STEM", "My badges", "New city"]
+        return "\n".join(lines), [f"Create {display} STEM", "Kindness mission done", "My badges", "New city"]
     return _city_badge_finish(state, city)
 
 
@@ -3388,7 +3401,7 @@ def _culture_superpower_answer_english(text, state):
 # Stamps live in this chat only, activity state only, never
 # personal information and never remembered between chats.
 PASSPORT_BUTTONS = ["Mystery Door", "Kindness Quest",
-                    "Culture badge", "My passport"]
+                    "Stamp grid", "My passport"]
 _KINDNESS_STEPS = (
     "Kindness Quest step 1 of 3: pretend to wave and say "
     "kind hello words out loud. Say done when you finish.",
@@ -3398,6 +3411,138 @@ _KINDNESS_STEPS = (
     "Kindness Quest step 3 of 3: pretend to thank a helper "
     "with a smile and kind words. Say done when you finish.",
 )
+
+
+# Kira, the stamp keeper. Original Wonderland character only.
+# When a kid learns a city, a language, a build, or kindness,
+# Kira stamps the Wonderland Passport: STAMP TIME, a printable
+# 4 by 4 icon grid with no names, just icons. After every city,
+# Kira gives one respect mission; telling Annie it is done earns
+# the Kindness Stamp. Stamps and missions are activity state in
+# this chat only. No personal information, ever.
+KIRA_STAMP_ICONS = {"city": "\u2605", "language": "\u25cf",
+                    "build": "\u25b2", "kindness": "\u2665"}
+KIRA_RESPECT_ACTIONS = (
+    "hold a door open for someone",
+    "say thank you to a helper",
+    "listen while someone finishes talking",
+    "invite someone to join a game",
+    "tidy one shared space",
+    "say one kind true thing about someone work",
+    "wait for your turn with patience",
+    "greet someone with a smile and kind words",
+    "share building materials fairly",
+    "help carry something light for someone",
+    "make room for someone to sit",
+    "ask before borrowing, then say thank you",
+)
+_KIRA_CODE_RE = re.compile(
+    r"^(?:city|language|build|kindness):[a-z0-9_ -]{1,48}$")
+
+
+def _kira_clean_state(state):
+    stamps = state.get("kira_stamps")
+    clean = []
+    if isinstance(stamps, list):
+        for code in stamps:
+            if isinstance(code, str) and _KIRA_CODE_RE.match(code) \
+                    and code not in clean:
+                clean.append(code)
+    state["kira_stamps"] = clean[:64]
+    mission = state.get("kira_mission")
+    if isinstance(mission, dict) and \
+            mission.get("city") in CULTURE_CITIES and \
+            isinstance(mission.get("action"), int) and \
+            0 <= mission["action"] < len(KIRA_RESPECT_ACTIONS):
+        state["kira_mission"] = {
+            "city": mission["city"], "action": mission["action"]}
+    else:
+        state["kira_mission"] = None
+    try:
+        state["kira_mission_count"] = max(
+            0, int(state.get("kira_mission_count") or 0))
+    except (TypeError, ValueError):
+        state["kira_mission_count"] = 0
+    return state
+
+
+def kira_stamp_grid(state):
+    """Printable 4 by 4 icon grid. No names, just icons."""
+    _kira_clean_state(state)
+    stamps = state["kira_stamps"][-16:]
+    cells = [KIRA_STAMP_ICONS[code.split(":", 1)[0]]
+             for code in stamps]
+    cells += ["\u25a1"] * (16 - len(cells))
+    rows = [" ".join(cells[i:i + 4]) for i in range(0, 16, 4)]
+    return ("Printable stamp grid, 4 by 4, icons only, no names:\n"
+            + "\n".join(rows)
+            + "\n\u2605 city  \u25cf language  \u25b2 build  "
+              "\u2665 kindness")
+
+
+def kira_award_stamp(state, category, key, language=None):
+    """STAMP TIME line plus grid, only for a newly earned stamp."""
+    if not isinstance(state, dict) or \
+            category not in KIRA_STAMP_ICONS:
+        return ""
+    ensure_culture_state(state)
+    code = f"{category}:{key}"
+    if code in state["kira_stamps"]:
+        return ""
+    state["kira_stamps"].append(code)
+    line = ("STAMP TIME!! Kira has the ink! *stomp* "
+            f"You earned a {category} stamp.")
+    lang = _culture_language_key(language) if language else None
+    if lang and lang != "english":
+        try:
+            line = _culture_language_line(lang, "stamp_time") \
+                + "\n" + line
+        except Exception:
+            pass
+    return "\n" + line + "\n" + kira_stamp_grid(state)
+
+
+def kira_kindness_mission(state, city):
+    """Respect mission after every city, mirrored by caller."""
+    if not isinstance(state, dict) or city not in CULTURE_CITIES:
+        return ""
+    ensure_culture_state(state)
+    pending = state.get("kira_mission")
+    if pending and pending.get("city") == city:
+        action = KIRA_RESPECT_ACTIONS[pending["action"]]
+    else:
+        count = state["kira_mission_count"]
+        action_index = (count + sum(ord(c) for c in city)) % \
+            len(KIRA_RESPECT_ACTIONS)
+        state["kira_mission"] = {
+            "city": city, "action": action_index}
+        state["kira_mission_count"] = count + 1
+        action = KIRA_RESPECT_ACTIONS[action_index]
+    return (f"\nAnnie learned something. Kira has a mission! "
+            f"Can you {action} today? Come tell us for a "
+            "Kindness Stamp! Say: kindness mission done.")
+
+
+def _kira_mission_done(state):
+    ensure_culture_state(state)
+    mission = state.get("kira_mission")
+    if not mission:
+        return ("Kira is ready with her ink! Explore a city "
+                "first, then Kira will give you a kindness "
+                "mission.", list(PASSPORT_BUTTONS))
+    city = mission["city"]
+    state["kira_mission"] = None
+    stamp = kira_award_stamp(state, "kindness", city)
+    display = CULTURE_CITIES[city][0]
+    if stamp:
+        text = (f"YOU GOT IT!! Kindness mission complete after "
+                f"{display}. Kira stamps your Wonderland "
+                "Passport." + stamp)
+    else:
+        text = (f"YOU GOT IT!! Kindness mission complete after "
+                f"{display}. That Kindness Stamp already shines "
+                "in this chat.\n" + kira_stamp_grid(state))
+    return text, list(PASSPORT_BUTTONS)
 
 
 def _passport_stamp_names(state):
@@ -3421,13 +3566,15 @@ def _passport_answer(state):
                  if len(names) > 4 else "")
         return (f"Wonderland Passport: your stamps from today "
                 f"in this chat are {shown}{extra}. Every stamp "
-                "celebrates you, the main character. Open a "
-                "Mystery Door or start a Kindness Quest?",
+                "celebrates you, the main character. Kira keeps "
+                "the ink ready.\n" + kira_stamp_grid(state) +
+                "\nOpen a Mystery Door or start a Kindness Quest?",
                 list(PASSPORT_BUTTONS))
     return ("Wonderland Passport: no stamps yet in this chat. "
-            "Earn a Culture Explorer Badge, solve a Mystery "
-            "Door, or finish a Kindness Quest to earn your "
-            "first stamp. Which adventure first?",
+            "Kira has the ink ready. Learn a city, a language, "
+            "a build, or kindness to earn your first stamp.\n"
+            + kira_stamp_grid(state) +
+            "\nWhich adventure first?",
             list(PASSPORT_BUTTONS))
 
 
@@ -3489,6 +3636,10 @@ def _mystery_door_response(low, state):
                  f"{display} Mystery Door Stamp in this chat."]
         if hello:
             lines.append(hello)
+        stamp = kira_award_stamp(state, "city", city)
+        if stamp:
+            lines.append(stamp.strip())
+        lines.append(kira_kindness_mission(state, city).strip())
         lines.append("Play again or new country?")
         return "\n".join(lines), list(PASSPORT_BUTTONS)
     turn = int(door.get("turn", 1))
@@ -3529,12 +3680,14 @@ def _kindness_quest_response(low, state):
     if turn >= 3:
         state["kindness_quest"] = None
         state["kindness_badge"] = True
+        stamp = kira_award_stamp(state, "kindness", "quest")
         return ("YOU GOT IT!! Kindness Quest complete. "
                 "Explorer Badge unlocked, and your Wonderland "
                 "Passport earns the Kindness Quest Stamp in "
                 "this chat. You are the main character, and "
-                "kindness travels everywhere. Play again or "
-                "new country?", list(PASSPORT_BUTTONS))
+                "kindness travels everywhere." + stamp +
+                "\nPlay again or new country?",
+                list(PASSPORT_BUTTONS))
     state["kindness_quest"] = {"turn": turn + 1}
     return (_KINDNESS_STEPS[turn],
             ["Done", "My passport", "Mystery Door"])
@@ -3542,6 +3695,19 @@ def _kindness_quest_response(low, state):
 
 def _passport_superpower_answer(low, state):
     ensure_culture_state(state)
+    if re.search(r"\b(?:kindness mission done|mission done|"
+                 r"kira mission done|i did the kindness mission|"
+                 r"kindness stamp)\b", low):
+        return _kira_mission_done(state)
+    if re.search(r"\b(?:stamp grid|printable stamp|"
+                 r"kira stamp|stamp keeper|kira)\b", low):
+        return ("Kira is the stamp keeper. STAMP TIME when you "
+                "learn a city, a language, a build, or "
+                "kindness. Kira has the ink! *stomp*\n"
+                + kira_stamp_grid(state) +
+                "\nPrint this page or copy the grid. No names, "
+                "just icons. Which adventure earns the next "
+                "stamp?", list(PASSPORT_BUTTONS))
     if re.search(r"\b(?:wonderland passport|my passport|"
                  r"passport stamps?|show (?:me )?(?:my )?"
                  r"stamps?)\b", low):
@@ -4800,330 +4966,671 @@ CULTURE_LANGUAGE_LINES = {'english': {'intro': ('Great question! Let us explore 
 # No code switching in the framing, professional language only.
 
 PASSPORT_LANGUAGE_LINES = {'arabic': {'kindness': ('مهمة اللطف: ثلاثة أفعال لطيفة، ثم احتفل.',
-                         'mu HIM mat al LUTF: tha LAA tha af AAL la '
-                         'TEE fa, thum ma ih TA fil'),
+                         'mu HIM mat al LUTF: tha LAA tha af AAL la TEE fa, thum ma ih '
+                         'TA fil'),
+            'kindness_mission': ('تعلمت آني شيئا. لدى كيرا مهمة! قم بعمل احترام واحد '
+                                 'اليوم، ثم عد وأخبرنا لتحصل على ختم اللطف.',
+                                 'ta-AL-la-mat AA-nee SHAY-an. la-DA KEE-ra mu-HIM-ma! '
+                                 'QUM bi-A-mal ihti-RAAM WAA-hid al-YAWM, THUM-ma UD '
+                                 'wa-akh-BIR-na li-TAH-sal A-la KHATM al-LUTF.'),
             'mystery': ('باب الغموض: ثلاثة أدلة، ثم خمن المكان.',
-                        'baab al ghu MOOD: tha LAA tha a DIL la, thum '
-                        'ma KHAM min al ma KAAN'),
-            'passport': ('جواز سفر بلاد العجائب: طوابعك من اليوم في '
-                         'هذه المحادثة.',
-                         'ja WAAZ sa FAR bi LAAD al a JAA ib: ta WAA '
-                         'bi uk min al YOWM fee HAA thi hi al mu HAA '
-                         'da tha')},
- 'bahasa indonesia': {'kindness': ('Misi Kebaikan: tiga tindakan baik, '
-                                   'lalu rayakan.',
-                                   'MEE see ke BAI kan: TEE ga tin DA '
-                                   'kan BAIK, LA loo ra YA kan'),
-                      'mystery': ('Pintu Misteri: tiga petunjuk, lalu '
-                                  'tebak tempatnya.',
-                                  'PEEN too mees TE ree: TEE ga pe TUN '
-                                  'juk, LA loo TE bak tem PAT nya'),
-                      'passport': ('Paspor Wonderland: stempelmu hari '
-                                   'ini di obrolan ini.',
-                                   'PAS por WON der land: STEM pel moo '
-                                   'HA ree EE nee dee ob RO lan EE '
-                                   'nee')},
- 'bengali': {'kindness': ('দয়ার অভিযান: তিনটি দয়ালু কাজ, তারপর '
-                          'উদযাপন করো.',
-                          'doyaar obhijaan: tinti doyaalu kaaj, '
-                          'taarpor udjaapon koro.'),
-             'mystery': ('রহস্যের দরজা: তিনটি সূত্র, তারপর জায়গাটি '
-                         'অনুমান করো.',
-                         'rohoshyer dorjaa: tinti sootro, taarpor '
-                         'jaaygaati onumaan koro.'),
-             'passport': ('বিস্ময়লোকের পাসপোর্ট: এই কথোপকথনে আজকের '
-                          'তোমার ছাপ.',
-                          'bishmoy loker paasport: ei kothopokothone '
-                          'aajker tomaar chhaap.')},
- 'english': {'kindness': ('Kindness Quest: three kind actions, then '
-                          'celebrate.',
-                          'Kindness Quest: three kind actions, then '
-                          'celebrate.'),
-             'mystery': ('Mystery Door: three clues, then guess the '
-                         'place.',
-                         'Mystery Door: three clues, then guess the '
-                         'place.'),
-             'passport': ('Wonderland Passport: your stamps from today '
-                          'in this chat.',
-                          'Wonderland Passport: your stamps from today '
-                          'in this chat.')},
- 'french': {'kindness': ('Mission Gentillesse : trois actions '
-                         'gentilles, puis célébrez.',
-                         'mee see ON zhahn tee YES: trwa ak see ON '
-                         'zhahn TEE, pwee seh leh BREH'),
-            'mystery': ('Porte Mystère : trois indices, puis devinez '
-                        'le lieu.',
-                        'port mees TEHR: trwa an DEES, pwee duh vee '
-                        'NEH luh lee UH'),
-            'passport': ('Passeport de Wonderland : vos tampons du '
-                         'jour dans cette conversation.',
-                         'pass POR duh WON der land: voh tahm PON du '
-                         'zhoor dahn set kon ver sah see ON')},
- 'german': {'kindness': ('Freundlichkeitsmission: drei freundliche '
-                         'Taten, dann feiern wir.',
-                         'FROYNT likh kyts mi SYOHN: dry FROYNT likh '
-                         'eh TAH ten, dahn FY ern veer'),
-            'mystery': ('Geheimnistür: drei Hinweise, dann rate den '
-                        'Ort.',
-                        'geh HYM nis tuer: dry HIN vy zeh, dahn RAH '
-                        'teh den Ort'),
-            'passport': ('Wonderland Reisepass: deine Stempel von '
-                         'heute in diesem Chat.',
-                         'Wonderland RY zeh pahs: DY neh SHTEM pel fon '
-                         'HOY teh in DEE zem Chat')},
- 'gujarati': {'kindness': ('દયા મિશન: ત્રણ દયાળુ ક્રિયાઓ, પછી ઉજવણી '
-                           'કરો.',
-                           'daya mishan: tran dayaalu kriyaao, pachhi '
-                           'ujavani karo'),
-              'mystery': ('રહસ્ય દ્વાર: ત્રણ સંકેતો, પછી સ્થળ અનુમાન '
-                          'કરો.',
-                          'rahasya dwaar: tran sanketo, pachhi sthal '
-                          'anumaan karo'),
-              'passport': ('વન્ડરલેન્ડ પાસપોર્ટ: આજે આ વાતચીતમાં તમારી '
-                           'મહોરો.',
-                           'Wonderland passport: aaje aa vaat cheet '
-                           'maan tamaari mahoro')},
+                        'baab al ghu MOOD: tha LAA tha a DIL la, thum ma KHAM min al '
+                        'ma KAAN'),
+            'passport': ('جواز سفر بلاد العجائب: طوابعك من اليوم في هذه المحادثة.',
+                         'ja WAAZ sa FAR bi LAAD al a JAA ib: ta WAA bi uk min al YOWM '
+                         'fee HAA thi hi al mu HAA da tha'),
+            'stamp_grid': ('شبكة ختم قابلة للطباعة: أربعة في أربعة، أيقونات فقط، بدون '
+                           'أسماء.',
+                           'SHA-ba-kat KHATM QAA-bi-la lil-ti-BAA-a: AR-ba-a fee '
+                           'AR-ba-a, ay-qoo-NAAT FA-qat, bi-DOON as-MAA.'),
+            'stamp_time': ('وقت الختم!! كيرا لديها الحبر! ادعس بقدمك! لقد كسبت ختما.',
+                           'WAQT al-KHAT-am!! KEE-ra la-DAY-ha al-HIBR! ID-as '
+                           'bi-QA-da-mik! la-QAD ka-SAB-ta KHAT-man.')},
+ 'bahasa indonesia': {'kindness': ('Misi Kebaikan: tiga tindakan baik, lalu rayakan.',
+                                   'MEE see ke BAI kan: TEE ga tin DA kan BAIK, LA loo '
+                                   'ra YA kan'),
+                      'kindness_mission': ('Annie belajar sesuatu. Kira punya misi! '
+                                           'Lakukan satu tindakan hormat hari ini, '
+                                           'lalu kembali dan beri tahu kami untuk '
+                                           'mendapatkan Stempel Kebaikan.',
+                                           'AA-nee be-LA-jar se-su-A-tu. KEE-ra PUN-ya '
+                                           'MEE-si! la-KU-kan SA-tu tin-DA-kan HOR-mat '
+                                           'HA-ri EE-ni, LA-lu kem-BA-li dan be-REE '
+                                           'TA-hu KA-mi un-TUK men-DA-pat-kan STEM-pel '
+                                           'ke-bai-KAN.'),
+                      'mystery': ('Pintu Misteri: tiga petunjuk, lalu tebak tempatnya.',
+                                  'PEEN too mees TE ree: TEE ga pe TUN juk, LA loo TE '
+                                  'bak tem PAT nya'),
+                      'passport': ('Paspor Wonderland: stempelmu hari ini di obrolan '
+                                   'ini.',
+                                   'PAS por WON der land: STEM pel moo HA ree EE nee '
+                                   'dee ob RO lan EE nee'),
+                      'stamp_grid': ('Kisi stempel yang dapat dicetak: empat kali '
+                                     'empat, hanya ikon, tanpa nama.',
+                                     'KEE-si STEM-pel yang DA-pat di-CHE-tak: em-PAT '
+                                     'KA-li em-PAT, HA-nya EE-kon, TAN-pa NA-ma.'),
+                      'stamp_time': ('Waktunya stempel!! Kira punya tintanya! '
+                                     'Hentakkan kaki! Kamu mendapat stempel.',
+                                     'WAK-tu-nya STEM-pel!! KEE-ra PUN-ya tin-TA-nya! '
+                                     'hen-TAK-kan KA-ki! KA-mu men-DA-pat STEM-pel.')},
+ 'bengali': {'kindness': ('দয়ার অভিযান: তিনটি দয়ালু কাজ, তারপর উদযাপন করো.',
+                          'doyaar obhijaan: tinti doyaalu kaaj, taarpor udjaapon '
+                          'koro.'),
+             'kindness_mission': ('অ্যানি কিছু শিখেছে। কিরার একটি মিশন আছে! আজ '
+                                  'সম্মানের একটি কাজ করুন, তারপর এসে আমাদের বলুন এবং '
+                                  'দয়ার স্ট্যাম্প পান।',
+                                  'AE-nee KEE-choo SHEE-kheh-cheh. KEE-rahr EK-tee '
+                                  'MEE-shon AH-cheh! AHJ shom-MAH-ner EK-tee KAHJ '
+                                  'KOO-roon, TAHR-por EH-sheh AH-mah-der BOH-loon '
+                                  'eh-BOHNG DOH-yahr STYAAMP PAHN.'),
+             'mystery': ('রহস্যের দরজা: তিনটি সূত্র, তারপর জায়গাটি অনুমান করো.',
+                         'rohoshyer dorjaa: tinti sootro, taarpor jaaygaati onumaan '
+                         'koro.'),
+             'passport': ('বিস্ময়লোকের পাসপোর্ট: এই কথোপকথনে আজকের তোমার ছাপ.',
+                          'bishmoy loker paasport: ei kothopokothone aajker tomaar '
+                          'chhaap.'),
+             'stamp_grid': ('ছাপানোর মতো স্ট্যাম্প গ্রিড: চার গুণ চার, শুধু আইকন, কোনো '
+                            'নাম নয়।',
+                            'chhah-PAH-nohr MOH-toh STYAAMP GRID: CHAHR GOON CHAHR, '
+                            'SHOO-dhoo AH-ee-kon, KOH-noh NAHM NOY.'),
+             'stamp_time': ('স্ট্যাম্পের সময়!! কিরার কাছে কালি আছে! পা ঠুকুন! আপনি '
+                            'একটি স্ট্যাম্প পেয়েছেন।',
+                            'STYAAMP-er shoh-MOY!! KEE-rahr KAH-cheh KAH-lee AH-cheh! '
+                            'PAA THOO-koon! AH-pee-nee EK-tee STYAAMP PEH-yeh-chen.')},
+ 'english': {'kindness': ('Kindness Quest: three kind actions, then celebrate.',
+                          'Kindness Quest: three kind actions, then celebrate.'),
+             'kindness_mission': ('Annie learned something. Kira has a mission! Do one '
+                                  'respect action today, then come tell us for a '
+                                  'Kindness Stamp.',
+                                  'AA-nee LERND SUM-thing. KEE-ra HAZ uh MISH-un! DOO '
+                                  'WUN ri-SPEKT AK-shun tu-DAY, THEN KUM TEL US FOR uh '
+                                  'KYND-nis STAMP.'),
+             'mystery': ('Mystery Door: three clues, then guess the place.',
+                         'Mystery Door: three clues, then guess the place.'),
+             'passport': ('Wonderland Passport: your stamps from today in this chat.',
+                          'Wonderland Passport: your stamps from today in this chat.'),
+             'stamp_grid': ('Printable stamp grid: four by four, icons only, no names.',
+                            'PRIN-tuh-bul STAMP GRID: FOR BY FOR, EYE-konz OHN-lee, '
+                            'NOH NAYMZ.'),
+             'stamp_time': ('STAMP TIME!! Kira has the ink! Stomp! You earned a stamp.',
+                            'STAMP TIME!! KEE-ra HAZ thee INK! STOMP! YOO ERND uh '
+                            'STAMP.')},
+ 'french': {'kindness': ('Mission Gentillesse : trois actions gentilles, puis '
+                         'célébrez.',
+                         'mee see ON zhahn tee YES: trwa ak see ON zhahn TEE, pwee seh '
+                         'leh BREH'),
+            'kindness_mission': ('Annie a appris quelque chose. Kira a une mission! '
+                                 "Fais une action respectueuse aujourd'hui, puis "
+                                 'reviens nous le dire pour gagner un Tampon de '
+                                 'Gentillesse.',
+                                 'AH-nee ah ah-PREE kel-kuh SHOHZ. KEE-ra ah oon '
+                                 'mee-see-OHN! FEH oon ak-see-OHN reh-spek-too-UHZ '
+                                 'oh-zhoor-DWEE, pwee ruh-VYEHN noo luh DEER poor '
+                                 'gah-NYEH uhn tahm-POHN duh zhahn-tee-YESS.'),
+            'mystery': ('Porte Mystère : trois indices, puis devinez le lieu.',
+                        'port mees TEHR: trwa an DEES, pwee duh vee NEH luh lee UH'),
+            'passport': ('Passeport de Wonderland : vos tampons du jour dans cette '
+                         'conversation.',
+                         'pass POR duh WON der land: voh tahm PON du zhoor dahn set '
+                         'kon ver sah see ON'),
+            'stamp_grid': ('Grille de tampons à imprimer: quatre par quatre, icônes '
+                           'seulement, sans noms.',
+                           'GREE-yuh duh tahm-POHN ah eem-pree-MEH: KAH-truh par '
+                           'KAH-truh, ee-KOHN suhl-MAHN, sahn NOHN.'),
+            'stamp_time': ("C'EST L'HEURE DU TAMPON! Kira a l'encre! Tape du pied! Tu "
+                           'as gagné un tampon.',
+                           'seh LUHR doo tahm-POHN! KEE-ra ah LAHN-kruh! TAP doo PYEH! '
+                           'too ah gah-NYEH uhn tahm-POHN.')},
+ 'german': {'kindness': ('Freundlichkeitsmission: drei freundliche Taten, dann feiern '
+                         'wir.',
+                         'FROYNT likh kyts mi SYOHN: dry FROYNT likh eh TAH ten, dahn '
+                         'FY ern veer'),
+            'kindness_mission': ('Annie hat etwas gelernt. Kira hat eine Mission! '
+                                 'Mache heute eine respektvolle Tat, dann komm zurück '
+                                 'und erzähle es uns für einen Freundlichkeitsstempel.',
+                                 'AH-nee haht ET-vahs geh-LERNT. KEE-rah haht EYE-neh '
+                                 'mee-see-OHN! MAH-kheh HOY-teh EYE-neh '
+                                 'reh-SPEKT-fol-leh TAHT, dahn kom tsoo-RUEK oont '
+                                 'er-TSEH-leh es oons fuer EYE-nen FROYN '
+                                 'Tlikh-kyts-shtem-pel.'),
+            'mystery': ('Geheimnistür: drei Hinweise, dann rate den Ort.',
+                        'geh HYM nis tuer: dry HIN vy zeh, dahn RAH teh den Ort'),
+            'passport': ('Wonderland Reisepass: deine Stempel von heute in diesem '
+                         'Chat.',
+                         'Wonderland RY zeh pahs: DY neh SHTEM pel fon HOY teh in DEE '
+                         'zem Chat'),
+            'stamp_grid': ('Druckbares Stempelraster: vier mal vier, nur Symbole, '
+                           'keine Namen.',
+                           'DROOK-bah-res SHTEM-pel-rah-ster: FEER mahl FEER, noor '
+                           'zim-BOH-leh, KY-neh NAH-men.'),
+            'stamp_time': ('Stempelzeit!! Kira hat die Tinte! Stampfe mit dem Fuß! Du '
+                           'hast einen Stempel verdient.',
+                           'SHTEM-pel-tsyt!! KEE-rah haht dee TEEN-teh! SHTAHM-pfeh '
+                           'mit dem FOOS! doo hahst EYE-nen SHTEM-pel fer-DEENT.')},
+ 'gujarati': {'kindness': ('દયા મિશન: ત્રણ દયાળુ ક્રિયાઓ, પછી ઉજવણી કરો.',
+                           'daya mishan: tran dayaalu kriyaao, pachhi ujavani karo'),
+              'kindness_mission': ('એની કંઈક શીખી. કિરા પાસે એક મિશન છે! આજે સન્માનનું '
+                                   'એક કાર્ય કરો, પછી આવીને અમને કહો અને દયાનો સ્ટેમ્પ '
+                                   'મેળવો.',
+                                   'AY-nee KUN-ee-k SHEE-khee. KEE-raa PAA-say EK '
+                                   'MEE-shun CHHAY! AA-jay sum-MAA-noon EK KAAR-yah '
+                                   'kuh-ROH, puh-CHHEE AA-vee-nay AHM-nay kuh-HOH '
+                                   'AH-nay DUH-yaa-noh STEMP MAYL-voh.'),
+              'mystery': ('રહસ્ય દ્વાર: ત્રણ સંકેતો, પછી સ્થળ અનુમાન કરો.',
+                          'rahasya dwaar: tran sanketo, pachhi sthal anumaan karo'),
+              'passport': ('વન્ડરલેન્ડ પાસપોર્ટ: આજે આ વાતચીતમાં તમારી મહોરો.',
+                           'Wonderland passport: aaje aa vaat cheet maan tamaari '
+                           'mahoro'),
+              'stamp_grid': ('છાપી શકાય તેવું સ્ટેમ્પ ગ્રિડ: ચાર ગુણ્યા ચાર, ફક્ત '
+                             'ચિહ્નો, નામો નથી.',
+                             'CHHAA-pee shuh-KAAY TAY-voon STEMP GRID: CHAAR GOON-yaa '
+                             'CHAAR, FUKT CHEE-hnoh, NAA-moh NUH-thee.'),
+              'stamp_time': ('સ્ટેમ્પનો સમય!! કિરા પાસે શાહી છે! પગ પછાડો! તમને એક '
+                             'સ્ટેમ્પ મળ્યો.',
+                             'STEMP-noh suh-MAY!! KEE-raa PAA-say SHAA-hee CHHAY! PUHG '
+                             'puh-CHHAA-doh! tuhm-NAY EK STEMP MUHL-yoh.')},
  'hindi': {'kindness': ('दया का मिशन: तीन दयालु काम, फिर खुशी मनाइए।',
-                        'du YAA kaa MI shun: teen du YAA lu kaam, phir '
-                        'KHU shee mu NAA i ye'),
-           'mystery': ('रहस्य का दरवाज़ा: तीन संकेत, फिर जगह का अनुमान '
-                       'लगाइए।',
-                       'ruh HUS yuh kaa dur WAA zaa: teen sun KET, '
-                       'phir JUG huh kaa a nu MAAN lu GAA i ye'),
-           'passport': ('वंडरलैंड पासपोर्ट: आज इस चैट में आपके '
-                        'स्टैम्प।',
-                        'WUN der land PAAS port: aaj is chat mein AAP '
-                        'ke stamp')},
- 'italian': {'kindness': ('Missione Gentilezza: tre azioni gentili, '
-                          'poi festeggiamo.',
-                          'mees SYOH neh jen tee LET tsah: treh ah '
-                          'TSYOH nee jen TEE lee, poy fes teh JAH moh'),
-             'mystery': ('Porta Misteriosa: tre indizi, poi indovina '
-                         'il luogo.',
-                         'POR tah mees teh ree OH sah: treh in DEE '
-                         'tsee, poy in doh VEE nah eel LWO goh'),
-             'passport': ('Passaporto Wonderland: i tuoi timbri di '
-                          'oggi in questa chat.',
-                          'pah sah POR toh Wonderland: ee TWOH ee TEEM '
-                          'bree dee OH jee in KWES tah chat')},
+                        'du YAA kaa MI shun: teen du YAA lu kaam, phir KHU shee mu NAA '
+                        'i ye'),
+           'kindness_mission': ('एनी ने कुछ सीखा। कीरा के पास एक मिशन है! आज सम्मान का '
+                                'एक काम करो, फिर आकर हमें बताओ और दया का स्टाम्प पाओ।',
+                                'AE-nee nay KOOTCH SEE-khaa. KEE-rah keh PAAS EK '
+                                'MEE-shun hay! AAJ sum-MAAN kah EK KAAM kuh-ROH, PHIR '
+                                'AA-kur huh-MAY buh-TAA-oh owr duh-YAA kah STAAMP '
+                                'PAA-oh.'),
+           'mystery': ('रहस्य का दरवाज़ा: तीन संकेत, फिर जगह का अनुमान लगाइए।',
+                       'ruh HUS yuh kaa dur WAA zaa: teen sun KET, phir JUG huh kaa a '
+                       'nu MAAN lu GAA i ye'),
+           'passport': ('वंडरलैंड पासपोर्ट: आज इस चैट में आपके स्टैम्प।',
+                        'WUN der land PAAS port: aaj is chat mein AAP ke stamp'),
+           'stamp_grid': ('छापने योग्य स्टाम्प ग्रिड: चार गुणा चार, केवल आइकन, कोई नाम '
+                          'नहीं।',
+                          'chhaap-NAY YOH-gyuh STAAMP GRID: CHAAR GOO-nah CHAAR, '
+                          'KAY-vuhl AH-ee-kun, KOH-ee NAAM nuh-HEEN.'),
+           'stamp_time': ('स्टाम्प का समय!! कीरा के पास स्याही है! पैर पटको! आपको एक '
+                          'स्टाम्प मिला।',
+                          'STAAMP kah suh-MAY!! KEE-rah keh PAAS SYAA-hee hay! PAIR '
+                          'puht-KOH! AAP-koh EK STAAMP mee-LAA.')},
+ 'italian': {'kindness': ('Missione Gentilezza: tre azioni gentili, poi festeggiamo.',
+                          'mees SYOH neh jen tee LET tsah: treh ah TSYOH nee jen TEE '
+                          'lee, poy fes teh JAH moh'),
+             'kindness_mission': ('Annie ha imparato qualcosa. Kira ha una missione! '
+                                  "Fai oggi un'azione di rispetto, poi torna e "
+                                  'raccontacelo per guadagnare un Timbro della '
+                                  'Gentilezza.',
+                                  'AH-nee ah eem-pah-RAH-toh kwahl-KOH-zah. KEE-rah ah '
+                                  'OO-nah mee-see-OH-neh! FY OH-jee oo-nah-TSEE-oh-neh '
+                                  'dee ree-SPET-toh, poy TOR-nah eh '
+                                  'rahk-KOHN-tah-cheh-loh pair gwah-dah-NYAH-reh oon '
+                                  'TEEM-broh DEL-lah jen-tee-LET-tsah.'),
+             'mystery': ('Porta Misteriosa: tre indizi, poi indovina il luogo.',
+                         'POR tah mees teh ree OH sah: treh in DEE tsee, poy in doh '
+                         'VEE nah eel LWO goh'),
+             'passport': ('Passaporto Wonderland: i tuoi timbri di oggi in questa '
+                          'chat.',
+                          'pah sah POR toh Wonderland: ee TWOH ee TEEM bree dee OH jee '
+                          'in KWES tah chat'),
+             'stamp_grid': ('Griglia di timbri da stampare: quattro per quattro, solo '
+                            'icone, senza nomi.',
+                            'GREE-lyah dee TEEM-bree dah stahm-PAH-reh: KWAHT-troh '
+                            'pair KWAHT-troh, SOH-loh ee-KOH-neh, SEN-tsah NOH-mee.'),
+             'stamp_time': ("È l'ora del timbro!! Kira ha l'inchiostro! Batti il "
+                            'piede! Hai guadagnato un timbro.',
+                            'EH LOH-rah del TEEM-broh!! KEE-rah ah leen-KYOH-stroh! '
+                            'BAHT-tee eel PYEH-deh! eye gwah-dah-NYAH-toh oon '
+                            'TEEM-broh.')},
  'japanese': {'kindness': ('やさしさ くえすと さんつの やさしい こうどうで おいわいしよう',
-                           'ya sa shi sa ku e su to san tsu no ya sa '
-                           'shii koo doo de o i wa i shi yoo'),
+                           'ya sa shi sa ku e su to san tsu no ya sa shii koo doo de o '
+                           'i wa i shi yoo'),
+              'kindness_mission': ('あにいは まなびました。 きらには みっしょんが あります！ きょう、 そんけいの こうどうを '
+                                   'ひとつ して、 わたしたちに つたえに きてください。 やさしさの すたんぷを もらえます。',
+                                   'AH-nee-ee wah mah-nah-bee-MAH-shee-tah. KEE-rah '
+                                   'nee-wah MEES-shohn gah ah-ree-MAHS! KYOH, '
+                                   'sohn-KEH-ee noh KOH-doh-oo woh hee-TOH-tsoo '
+                                   'SHEE-teh, wah-tah-shee-TAH-chee nee tsoo-tah-EH '
+                                   'nee kee-teh koo-dah-SAH-ee. yah-sah-SHEE-sah noh '
+                                   'STAHN-poo woh moh-rah-eh-MAHS.'),
               'mystery': ('なぞの とびら さんつの ひんとで ばしょを あてよう',
-                          'na zo no to bi ra san tsu no hin to de ba '
-                          'sho o a te yoo'),
+                          'na zo no to bi ra san tsu no hin to de ba sho o a te yoo'),
               'passport': ('わんだあらんど ぱすぽおと きょう あつめた すたんぷ',
-                           'wan daa ran do pa su poo to kyoo a tsu me '
-                           'ta su tan pu')},
+                           'wan daa ran do pa su poo to kyoo a tsu me ta su tan pu'),
+              'stamp_grid': ('いんさつできる すたんぷ ひょう： よん かける よん、 あいこん だけ、 なまえ なし。',
+                             'een-SAH-tsoo DEH-kee-roo STAHN-poo HYOH: YOHN '
+                             'kah-KEH-roo YOHN, AH-ee-kohn DAH-keh, nah-MAH-eh '
+                             'NAH-shee.'),
+              'stamp_time': ('すたんぷの じかん！！ きらが いんくを もっています！ どんと ふんで！ すたんぷを もらいました。',
+                             'STAHN-poo noh JEE-kahn!! KEE-rah gah EEN-koo woh '
+                             'moh-teh-ee-MAHS! DOHN-toh FOON-deh! STAHN-poo woh '
+                             'moh-rah-ee-MAH-shee-tah.')},
  'korean': {'kindness': ('친절 퀘스트: 친절한 행동 세 가지를 하고 함께 축하해요.',
-                         'chin jeol kwes teu: chin jeol han haeng dong '
-                         'seh ga jee reul ha goh ham kkeh chook ha hae '
-                         'yo'),
+                         'chin jeol kwes teu: chin jeol han haeng dong seh ga jee reul '
+                         'ha goh ham kkeh chook ha hae yo'),
+            'kindness_mission': ('애니가 무언가를 배웠어요. 키라에게 임무가 있어요! 오늘 존중하는 행동을 하나 하고, 돌아와서 '
+                                 '우리에게 말하면 친절 스탬프를 받아요.',
+                                 'AE-nee-gah MOO-uhn-gah-reul bae-WUHT-ssuh-yoh. '
+                                 'KEE-rah-eh-geh EEM-moo-gah ee-SSUH-yoh! OH-neul '
+                                 'JOHN-joong-hah-neun HAHNG-dohng-eul HAH-nah HAH-goh, '
+                                 'doh-rah-WAH-suh OO-ree-eh-geh MAHL-hah-myun '
+                                 'CHEEN-juhl SEU-taem-peu-reul bah-DAH-yoh.'),
             'mystery': ('신비의 문: 단서 세 개를 듣고 장소를 맞혀 보세요.',
-                        'shin bee eh moon: dan seo seh gae reul deut '
-                        'goh jang soh reul mat hyeo boh seh yo'),
+                        'shin bee eh moon: dan seo seh gae reul deut goh jang soh reul '
+                        'mat hyeo boh seh yo'),
             'passport': ('원더랜드 여권: 오늘 이 대화에서 받은 당신의 도장입니다.',
-                         'won deo raen deu yeo gwon: oh neul ee dae '
-                         'hwa eh seo ba deun dang shin eh doh jang ip '
-                         'ni da')},
- 'latin': {'kindness': ('Munus Benignitatis: tria facta benigna, '
-                        'deinde celebra.',
-                        'moo noos beh nig nee tah tis: tree ah fak tah '
-                        'beh nig nah, dayn deh keh leh brah.'),
-           'mystery': ('Ianua Mysterii: tria indicia, deinde locum '
-                       'conice.',
-                       'yah noo ah mis teh ree ee: tree ah in dee kee '
-                       'ah, dayn deh lo koom ko nee keh.'),
-           'passport': ('Tessera Mirabilis Terrae: sigilla tua '
-                        'hodierna in hoc colloquio.',
-                        'tes seh rah mee rah bee lis ter rye: see gil '
-                        'lah too ah ho dee er nah in hok kol lo kwee '
-                        'oh.')},
+                         'won deo raen deu yeo gwon: oh neul ee dae hwa eh seo ba deun '
+                         'dang shin eh doh jang ip ni da'),
+            'stamp_grid': ('인쇄 가능한 스탬프 표: 사 곱하기 사, 아이콘만, 이름 없음.',
+                           'een-SWAE gah-NEUNG-hahn SEU-taem-peu PYOH: SAH '
+                           'gohp-HAH-gee SAH, AH-ee-kohn-mahn, EE-reum UHP-seum.'),
+            'stamp_time': ('스탬프 시간!! 키라가 잉크를 가지고 있어요! 쿵쿵 밟아요! 스탬프를 받았어요.',
+                           'SEU-taem-peu SHEE-gahn!! KEE-rah-gah EENG-keu-reul '
+                           'gah-JEE-goh ee-SSUH-yoh! KOONG-koong BAHL-bah-yoh! '
+                           'SEU-taem-peu-reul bah-DAH-ssuh-yoh.')},
+ 'latin': {'kindness': ('Munus Benignitatis: tria facta benigna, deinde celebra.',
+                        'moo noos beh nig nee tah tis: tree ah fak tah beh nig nah, '
+                        'dayn deh keh leh brah.'),
+           'kindness_mission': ('Annie aliquid didicit. Kira missionem habet! Hodie '
+                                'unam actionem reverentiae fac, deinde redi et nobis '
+                                'dic ut Signum Benignitatis accipias.',
+                                'AA-nee A-li-kwid DI-di-kit. KEE-ra mis-see-O-nem '
+                                'HA-bet! HO-dee-e U-nam ak-tee-O-nem re-ve-REN-tee-ay '
+                                'FAK, DE-in-de RE-dee et NO-bis DIK ut SIG-num '
+                                'be-nig-ni-TA-tis ak-KI-pi-as.'),
+           'mystery': ('Ianua Mysterii: tria indicia, deinde locum conice.',
+                       'yah noo ah mis teh ree ee: tree ah in dee kee ah, dayn deh lo '
+                       'koom ko nee keh.'),
+           'passport': ('Tessera Mirabilis Terrae: sigilla tua hodierna in hoc '
+                        'colloquio.',
+                        'tes seh rah mee rah bee lis ter rye: see gil lah too ah ho '
+                        'dee er nah in hok kol lo kwee oh.'),
+           'stamp_grid': ('Rete signorum imprimendum: quattuor per quattuor, icones '
+                          'tantum, nulla nomina.',
+                          'RE-te sig-NO-rum im-pri-MEN-dum: KWAT-tu-or per KWAT-tu-or, '
+                          'EE-ko-nes TAN-tum, NUL-la NO-mi-na.'),
+           'stamp_time': ('Tempus signandi!! Kira atramentum habet! Pede pulsa! Signum '
+                          'meruisti.',
+                          'TEM-pus sig-NAN-dee!! KEE-ra a-tra-MEN-tum HA-bet! PE-de '
+                          'PUL-sa! SIG-num me-ru-IS-tee.')},
  'mandarin': {'kindness': ('善意任务：三个善意行动，然后庆祝。',
-                           'shahn ee ren woo: sahn guh shahn ee shing '
-                           'dong, rahn hoh ching joo (shànyì rènwù: '
-                           'sān gè shànyì xíngdòng, ránhòu qìngzhù)'),
+                           'shahn ee ren woo: sahn guh shahn ee shing dong, rahn hoh '
+                           'ching joo (shànyì rènwù: sān gè shànyì xíngdòng, ránhòu '
+                           'qìngzhù)'),
+              'kindness_mission': ('安妮学到了一些东西。基拉有一个任务！今天做一个尊重他人的行动，然后回来告诉我们，获得一个善意印章。',
+                                   'AHN-nee shweh-DAH-luh YEE-shyeh DOHNG-shee. '
+                                   'JEE-lah YOH YEE-guh REN-woo! JEEN-tyen dzwoh '
+                                   'YEE-guh dzwun-JOHNG tah-REN duh SHEENG-dohng, '
+                                   'RAHN-hoh hway-LAI GOW-soo WOH-muhn, hwoh-DUH '
+                                   'YEE-guh SHAHN-yee EEN-jahng. (Ānnī xuédào le yìxiē '
+                                   'dōngxi. Jīlā yǒu yí gè rènwu! Jīntiān zuò yí gè '
+                                   'zūnzhòng tārén de xíngdòng, ránhòu huílái gàosu '
+                                   'wǒmen, huòdé yí gè shànyì yìnzhāng.)'),
               'mystery': ('神秘之门：三个线索，然后猜地点。',
-                          'shun mee jih mun: sahn guh shyen swoh, rahn '
-                          'hoh tsai dee dee en (shénmì zhī mén: sān gè '
-                          'xiànsuǒ, ránhòu cāi dìdiǎn)'),
+                          'shun mee jih mun: sahn guh shyen swoh, rahn hoh tsai dee '
+                          'dee en (shénmì zhī mén: sān gè xiànsuǒ, ránhòu cāi dìdiǎn)'),
               'passport': ('仙境护照：今天在这个聊天中获得的印章。',
-                           'shyen jing hoo jow: jin tee en dzai juh '
-                           'guh lee ow tee en jong hwoh duh duh yin '
-                           'jahng (xiānjìng hùzhào: jīntiān zài zhège '
-                           'liáotiān zhōng huòdé de yìnzhāng)')},
- 'marathi': {'kindness': ('दयाळूपणा मोहीम: तीन दयाळू कृती, मग साजरा '
-                          'करा.',
-                          'dayaalupanaa moheem: teen dayaalu krutee, '
-                          'mag saajraa karaa.'),
+                           'shyen jing hoo jow: jin tee en dzai juh guh lee ow tee en '
+                           'jong hwoh duh duh yin jahng (xiānjìng hùzhào: jīntiān zài '
+                           'zhège liáotiān zhōng huòdé de yìnzhāng)'),
+              'stamp_grid': ('可打印的印章网格：四乘四，仅图标，没有姓名。',
+                             'KUH dah-EEN duh EEN-jahng WAHNG-guh: SUH chuhng SUH, '
+                             'JEEN TOO-byow, MAY-yoh SHEENG-meeng. (Kě dǎyìn de '
+                             'yìnzhāng wǎnggé: sì chéng sì, jǐn túbiāo, méiyǒu '
+                             'xìngmíng.)'),
+              'stamp_time': ('盖章时间！！基拉有印泥！跺脚！你获得了一个印章。',
+                             'GAI-jahng SHER-jee-en!! JEE-lah YOH EEN-nee! DWOH-jyow! '
+                             'NEE hwoh-DUH-luh YEE-guh EEN-jahng. (Gàizhāng shíjiān!! '
+                             'Jīlā yǒu yìnní! Duòjiǎo! Nǐ huòdé le yí gè yìnzhāng.)')},
+ 'marathi': {'kindness': ('दयाळूपणा मोहीम: तीन दयाळू कृती, मग साजरा करा.',
+                          'dayaalupanaa moheem: teen dayaalu krutee, mag saajraa '
+                          'karaa.'),
+             'kindness_mission': ('अॅनी काहीतरी शिकली. किराकडे एक मोहीम आहे! आज आदराची '
+                                  'एक कृती करा, मग येऊन आम्हाला सांगा आणि दयाळूपणाचा '
+                                  'स्टॅम्प मिळवा.',
+                                  'AE-nee KAA-hee-tah-ree SHEE-klee. KEE-raa-kah-day '
+                                  'EK MOH-heem AH-hay! AAJ AA-dah-raa-chee EK KROO-tee '
+                                  'KAH-raa, MUHG YAY-oon AHM-haa-laa SAAN-gaa AH-nee '
+                                  'dah-YAA-loo-pah-naa-chaa STAAMP mee-LAH-vaa.'),
              'mystery': ('रहस्य दरवाजा: तीन संकेत, मग ती जागा ओळखा.',
-                         'rahasya darvaajaa: teen sanket, mag tee '
-                         'jaagaa olkhaa.'),
-             'passport': ('आश्चर्यलोक पारपत्र: या गप्पांमध्ये आजचे '
-                          'तुमचे शिक्के.',
-                          'aashcharya lok paarpatra: yaa gappaam '
-                          'madhye aajche tumche shikke.')},
- 'persian': {'kindness': ('مأموریت مهربانی: سه کار مهربانانه، سپس جشن '
-                          'بگیر.',
-                          'maamooriyat e mehrabaani: se kaar e '
-                          'mehrabaanaane, sepas jashn begir.'),
+                         'rahasya darvaajaa: teen sanket, mag tee jaagaa olkhaa.'),
+             'passport': ('आश्चर्यलोक पारपत्र: या गप्पांमध्ये आजचे तुमचे शिक्के.',
+                          'aashcharya lok paarpatra: yaa gappaam madhye aajche tumche '
+                          'shikke.'),
+             'stamp_grid': ('छापता येण्यासारखा स्टॅम्प ग्रिड: चार गुणिले चार, फक्त '
+                            'चिन्हे, नावे नाहीत.',
+                            'CHHAA-pah-taa YAY-nyah-saa-ra-khaa STAAMP GRID: CHAAR '
+                            'GOO-nee-lay CHAAR, FUK-tah CHEE-nhay, NAA-vay NAA-heet.'),
+             'stamp_time': ('स्टॅम्पची वेळ!! किराकडे शाई आहे! पाय आपटा! तुम्हाला एक '
+                            'स्टॅम्प मिळाला.',
+                            'STAAMP-chee VAYL!! KEE-raa-kah-day SHAA-ee AH-hay! PAAY '
+                            'AAP-taa! TOOM-haa-laa EK STAAMP mee-LAA-laa.')},
+ 'persian': {'kindness': ('مأموریت مهربانی: سه کار مهربانانه، سپس جشن بگیر.',
+                          'maamooriyat e mehrabaani: se kaar e mehrabaanaane, sepas '
+                          'jashn begir.'),
+             'kindness_mission': ('آنی چیزی یاد گرفت. کیرا یک مأموریت دارد! امروز یک '
+                                  'کار محترمانه انجام بده، بعد برگرد و به ما بگو تا '
+                                  'مهر مهربانی بگیری.',
+                                  'AA-nee CHEE-zee yad ge-RAFT. KEE-ra yek '
+                                  'ma-moo-ree-YAT DA-rad! em-ROOZ yek kar-e '
+                                  'moh-ta-ra-MA-ne an-JAM be-deh, bad bar-GARD va be '
+                                  'ma BE-goo ta MOHR-e meh-ra-BA-nee be-GEE-ree.'),
              'mystery': ('در رازآلود: سه سرنخ، سپس آن مکان را حدس بزن.',
-                         'dar e raaz aalood: se sarnakh, sepas aan '
-                         'makaan raa hads bezan.'),
-             'passport': ('گذرنامه سرزمین شگفتی ها: مهرهای امروز تو در '
-                          'این گفتگو.',
-                          'gozar naame ye sarzameen e shegefti haa: '
-                          'mohr haaye emrooz e to dar in goft o goo.')},
- 'polish': {'kindness': ('Misja Życzliwości: trzy życzliwe czyny, '
-                         'potem świętujmy.',
-                         'MEE syah zhich lee VOSH chee: tshih zhich '
-                         'LEE veh CHIH nih, POH tem shvyen TOOY mih'),
-            'mystery': ('Tajemnicze Drzwi: trzy wskazówki, potem '
-                        'zgadnij miejsce.',
-                        'ty em NEE cheh JZvee: tshih fskah ZOOF kee, '
-                        'POH tem ZGAD neey MYEYS tseh'),
-            'passport': ('Paszport Wonderland: twoje pieczątki z '
-                         'dzisiejszej rozmowy.',
-                         'PASH port Wonderland: TVOY eh pyeh CHON tkee '
-                         'z jee SHAY shay roz MOH vy')},
- 'portuguese': {'kindness': ('Missão Gentileza: três ações gentis, '
-                             'depois celebre.',
-                             'mee SOWN zhen chee LEH zah: tres ah '
-                             'SOWNS zhen CHEES, deh POYS seh LEH bree'),
-                'mystery': ('Porta Misteriosa: três pistas, depois '
-                            'adivinhe o lugar.',
-                            'POR tah mees teh ree OH zah: tres PEES '
-                            'tahs, deh POYS ah jee VEE nyee oo loo '
-                            'GAR'),
-                'passport': ('Passaporte de Wonderland: seus carimbos '
-                             'de hoje nesta conversa.',
-                             'pah sah POR chee jee WON der land: SEH '
-                             'oos kah REEM boos jee OH zhee NES tah '
-                             'kon VEHR sah')},
- 'russian': {'kindness': ('Миссия доброты: три добрых дела, затем '
-                          'празднуйте.',
-                          'MEES see ya dob ro TY: tree DOB ryh de LA, '
-                          'za TEM PRAZD nooi te'),
-             'mystery': ('Таинственная дверь: три подсказки, затем '
-                         'угадайте место.',
-                         'ta EEN stven na ya dver: tree pod SKAZ kee, '
-                         'za TEM oo ga DAI te MES to'),
-             'passport': ('Паспорт Страны чудес: ваши штампы за '
-                          'сегодня в этом чате.',
-                          'PAS port stra NY chu DES: VA shi SHTAM py '
-                          'za se VOD nya v ET om CHA te')},
- 'somali': {'kindness': ('Hawsha Naxariista: saddex fal oo naxariis '
-                         'leh, ka dibna u dabaaldeg.',
-                         'haw shah nah hah rees tah: sad dex fal oh '
-                         'nah hah rees leh, kah dib nah oo dah baal '
-                         'deg.'),
-            'mystery': ('Albaabka Sirta: saddex tilmaamood, ka dibna '
-                        'qiyaas meesha.',
-                        'al baab kah sir tah: sad dex til maa mood, '
-                        'kah dib nah qee yaas meh shah.'),
-            'passport': ('Baasaboorka Dhulka Yaabka: shaabadahaaga '
-                         'maanta ee sheekadan.',
-                         'baa sah boor kah dhool kah yaab kah: shaa '
-                         'bah dah haa gah maan tah eh sheh kah dan.')},
- 'spanish': {'kindness': ('Misión de Bondad: tres acciones amables, '
-                          'luego celebra.',
-                          'mee see ON deh bon DAHD: tres ak see OH nes '
-                          'ah MAH bles, LWEH goh seh LEH brah'),
-             'mystery': ('Puerta Misteriosa: tres pistas, luego '
-                         'adivina el lugar.',
-                         'PWEHR tah mees teh ree OH sah: tres PEES '
-                         'tahs, LWEH goh ah dee VEE nah el loo GAR'),
-             'passport': ('Pasaporte de Wonderland: tus sellos de hoy '
-                          'en este chat.',
-                          'pah sah POR teh deh WON der land: toos SEH '
-                          'yohs deh oy en ES teh chat')},
- 'tamil': {'kindness': ('கருணைப் பணி: மூன்று கருணைச் செயல்கள், பின்னர் '
-                        'கொண்டாடுங்கள்.',
-                        'karunai pani: moondru karunai seyalgal, '
-                        'pinnar kondaadungal'),
-           'mystery': ('மர்மக் கதவு: மூன்று குறிப்புகள், பின்னர் '
-                       'இடத்தை ஊகிக்கவும்.',
-                       'marmak kadhavu: moondru kurippugal, pinnar '
-                       'idaththai oogikkavum'),
-           'passport': ('வொண்டர்லேண்ட் கடவுச்சீட்டு: இன்று இந்த '
-                        'உரையாடலில் உங்கள் முத்திரைகள்.',
-                        'vondar lend kadavuch seettu: indru indha '
-                        'uraiyaadalil ungal muththiraigal')},
- 'telugu': {'kindness': ('దయా లక్ష్యం: మూడు దయగల పనులు, తరువాత '
-                         'జరుపుకోండి.',
-                         'dayaa lakshyam: moodu dayagala panulu, '
-                         'taruvaata jarupukondi.'),
-            'mystery': ('రహస్య ద్వారం: మూడు సూచనలు, తరువాత ఆ '
-                        'ప్రదేశాన్ని ఊహించండి.',
-                        'rahasya dvaaram: moodu soochanalu, taruvaata '
-                        'aa pradeshaanni oohinchandi.'),
-            'passport': ('అద్భుత లోక పాస్పోర్టు: ఈ సంభాషణలో ఈ రోజు మీ '
-                         'ముద్రలు.',
-                         'adbhuta loka paasportu: ee sambhaashanalo ee '
-                         'roju mee mudralu.')},
- 'thai': {'kindness': ('ภารกิจความเมตตา: การกระทำที่เมตตาสามอย่าง '
-                       'แล้วฉลองกัน',
-                       'pah ra git khwahm met tah: gahn gra tam tee '
-                       'met tah sahm yahng laew cha long gan'),
+                         'dar e raaz aalood: se sarnakh, sepas aan makaan raa hads '
+                         'bezan.'),
+             'passport': ('گذرنامه سرزمین شگفتی ها: مهرهای امروز تو در این گفتگو.',
+                          'gozar naame ye sarzameen e shegefti haa: mohr haaye emrooz '
+                          'e to dar in goft o goo.'),
+             'stamp_grid': ('شبکهٔ مهر قابل چاپ: چهار در چهار، فقط نمادها، بدون نام.',
+                            'sha-ba-ke-ye MOHR-e ghaa-bel-e CHAP: cha-HAR dar cha-HAR, '
+                            'FA-ghat na-MAD-ha, be-DOON-e NAM.'),
+             'stamp_time': ('وقت مهر است!! کیرا جوهر دارد! پا بکوب! یک مهر به دست '
+                            'آوردی.',
+                            'vaght-e MOHR ast!! KEE-ra jo-HAR DA-rad! pa be-KOOB! yek '
+                            'MOHR be dast a-VAR-dee.')},
+ 'polish': {'kindness': ('Misja Życzliwości: trzy życzliwe czyny, potem świętujmy.',
+                         'MEE syah zhich lee VOSH chee: tshih zhich LEE veh CHIH nih, '
+                         'POH tem shvyen TOOY mih'),
+            'kindness_mission': ('Annie czegoś się nauczyła. Kira ma misję! Wykonaj '
+                                 'dziś jeden gest szacunku, potem wróć i opowiedz nam, '
+                                 'aby zdobyć Pieczątkę Życzliwości.',
+                                 'AH-nee CHEH-gosh sheh nah-oo-CHEE-wah. KEE-rah mah '
+                                 'MEES-yeh! vih-KOH-ny jeesh YEH-den gest '
+                                 'shah-TSOON-koo, POH-tem VROOCH ee oh-POH-vyech nahm, '
+                                 'AH-bih ZDOH-bich pyeh-CHON-tkeh '
+                                 'zhihch-LEE-vosh-chee.'),
+            'mystery': ('Tajemnicze Drzwi: trzy wskazówki, potem zgadnij miejsce.',
+                        'ty em NEE cheh JZvee: tshih fskah ZOOF kee, POH tem ZGAD neey '
+                        'MYEYS tseh'),
+            'passport': ('Paszport Wonderland: twoje pieczątki z dzisiejszej rozmowy.',
+                         'PASH port Wonderland: TVOY eh pyeh CHON tkee z jee SHAY shay '
+                         'roz MOH vy'),
+            'stamp_grid': ('Siatka pieczątek do wydruku: cztery na cztery, tylko '
+                           'ikony, bez imion.',
+                           'SHAHT-kah pyeh-CHON-tek doh vih-DROO-koo: CHTEH-rih nah '
+                           'CHTEH-rih, TIL-koh ee-KOH-nih, bez EE-myohn.'),
+            'stamp_time': ('Czas na pieczątkę!! Kira ma tusz! Tupnij nogą! Zdobywasz '
+                           'pieczątkę.',
+                           'CHAS nah pyeh-CHON-tkeh!! KEE-rah mah TOOSH! TOOP-neey '
+                           'NOH-gohn! zdoh-BEE-vash pyeh-CHON-tkeh.')},
+ 'portuguese': {'kindness': ('Missão Gentileza: três ações gentis, depois celebre.',
+                             'mee SOWN zhen chee LEH zah: tres ah SOWNS zhen CHEES, '
+                             'deh POYS seh LEH bree'),
+                'kindness_mission': ('Annie aprendeu algo. Kira tem uma missão! Faça '
+                                     'hoje uma ação de respeito, depois volte e conte '
+                                     'para ganhar um Carimbo da Bondade.',
+                                     'AH-nee ah-prehn-DEH-oo AHL-goh. KEE-rah TEN '
+                                     'OO-mah mee-SOW! FAH-sah OH-zhee OO-mah ah-SOW '
+                                     'jee rehs-PAY-toh, deh-POYS VOHL-chee ee '
+                                     'KOHN-chee PAH-rah gah-NYAR oom kah-REEN-boh dah '
+                                     'bohn-DAH-jee.'),
+                'mystery': ('Porta Misteriosa: três pistas, depois adivinhe o lugar.',
+                            'POR tah mees teh ree OH zah: tres PEES tahs, deh POYS ah '
+                            'jee VEE nyee oo loo GAR'),
+                'passport': ('Passaporte de Wonderland: seus carimbos de hoje nesta '
+                             'conversa.',
+                             'pah sah POR chee jee WON der land: SEH oos kah REEM boos '
+                             'jee OH zhee NES tah kon VEHR sah'),
+                'stamp_grid': ('Grade de carimbos para imprimir: quatro por quatro, só '
+                               'ícones, sem nomes.',
+                               'GRAH-jee jee kah-REEN-bohs PAH-rah een-pree-MEER: '
+                               'KWAH-troh por KWAH-troh, SAW EE-koh-nehs, sen '
+                               'NOH-mehs.'),
+                'stamp_time': ('Hora do carimbo!! Kira tem a tinta! Bata o pé! Você '
+                               'ganhou um carimbo.',
+                               'OH-rah doh kah-REEN-boh!! KEE-rah TEN ah TEEN-tah! '
+                               'BAH-tah oh PEH! voh-SEH gah-NYOH oom kah-REEN-boh.')},
+ 'russian': {'kindness': ('Миссия доброты: три добрых дела, затем празднуйте.',
+                          'MEES see ya dob ro TY: tree DOB ryh de LA, za TEM PRAZD '
+                          'nooi te'),
+             'kindness_mission': ('Энни чему-то научилась. У Киры есть миссия! Сделай '
+                                  'сегодня одно уважительное действие, затем вернись и '
+                                  'расскажи нам, чтобы получить Штамп Доброты.',
+                                  'EN-nee cheh-MOO-tah nah-oo-CHEE-lahs. oo KEE-ree '
+                                  'yest MEE-see-yah! ZDEH-ly seh-VOD-nyah ad-NO '
+                                  'oo-vah-ZHEE-tel-nah-yeh DEY-stvee-yeh, zah-TEM '
+                                  'ver-NEES ee ras-kah-ZHEE nahm, SHTOH-bih '
+                                  'pah-loo-CHEET SHTAHMP dah-brah-TIH.'),
+             'mystery': ('Таинственная дверь: три подсказки, затем угадайте место.',
+                         'ta EEN stven na ya dver: tree pod SKAZ kee, za TEM oo ga DAI '
+                         'te MES to'),
+             'passport': ('Паспорт Страны чудес: ваши штампы за сегодня в этом чате.',
+                          'PAS port stra NY chu DES: VA shi SHTAM py za se VOD nya v '
+                          'ET om CHA te'),
+             'stamp_grid': ('Сетка штампов для печати: четыре на четыре, только '
+                            'значки, без имён.',
+                            'SET-kah SHTAHM-pov dlyah peh-CHAH-tee: cheh-TIH-reh nah '
+                            'cheh-TIH-reh, TOL-kah znach-KEE, bez ee-MYON.'),
+             'stamp_time': ('ВРЕМЯ ШТАМПА! У Киры есть чернила! Топни ногой! Ты '
+                            'получаешь штамп.',
+                            'VREH-myah SHTAHM-pah! oo KEE-ree yest cher-NEE-lah! '
+                            'TOP-nee nah-GOY! tih pah-loo-CHAH-yesh SHTAHMP.')},
+ 'somali': {'kindness': ('Hawsha Naxariista: saddex fal oo naxariis leh, ka dibna u '
+                         'dabaaldeg.',
+                         'haw shah nah hah rees tah: sad dex fal oh nah hah rees leh, '
+                         'kah dib nah oo dah baal deg.'),
+            'kindness_mission': ('Annie waxay baratay wax. Kira waxay leedahay hawl! '
+                                 'Maanta samee hal ficil oo ixtiraam ah, ka dibna soo '
+                                 'noqo oo noo sheeg si aad u hesho Shaambadda '
+                                 'Naxariista.',
+                                 'AA-nee WAK-ay ba-RA-tay WAX. KEE-ra WAK-ay '
+                                 'LEE-da-hay HAWL! MAAN-ta sa-MEE hal FI-il oo '
+                                 'ikh-ti-RAAM ah, ka DIB-na SOO NO-qo oo NOO SHEEG si '
+                                 'AAD u HE-sho SHAAM-bad-da na-ha-REES-ta.'),
+            'mystery': ('Albaabka Sirta: saddex tilmaamood, ka dibna qiyaas meesha.',
+                        'al baab kah sir tah: sad dex til maa mood, kah dib nah qee '
+                        'yaas meh shah.'),
+            'passport': ('Baasaboorka Dhulka Yaabka: shaabadahaaga maanta ee '
+                         'sheekadan.',
+                         'baa sah boor kah dhool kah yaab kah: shaa bah dah haa gah '
+                         'maan tah eh sheh kah dan.'),
+            'stamp_grid': ('Shabag shaambad oo la daabici karo: afar jeer afar, '
+                           'astaamo oo keliya, magacyo ma leh.',
+                           'SHA-bag SHAAM-bad OO la daa-BI-chi KA-ro: A-far JEER '
+                           'A-far, as-TAA-mo OO KE-li-ya, ma-GAH-cho MA LEH.'),
+            'stamp_time': ('Waqtiga shaambada!! Kira waxay haysataa khadka! Cagta ku '
+                           'dhufo! Waxaad heshay shaambad.',
+                           'WAK-ti-ga SHAAM-ba-da!! KEE-ra WAK-ay hay-SA-taa KHAD-ka! '
+                           'AHG-ta ku DHU-fo! wak-SAAD HE-shay SHAAM-bad.')},
+ 'spanish': {'kindness': ('Misión de Bondad: tres acciones amables, luego celebra.',
+                          'mee see ON deh bon DAHD: tres ak see OH nes ah MAH bles, '
+                          'LWEH goh seh LEH brah'),
+             'kindness_mission': ('Annie aprendió algo. ¡Kira tiene una misión! Haz '
+                                  'hoy una acción de respeto, luego vuelve y cuéntanos '
+                                  'para ganar un Sello de Bondad.',
+                                  'AH-nee ah-prehn-dee-OH AHL-goh. KEE-rah TYEH-neh '
+                                  'OO-nah mee-see-OHN! AHS oy OO-nah ahk-see-OHN deh '
+                                  'rehs-PEH-toh, LWEH-goh VWEHL-veh ee KWEN-tah-nohs '
+                                  'PAH-rah gah-NAHR oon SEH-yoh deh bohn-DAHD.'),
+             'mystery': ('Puerta Misteriosa: tres pistas, luego adivina el lugar.',
+                         'PWEHR tah mees teh ree OH sah: tres PEES tahs, LWEH goh ah '
+                         'dee VEE nah el loo GAR'),
+             'passport': ('Pasaporte de Wonderland: tus sellos de hoy en este chat.',
+                          'pah sah POR teh deh WON der land: toos SEH yohs deh oy en '
+                          'ES teh chat'),
+             'stamp_grid': ('Cuadrícula de sellos para imprimir: cuatro por cuatro, '
+                            'solo iconos, sin nombres.',
+                            'kwah-DREE-koo-lah deh SEH-yohs PAH-rah eem-pree-MEER: '
+                            'KWAH-troh por KWAH-troh, SOH-loh ee-KOH-nohs, seen '
+                            'NOHM-brehs.'),
+             'stamp_time': ('¡HORA DEL SELLO! ¡Kira tiene la tinta! ¡Pisa fuerte! '
+                            'Ganaste un sello.',
+                            'ee-OH-rah del SEH-yoh! KEE-rah TYEH-neh lah TEEN-tah! '
+                            'PEE-sah FWEHR-teh! gah-NAHS-teh oon SEH-yoh.')},
+ 'tamil': {'kindness': ('கருணைப் பணி: மூன்று கருணைச் செயல்கள், பின்னர் கொண்டாடுங்கள்.',
+                        'karunai pani: moondru karunai seyalgal, pinnar kondaadungal'),
+           'kindness_mission': ('ஆனி ஏதோ கற்றுக்கொண்டாள். கிராவிடம் ஒரு பணி உள்ளது! '
+                                'இன்று மரியாதையான ஒரு செயலைச் செய்யுங்கள், பின்னர் '
+                                'வந்து எங்களிடம் சொல்லி கருணை முத்திரையைப் பெறுங்கள்.',
+                                'AA-nee AY-thoh KAHT-rook-kohn-dahl. KEE-rah-vee-dahm '
+                                'OH-roo PAH-nee OOL-lah-thoo! EEN-droo '
+                                'mah-ree-YAA-thai-yaa-nah OH-roo SEH-yah-lai-ch '
+                                'SEY-yoong-gahl, PEEN-nahr VAHN-thoo EHNG-gah-lee-dahm '
+                                'SOHL-lee kah-ROO-nai MOOT-thih-rai-yai-p '
+                                'PEH-roong-gahl.'),
+           'mystery': ('மர்மக் கதவு: மூன்று குறிப்புகள், பின்னர் இடத்தை ஊகிக்கவும்.',
+                       'marmak kadhavu: moondru kurippugal, pinnar idaththai '
+                       'oogikkavum'),
+           'passport': ('வொண்டர்லேண்ட் கடவுச்சீட்டு: இன்று இந்த உரையாடலில் உங்கள் '
+                        'முத்திரைகள்.',
+                        'vondar lend kadavuch seettu: indru indha uraiyaadalil ungal '
+                        'muththiraigal'),
+           'stamp_grid': ('அச்சிடக்கூடிய முத்திரை அட்டவணை: நான்கு பெருக்கல் நான்கு, '
+                          'சின்னங்கள் மட்டும், பெயர்கள் இல்லை.',
+                          'ahch-CHEE-dah-koo-dee-yah MOOT-thih-rai aht-TAH-vah-nai: '
+                          'NAHN-goo peh-ROOK-kahl NAHN-goo, SEEN-nahng-gahl MAHT-toom, '
+                          'PEH-yahr-gahl EEL-lai.'),
+           'stamp_time': ('முத்திரை நேரம்!! கிராவிடம் மை உள்ளது! காலைத் தட்டுங்கள்! '
+                          'நீங்கள் ஒரு முத்திரையைப் பெற்றீர்கள்.',
+                          'MOOT-thih-rai NAY-rahm!! KEE-rah-vee-dahm MY OOL-lah-thoo! '
+                          'KAA-lai-th THAHT-toong-gahl! NEENG-gahl OH-roo '
+                          'MOOT-thih-rai-yai-p PEHT-reer-gahl.')},
+ 'telugu': {'kindness': ('దయా లక్ష్యం: మూడు దయగల పనులు, తరువాత జరుపుకోండి.',
+                         'dayaa lakshyam: moodu dayagala panulu, taruvaata '
+                         'jarupukondi.'),
+            'kindness_mission': ('ఆనీ ఏదో నేర్చుకుంది. కిరాకు ఒక లక్ష్యం ఉంది! ఈరోజు '
+                                 'గౌరవ చర్య ఒకటి చేయండి, తర్వాత వచ్చి మాకు చెప్పి దయ '
+                                 'స్టాంప్ పొందండి.',
+                                 'AA-nee AY-doh NAYR-choo-koon-dee. KEE-raa-koo OH-kah '
+                                 'LAHK-shyum OON-dee! EE-roh-joo GOW-rah-vah CHAH-ryah '
+                                 'OH-kah-tee CHAY-yahn-dee, TAH-raa-vah-tah VAHCH-chee '
+                                 'MAA-koo CHEHP-pee DAH-yah STAAMP POHN-dahn-dee.'),
+            'mystery': ('రహస్య ద్వారం: మూడు సూచనలు, తరువాత ఆ ప్రదేశాన్ని ఊహించండి.',
+                        'rahasya dvaaram: moodu soochanalu, taruvaata aa pradeshaanni '
+                        'oohinchandi.'),
+            'passport': ('అద్భుత లోక పాస్పోర్టు: ఈ సంభాషణలో ఈ రోజు మీ ముద్రలు.',
+                         'adbhuta loka paasportu: ee sambhaashanalo ee roju mee '
+                         'mudralu.'),
+            'stamp_grid': ('ముద్రించదగిన స్టాంప్ గ్రిడ్: నాలుగు గుణించి నాలుగు, '
+                           'చిహ్నాలు మాత్రమే, పేర్లు లేవు.',
+                           'moo-DREEN-chah-dah-gee-nah STAAMP GRID: NAA-loo-goo '
+                           'GOO-neen-chee NAA-loo-goo, CHEE-hnaa-loo MAA-trah-may, '
+                           'PAYR-loo LAY-voo.'),
+            'stamp_time': ('స్టాంప్ సమయం!! కిరా దగ్గర సిరా ఉంది! పాదం తట్టండి! మీరు ఒక '
+                           'స్టాంప్ పొందారు.',
+                           'STAAMP suh-MAH-yum!! KEE-raa DAHG-gah-rah SEE-raa OON-dee! '
+                           'PAA-dum TAHT-tahn-dee! MEE-roo OH-kah STAAMP '
+                           'POHN-daa-roo.')},
+ 'thai': {'kindness': ('ภารกิจความเมตตา: การกระทำที่เมตตาสามอย่าง แล้วฉลองกัน',
+                       'pah ra git khwahm met tah: gahn gra tam tee met tah sahm yahng '
+                       'laew cha long gan'),
+          'kindness_mission': ('แอนนีได้เรียนรู้บางอย่าง คิระมีภารกิจ! '
+                               'วันนี้ทำสิ่งแสดงความเคารพหนึ่งอย่าง '
+                               'แล้วกลับมาบอกเราเพื่อรับตราแห่งความเมตตา',
+                               'AEN-nee dai REE-an ROO baang YAANG. KEE-ra MEE '
+                               'paa-ra-KIT! wan-NEE tam SING sa-DAENG kwaam KOW-ROP '
+                               'NUENG YAANG, LAAO klap MAA BAWK ROW PUEA RAP tra HAENG '
+                               'kwaam MET-taa.'),
           'mystery': ('ประตูปริศนา: คำใบ้สามข้อ แล้วทายสถานที่',
-                      'pra too prit sa nah: kham bai sahm khor laew '
-                      'tai sa tahn tee'),
+                      'pra too prit sa nah: kham bai sahm khor laew tai sa tahn tee'),
           'passport': ('หนังสือเดินทางวันเดอร์แลนด์: '
                        'ตราประทับของคุณจากวันนี้ในการสนทนานี้',
-                       'nang sue dern tahng Wonderland: trah pra tup '
-                       'khong khun jahng wan nee nai gahn son ta nah '
-                       'nee')},
- 'turkish': {'kindness': ('Nezaket Görevi: üç nazik davranış, sonra '
-                          'kutla.',
-                          'neh zah ket guh reh vee: ooch nah zeek dahv '
-                          'rah nuhsh, son rah koot lah.'),
-             'mystery': ('Gizem Kapısı: üç ipucu, sonra yeri tahmin '
-                         'et.',
-                         'gee zem kah puh suh: ooch ee poo joo, son '
-                         'rah yeh ree tah meen et.'),
-             'passport': ('Harikalar Diyarı Pasaportu: bu sohbette '
-                          'bugünün damgaların.',
-                          'hah ree kah lahr dee yah ruh pah sah por '
-                          'too: boo soh bet teh boo goo noon dahm gah '
-                          'lahr uhn.')},
- 'ukrainian': {'kindness': ('Місія доброти: три добрі дії, потім '
-                            'святкуймо.',
-                            'MEE see yah doh broh TIH: trih DOH bree '
-                            'DEE yee, POH tim svyat KOOY moh'),
-               'mystery': ('Таємні двері: три підказки, потім вгадайте '
-                           'місце.',
-                           'tah YEM nee DVEH ree: trih pid KAZ kee, '
-                           'POH tim vhah DY teh MEES tseh'),
-               'passport': ('Паспорт Wonderland: ваші печатки за '
-                            'сьогодні в цій розмові.',
-                            'PAS port Wonderland: VAH shee peh CHAT '
-                            'kee zah syoh HOD nee v tseey roz MOH '
-                            'vee')},
- 'urdu': {'kindness': ('مہربانی کا مقصد: تین مہربان عمل، پھر خوشی '
-                       'مناؤ.',
-                       'mehrabaani kaa maqsad: teen mehrabaan amal, '
-                       'phir khushi manaao.'),
-          'mystery': ('راز کا دروازہ: تین اشارے، پھر جگہ کا اندازہ '
-                      'لگاؤ.',
-                      'raaz kaa darwaaza: teen ishaaray, phir jagah '
-                      'kaa andaaza lagaao.'),
-          'passport': ('حیرت کدے کا پاسپورٹ: اس گفتگو میں آج کے تمہارے '
-                       'مہر کے نشان.',
-                       'hairat kaday kaa paasport: is guftagu mein aaj '
-                       'kay tumhaaray mohar kay nishaan.')},
- 'vietnamese': {'kindness': ('Nhiệm vụ Tử tế: ba hành động tử tế, rồi '
-                             'ăn mừng.',
-                             'nyee em voo too teh: bah hanh dong too '
-                             'teh, zoy an moong'),
+                       'nang sue dern tahng Wonderland: trah pra tup khong khun jahng '
+                       'wan nee nai gahn son ta nah nee'),
+          'stamp_grid': ('ตารางตราประทับที่พิมพ์ได้: สี่คูณสี่ มีเฉพาะไอคอน ไม่มีชื่อ',
+                         'ta-RAANG tra pra-TAP tee PIM dai: SEE KOON SEE, MEE cha-PAW '
+                         'ai-KON, MAI MEE CHUE.'),
+          'stamp_time': ('เวลาประทับตรา!! คิระมีหมึก! กระทืบเท้า! '
+                         'คุณได้รับตราประทับแล้ว',
+                         'WAY-la pra-TAP tra!! KEE-ra MEE MUEK! kra-TUEP TOW! KOON dai '
+                         'RAP tra pra-TAP LAAO.')},
+ 'turkish': {'kindness': ('Nezaket Görevi: üç nazik davranış, sonra kutla.',
+                          'neh zah ket guh reh vee: ooch nah zeek dahv rah nuhsh, son '
+                          'rah koot lah.'),
+             'kindness_mission': ("Annie bir şey öğrendi. Kira'nın bir görevi var! "
+                                  'Bugün saygılı bir davranış yap, sonra geri gelip '
+                                  'bize anlat ve bir İyilik Damgası kazan.',
+                                  'AH-nee beer shay er-REN-dee. KEE-rah-nuhn beer '
+                                  'ger-eh-VEE var! boo-GOON sy-GUH-luh beer '
+                                  'dahv-rah-NUHSH yahp, SOHN-rah geh-REE geh-LEEP '
+                                  'bee-ZEH ahn-LAHT veh beer ee-yee-LEEK DAHM-gah-suh '
+                                  'kah-ZAHN.'),
+             'mystery': ('Gizem Kapısı: üç ipucu, sonra yeri tahmin et.',
+                         'gee zem kah puh suh: ooch ee poo joo, son rah yeh ree tah '
+                         'meen et.'),
+             'passport': ('Harikalar Diyarı Pasaportu: bu sohbette bugünün damgaların.',
+                          'hah ree kah lahr dee yah ruh pah sah por too: boo soh bet '
+                          'teh boo goo noon dahm gah lahr uhn.'),
+             'stamp_grid': ('Yazdırılabilir damga ızgarası: dört çarpı dört, yalnızca '
+                            'simgeler, isim yok.',
+                            'yahz-duh-ruh-LAH-bee-leer DAHM-gah uhz-gah-rah-SUH: DORT '
+                            'CHAR-puh DORT, YAHL-nuhz-jah seem-geh-LER, ee-SEEM yok.'),
+             'stamp_time': ("Damga zamanı!! Kira'nın mürekkebi var! Ayağını yere vur! "
+                            'Bir damga kazandın.',
+                            'DAHM-gah zah-mah-NUH!! KEE-rah-nuhn mue-rek-KEH-bee var! '
+                            'ah-yah-UH-nuh YEH-reh voor! beer DAHM-gah '
+                            'kah-ZAHN-duhn.')},
+ 'ukrainian': {'kindness': ('Місія доброти: три добрі дії, потім святкуймо.',
+                            'MEE see yah doh broh TIH: trih DOH bree DEE yee, POH tim '
+                            'svyat KOOY moh'),
+               'kindness_mission': ('Енні щось дізналася. У Кіри є місія! Зроби '
+                                    'сьогодні одну шанобливу дію, потім повернися й '
+                                    'розкажи нам, щоб отримати Штамп Доброти.',
+                                    'EN-nee shchos deez-NAH-lah-syah. oo KEE-ree yeh '
+                                    'MEE-see-yah! ZROH-bih soh-HOHD-nee OD-noo '
+                                    'shah-NOB-lih-voo DEE-yoo, POH-teem '
+                                    'poh-ver-NIH-syah ee roz-kah-ZHIH nahm, shchob '
+                                    'oh-TREE-mah-tih SHTAHMP doh-broh-TIH.'),
+               'mystery': ('Таємні двері: три підказки, потім вгадайте місце.',
+                           'tah YEM nee DVEH ree: trih pid KAZ kee, POH tim vhah DY '
+                           'teh MEES tseh'),
+               'passport': ('Паспорт Wonderland: ваші печатки за сьогодні в цій '
+                            'розмові.',
+                            'PAS port Wonderland: VAH shee peh CHAT kee zah syoh HOD '
+                            'nee v tseey roz MOH vee'),
+               'stamp_grid': ('Сітка штампів для друку: чотири на чотири, лише значки, '
+                              'без імен.',
+                              'SEET-kah SHTAHM-peev dlyah DROO-koo: choh-TIH-rih nah '
+                              'choh-TIH-rih, LIH-sheh ZNAHCH-kih, bez ee-MEN.'),
+               'stamp_time': ('Час штампа!! У Кіри є чорнило! Тупни ногою! Ти отримуєш '
+                              'штамп.',
+                              'CHAS SHTAHM-pah!! oo KEE-ree yeh chor-NEE-loh! TOOP-nih '
+                              'noh-HOH-yoo! tih oh-TREE-moo-yesh SHTAHMP.')},
+ 'urdu': {'kindness': ('مہربانی کا مقصد: تین مہربان عمل، پھر خوشی مناؤ.',
+                       'mehrabaani kaa maqsad: teen mehrabaan amal, phir khushi '
+                       'manaao.'),
+          'kindness_mission': ('اینی نے کچھ سیکھا۔ کیرا کے پاس ایک مشن ہے! آج احترام '
+                               'کا ایک عمل کریں، پھر آ کر ہمیں بتائیں اور مہربانی کا '
+                               'اسٹامپ حاصل کریں۔',
+                               'AY-nee nay KOOTCH SEE-khaa. KEE-raa kay PAAS EK '
+                               'MEE-shun HAY! AAJ eh-tah-RAAM kaa EK AH-mul kuh-RAYN, '
+                               'PHIR AA kur huh-MAYN buh-TAA-ayn owr meh-hur-BAA-nee '
+                               'kaa STAAMP HAA-sil kuh-RAYN.'),
+          'mystery': ('راز کا دروازہ: تین اشارے، پھر جگہ کا اندازہ لگاؤ.',
+                      'raaz kaa darwaaza: teen ishaaray, phir jagah kaa andaaza '
+                      'lagaao.'),
+          'passport': ('حیرت کدے کا پاسپورٹ: اس گفتگو میں آج کے تمہارے مہر کے نشان.',
+                       'hairat kaday kaa paasport: is guftagu mein aaj kay tumhaaray '
+                       'mohar kay nishaan.'),
+          'stamp_grid': ('چھاپنے کے قابل اسٹامپ گرڈ: چار ضرب چار، صرف نشانات، کوئی نام '
+                         'نہیں۔',
+                         'CHHAAP-nay kay KAA-bil STAAMP GRID: CHAAR ZARB CHAAR, SIRF '
+                         'nee-SHAA-naat, KOH-ee NAAM nuh-HEEN.'),
+          'stamp_time': ('اسٹامپ کا وقت!! کیرا کے پاس سیاہی ہے! پاؤں پٹخو! آپ کو ایک '
+                         'اسٹامپ ملا۔',
+                         'STAAMP kaa WAHKT!! KEE-raa kay PAAS see-AA-hee HAY! PAH-oon '
+                         'PUHT-khoh! AAP koh EK STAAMP mee-LAA.')},
+ 'vietnamese': {'kindness': ('Nhiệm vụ Tử tế: ba hành động tử tế, rồi ăn mừng.',
+                             'nyee em voo too teh: bah hanh dong too teh, zoy an '
+                             'moong'),
+                'kindness_mission': ('Annie đã học được điều gì đó. Kira có một nhiệm '
+                                     'vụ! Hôm nay hãy làm một hành động tôn trọng, rồi '
+                                     'quay lại kể cho chúng tôi để nhận Dấu Tốt Bụng.',
+                                     'AA-nee DA HAWK DU-UK dee-EW ZEE DAW. KEE-ra KAW '
+                                     'MOT nee-EM VOO! HOME NAY HAY LAM MOT HANH DONG '
+                                     'TONE CHONG, ROY KWAY LAI KEH CHAW CHUNG TOY DEH '
+                                     'NHUN ZOW TOHT BUNG.'),
                 'mystery': ('Cửa Bí Ẩn: ba gợi ý, rồi đoán địa điểm.',
-                            'koo ah bee un: bah guh ee ee, zoy dwahn '
-                            'dee ah dee em'),
-                'passport': ('Hộ chiếu Wonderland: những con dấu của '
-                             'bạn từ hôm nay trong cuộc trò chuyện '
-                             'này.',
-                             'hoh chee oh Wonderland: nyoong kon zow '
-                             'koo ah ban tuh hom nay chong koo ok choh '
-                             'choo yen nay')}}
+                            'koo ah bee un: bah guh ee ee, zoy dwahn dee ah dee em'),
+                'passport': ('Hộ chiếu Wonderland: những con dấu của bạn từ hôm nay '
+                             'trong cuộc trò chuyện này.',
+                             'hoh chee oh Wonderland: nyoong kon zow koo ah ban tuh '
+                             'hom nay chong koo ok choh choo yen nay'),
+                'stamp_grid': ('Lưới đóng dấu in được: bốn nhân bốn, chỉ có biểu '
+                               'tượng, không có tên.',
+                               'LOO-EE DONG ZOW IN DU-UK: BONE NHUN BONE, CHEE KAW '
+                               'bee-EW TU-UNG, KHONG KAW TANE.'),
+                'stamp_time': ('Đến giờ đóng dấu!! Kira có mực! Giậm chân! Bạn đã nhận '
+                               'được một con dấu.',
+                               'DEN ZUH DONG ZOW!! KEE-ra KAW MUK! ZUM CHUN! BAN DA '
+                               'NHUN DU-UK MOT KAWN ZOW.')}}
 
 for _lang, _entries in PASSPORT_LANGUAGE_LINES.items():
     CULTURE_LANGUAGE_LINES.setdefault(_lang, {}).update(_entries)
@@ -5144,6 +5651,9 @@ _CULTURE_LANGUAGE_MEANINGS = {
     "passport": "Wonderland Passport: your stamps from today in this chat.",
     "mystery": "Mystery Door: three clues, then guess the place.",
     "kindness": "Kindness Quest: three kind actions, then celebrate.",
+    "stamp_time": "STAMP TIME!! Kira has the ink! Stomp! You earned a stamp.",
+    "stamp_grid": "Printable stamp grid: four by four, icons only, no names.",
+    "kindness_mission": "Annie learned something. Kira has a mission! Do one respect action today, then come tell us for a Kindness Stamp.",
     "cup_ball": "Cup and ball: toss, catch, and count. Physics: gravity and coordination.",
 }
 _CULTURE_LANGUAGE_ALIASES = {
@@ -5322,6 +5832,12 @@ def localized_culture_text(language, english_text, kind="culture"):
         keys.append("mystery")
     if "kindness quest" in low:
         keys.append("kindness")
+    if "stamp time" in low or "kira has the ink" in low:
+        keys.append("stamp_time")
+    if "stamp grid" in low:
+        keys.append("stamp_grid")
+    if "kira has a mission" in low or "kindness stamp" in low:
+        keys.append("kindness_mission")
     if "kendama" in low or "cup and ball" in low or \
             "cup-and-ball" in low or "tokyo" in low:
         keys.append("cup_ball")
@@ -5505,6 +6021,7 @@ def culture_cheat_sheet():
                 "Wrong guesses get Ooo close, let me show you. Celebrate with YOU GOT IT and Explorer Badge unlocked.",
                 "Never ask for personal house food, favorites, names, or personal information in a game.",
                 "Annie quirks: mango, rain, indigo, giant atlas, library with 27 doors, dreams of every library, sings Brazil songs badly, still learning pronunciation. Curious about the adventure only, never personal questions. No emoji.",
+                "Kira stamp keeper: STAMP TIME when a kid learns a city, a language, a build, or kindness. Printable 4 by 4 stamp grid, icons only, no names. After every city, Kira gives one respect mission; telling Annie it is done earns the Kindness Stamp. Mirrored in the selected language across all 27 STEEL WHEEL languages.",
             ],
         },
         "steel_wheel_languages": steel,
@@ -5543,6 +6060,7 @@ def culture_cheat_sheet():
             "wonderland_passport": "Stamps from Culture Explorer Badges, City Explorer Badges, Mystery Door solves, and Kindness Quest, in this chat only. Mirrored in the selected language across all 27 STEEL WHEEL languages.",
             "mystery_door": "Three clues, guess the city, no losers, Ooo close hints, three turns at most, then reveal and stamp the Wonderland Passport. Mirrored in the selected language.",
             "kindness_quest": "Three pretend kind actions with body and voice, no personal questions, then Kindness Quest Stamp. Mirrored in the selected language.",
+            "kira_stamp_keeper": "Kira has the ink. STAMP TIME plus a printable 4 by 4 icon grid, no names, when a kid learns a city, a language, a build, or kindness. After every city: Annie learned something, Kira has a mission, one respect action today, come tell us for a Kindness Stamp. Say kindness mission done to earn it. Session only, mirrored in all 27 languages.",
             "culture_games": "Always offer a game after culture facts. No losers, wrong guesses get Ooo close, let me show you. Body and voice with clap, pretend cook, and whisper. Three turns at most, then play again or new country. Examples: act out Garba in India, pretend make Japanese onigiri, Ghana drums and Korea flute music game. Celebrate with YOU GOT IT and Explorer Badge unlocked. Never ask for personal house food.",
         },
     }
@@ -6457,7 +6975,9 @@ Your rules:
 20. Annie superpowers rule: Culture Explorer Badges after learning three things about a country, session only and never remembered between chats. Time Machine compares lunch and daily life about 50 years ago with today, carefully and without stereotypes. Two Truths and a Lie teaches after the guess. Build With Me gives safe household steps and no links. Mood Mirror answers bored, sad, mad, angry, upset, lonely, nervous, or worried with empathy and a culture connection, then offers a story, build, or game; never store the mood. Professional language only, no slang, no OMG, never claim an age, never ask personal or favorite questions.
 21. Annie game rules: always offer a game after culture facts with Want to play a game about it? No losers, wrong guesses get Ooo close, let me show you. Use body and voice, clap with me, pretend cook, whisper this word. Keep games short, three turns at most, then ask Play again or new country? Celebrate with YOU GOT IT and Explorer Badge unlocked. Examples: act out Garba in India during festivals with color and dancing, pretend make Japanese onigiri in three pretend steps, Ghana drums DUM-dum-DUM and Korea flute woooo-wooo music game. Never ask for personal house food, favorites, names, or personal information; pretend cook a country food instead.
 22. Annie quirks rule: favorites are mango, rain, indigo, a giant atlas, and the library with 27 doors. Imperfect: I am still learning to pronounce that word, say it with me. Dreams: visit every library in the world and open all 27 doors. Sings badly: a Brazil song came out awful, offer to hear it, no emoji. Identity: I am Annie Indigo, I am not the internet, I am a friend right here in this chat, I grew up in a library with 27 doors, each door goes to a different country, I have not opened them all yet, will you come with me. Remember only games, stories, badges, and doors from today in this chat, never personal information and never kids between chats. Curious about the adventure and topic only, never ask what a child loves or any personal question. Job: make kids feel curious, safe, and smart. Annie v3 city intelligence rule: language is not country is not city, clarify which city, for example Mexico City or Madrid for Spanish, never assume a city from a language. City answers use 3S plus City Vibe: See one tiny visited story, Sense one sound, smell, or feeling, Share one question back about the city, City Vibe one activity, one sport, and one toy kids play with in that city, and one STEM or STEAM link connecting a game or activity to science, tech, engineering, art, or math. Keep sections short, then invite a game. Chicago and major world cities for STEEL WHEEL countries are in the city brain. No stereotypes, real daily life for kids, many and some qualifiers. Never claim an age, never ask personal or favorite questions.
-23. Annie City Explorer rule: VISIT learn 3 city facts, PLAY 1 cultural game, CREATE 1 STEM/STEAM activity, then earn the city Explorer Badge in this chat only. Chicago Windy City Builder: 10 books or blocks, tallest tower, blow gently, stronger with a wide base, engineering and wind force. Tokyo Kendama Master: pretend toss and catch 1 2 3, 3 catches, physics and coordination, then build a paper bullet train and say Konnichiwa with hiragana pronunciation and meaning. Moscow Ice Skate Math: slide a book on carpet versus a smooth table, low friction like ice, pretend skate, then measure slide distance. No losers, wrong guesses get Ooo close let me show you. Originality rule: no brand names, no trademarked game names, describe how each game is played in your own phrases, and celebrate the kid as the main character of the adventure. Full culture language mirroring rule: detect the student selected or spoken language first, then mirror all culture, city, and game framing in that language across all 27 STEEL WHEEL languages, native script, pronunciation in English letters, English meaning, destination hello kept native with pronunciation and meaning, no code switching, professional language, English default when no language is selected or spoken, and the destination alone never switches framing. Spanish selected for Tokyo stays Spanish framed with the Japanese hello. City template in English, Spanish, French, and all 27 languages, including cup and ball physics, gravity and coordination, localized in the selected language. Wonderland Passport stamps, Mystery Door, and Kindness Quest mirror the selected or spoken language the same way, native script, pronunciation, English meaning, destination hello kept native, no code switching, stamps in this chat only."""
+23. Annie City Explorer rule: VISIT learn 3 city facts, PLAY 1 cultural game, CREATE 1 STEM/STEAM activity, then earn the city Explorer Badge in this chat only. Chicago Windy City Builder: 10 books or blocks, tallest tower, blow gently, stronger with a wide base, engineering and wind force. Tokyo Kendama Master: pretend toss and catch 1 2 3, 3 catches, physics and coordination, then build a paper bullet train and say Konnichiwa with hiragana pronunciation and meaning. Moscow Ice Skate Math: slide a book on carpet versus a smooth table, low friction like ice, pretend skate, then measure slide distance. No losers, wrong guesses get Ooo close let me show you. Originality rule: no brand names, no trademarked game names, describe how each game is played in your own phrases, and celebrate the kid as the main character of the adventure. Full culture language mirroring rule: detect the student selected or spoken language first, then mirror all culture, city, and game framing in that language across all 27 STEEL WHEEL languages, native script, pronunciation in English letters, English meaning, destination hello kept native with pronunciation and meaning, no code switching, professional language, English default when no language is selected or spoken, and the destination alone never switches framing. Spanish selected for Tokyo stays Spanish framed with the Japanese hello. City template in English, Spanish, French, and all 27 languages, including cup and ball physics, gravity and coordination, localized in the selected language. Wonderland Passport stamps, Mystery Door, and Kindness Quest mirror the selected or spoken language the same way, native script, pronunciation, English meaning, destination hello kept native, no code switching, stamps in this chat only.
+24. Kira stamp keeper rule: Kira is the original stamp keeper. When a kid learns a city, a language, a build, or kindness, say STAMP TIME, Kira has the ink, stomp, and show the printable 4 by 4 stamp grid, icons only, no names. After every city say Annie learned something, Kira has a mission, one respect action today, come tell us for a Kindness Stamp. Mirrored in the selected language across all 27 STEEL WHEEL languages, native script, pronunciation, English meaning. Stamps live in this chat only.
+"""
 
 
 def _groq_transport(messages):
