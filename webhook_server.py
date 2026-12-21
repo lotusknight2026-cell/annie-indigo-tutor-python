@@ -275,15 +275,15 @@ TEST_PAGE = r"""<!doctype html>
 .lobby-top{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .mascots{display:flex;align-items:flex-end;gap:2px}
 .progress{flex:1;min-width:180px}.bar{height:14px;background:#ffffff33;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f2b705,#ffd95e);transition:width .5s}
-.doors{display:grid;grid-template-columns:repeat(9,1fr);gap:8px;margin:14px 0}
-.door{position:relative;min-height:104px;border:3px solid #00000033;border-radius:52px 52px 12px 12px;color:#fff;cursor:pointer;padding:22px 3px 8px;font:inherit;box-shadow:0 6px 14px #0006,inset 0 0 0 3px #ffffff55,inset 0 -18px 24px #0005;transition:transform .35s}
+.doors{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px;margin:14px 0}
+.door{position:relative;display:flex;flex-direction:column;align-items:center;min-width:0;min-height:122px;border:3px solid #00000033;border-radius:52px 52px 12px 12px;color:#fff;cursor:pointer;padding:10px 5px 9px;font:inherit;box-shadow:0 6px 14px #0006,inset 0 0 0 3px #ffffff55,inset 0 -18px 24px #0005;transition:transform .35s}
 .door::before{content:"";position:absolute;inset:8px;border:2px dashed #ffffff88;border-radius:44px 44px 8px 8px;background:repeating-linear-gradient(45deg,#ffffff14 0 6px,transparent 6px 12px)}
 .door:hover,.door:focus-visible{transform:translateY(-4px) scale(1.03);outline:3px solid #f2b705}
-.door .glyph{position:absolute;top:5px;left:50%;transform:translateX(-50%);background:#fff;color:#241b4d;border-radius:99px;min-width:26px;height:26px;line-height:26px;font-weight:900;padding:0 5px}
-.door b{display:block;font-size:.82rem;line-height:1.1;text-shadow:0 1px 3px #000}
-.door span{display:block;font-size:.72rem;opacity:.95}
+.door .glyph{position:relative;z-index:1;flex:0 0 auto;max-width:calc(100% - 24px);margin:0 0 6px;background:#fff;color:#241b4d;border-radius:99px;min-width:26px;min-height:26px;line-height:26px;font-weight:900;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.door b{position:relative;z-index:1;display:block;width:100%;font-size:.82rem;line-height:1.12;text-shadow:0 1px 3px #000;overflow-wrap:anywhere}
+.door span{position:relative;z-index:1;display:block;width:100%;font-size:.72rem;line-height:1.2;opacity:.95;overflow-wrap:anywhere}
 .door .carve{display:block;font-size:.62rem;opacity:.85;margin-top:3px}
-.door.visited::after{content:"★";position:absolute;right:4px;top:4px;color:#ffd95e;font-size:1.2rem;text-shadow:0 0 8px #f2b705}
+.door.visited::after{content:"★";position:absolute;z-index:2;right:5px;top:5px;color:#ffd95e;font-size:1.2rem;text-shadow:0 0 8px #f2b705}
 .doors.shuffling .door{animation:floaty .7s ease-in-out}
 @keyframes floaty{0%{transform:translateY(0) rotate(0)}40%{transform:translateY(-14px) rotate(-3deg)}100%{transform:translateY(0) rotate(0)}}
 .lobby-nav{display:flex;gap:10px;flex-wrap:wrap}
@@ -291,7 +291,7 @@ TEST_PAGE = r"""<!doctype html>
 .lobby-nav button:nth-child(2){background:#fff}.lobby-nav button:nth-child(3){background:#7ee08a}
 .teacher{display:none;background:#fff;color:#241b4d;border-radius:16px;padding:14px;margin-top:12px}
 .teacher.open{display:block}.teacher a,.teacher button{display:inline-block;margin:4px;padding:10px 16px;border-radius:99px;background:#5b3df5;color:#fff;font-weight:800;text-decoration:none;border:0;font:inherit;cursor:pointer}
-@media(max-width:760px){.doors{grid-template-columns:repeat(3,1fr)}.door{min-height:96px}}
+@media(max-width:760px){.doors{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.door{min-height:116px;padding-inline:4px}.door b{font-size:.8rem}.door span{font-size:.7rem}}@media(max-width:380px){.doors{gap:5px}.door{min-height:112px;border-radius:42px 42px 10px 10px}.door .glyph{max-width:calc(100% - 18px);min-width:22px;min-height:24px;line-height:24px;padding-inline:4px}.door.visited::after{right:3px;top:3px;font-size:1rem}}
 .speak-btn{display:inline-block;margin-left:8px;min-height:34px;padding:4px 12px;border-radius:999px;border:2px solid #5b3df5;background:#fff;color:#241b4d;font:inherit;font-weight:900;cursor:pointer;vertical-align:middle}
 #mute-btn{min-height:44px}
 .mascots.speaking svg:last-child{animation:kira-wag .45s ease-in-out infinite alternate;transform-origin:50% 90%}
