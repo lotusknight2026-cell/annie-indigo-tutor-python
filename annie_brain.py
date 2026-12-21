@@ -268,7 +268,7 @@ def shuffle_reminder(lang):
     country = DOOR_MUSIC_COUNTRY.get(key)
     if not country:
         return ""
-    return ("\n\nPress the \u266b Shuffle button at the top of "
+    return ("\n\nPress the \u266b Music Shuffle button at the top of "
             f"the page to hear a music clip from {country}!")
 
 def is_door_yes(text):
@@ -287,7 +287,9 @@ def is_door_no(text):
     return prediction_answer(text) == "no" or low in (
         "not now", "no thanks", "no thank you", "later")
 
-# Annie v1.0.5: city living story prompt after a door lesson.
+# Annie v1.0.6: direct city story, language or English,
+# then Shuffle, 5 words, or another door. Six year old,
+# six second attention span: always direct to the next tap.
 # One example city per STEEL WHEEL language door. Language is not
 # country is not city, so the prompt names the city out loud and
 # the kid chooses yes or no before any story starts.
@@ -310,22 +312,49 @@ def door_story_city(lang):
     key = (lang or "").lower().replace("-", " ")
     return DOOR_STORY_CITY.get(key)
 
+def _story_lang_label(lang):
+    return ("Bahasa Indonesia" if lang == "bahasa indonesia"
+            else (lang or "").title())
+
+def story_language_for_city(city):
+    for lang, door_city in DOOR_STORY_CITY.items():
+        if door_city == city:
+            return lang
+    return None
+
 def city_story_prompt(lang):
-    """Interactive yes/no prompt ending a door lesson."""
+    """Two big choices only: story in the door language or English.
+
+    Think six years old, six second attention span. No long
+    question, no filler. Tap one button and the story starts.
+    """
     city = door_story_city(lang)
     if not city:
         return ""
     display = CULTURE_CITIES[city][0]
-    return ("\n\nWant to hear what it is like living in "
-            f"{display}? Say yes or no.")
+    if lang == "english":
+        return f"\n\n{display} story time! Tap Hear it in English!"
+    return (f"\n\n{display} story time! Hear it in "
+            f"{_story_lang_label(lang)} or English?")
 
 def city_story_buttons(lang):
     city = door_story_city(lang)
     if not city:
         return ["Language", "STEM"]
-    display = CULTURE_CITIES[city][0]
-    return [f"Yes, tell me about {display}", "No thanks",
-            "\u266b Shuffle"]
+    if lang == "english":
+        return ["Hear it in English", "No thanks"]
+    return [f"Hear it in {_story_lang_label(lang)}",
+            "Hear it in English"]
+
+def story_next_buttons(lang):
+    """Exactly three next choices after a story. Always direct
+    the kid to the next thing to do."""
+    return ["\u266b Music Shuffle", "Learn 5 Words",
+            "Try Another Door"]
+
+def story_next_text(lang):
+    return ("\n\nPick next: \u266b Music Shuffle, Learn 5 "
+            f"{_story_lang_label(lang)} Words, or Try Another Door!")
 
 def is_story_yes(text):
     low = _v103_actual(text).strip(" .,!?")
@@ -337,6 +366,93 @@ def is_story_yes(text):
 
 def is_story_no(text):
     return is_door_no(text)
+
+def is_story_english_choice(text):
+    low = _v103_actual(text).strip(" .,!?")
+    return bool(re.match(
+        r"(?:(?:story|hear it)\s+)?(?:in\s+)?english"
+        r"(?:\s+please)?$|english\s+story(?:\s+please)?$", low))
+
+def is_story_language_choice(text, lang):
+    """Yes, or Story in <door language>, starts that story now."""
+    if is_story_english_choice(text):
+        return False
+    low = _v103_actual(text).strip(" .,!?")
+    label = re.escape((lang or "").lower())
+    return is_story_yes(text) or bool(re.match(
+        r"(?:(?:story|hear it)\s+)?(?:in\s+)?" + label
+        + r"(?:\s+please)?$"
+        r"|" + label + r"\s+story(?:\s+please)?$", low))
+
+def is_learn_five_words(text):
+    low = _v103_actual(text).strip(" .,!?")
+    return bool(re.match(
+        r"(?:learn\s+)?(?:5|five)\s+(?:[a-z ]+?\s+)?words"
+        r"(?:\s+please)?$|learn\s+(?:[a-z ]+?\s+)?words"
+        r"(?:\s+please)?$", low))
+
+def learn_five_words_language(text):
+    low = _v103_actual(text).strip(" .,!?")
+    for lang in sorted(DOOR_STORY_CITY, key=len, reverse=True):
+        if re.search(r"\b" + re.escape(lang) + r"\b", low):
+            return lang
+    return None
+
+def is_try_another_door(text):
+    low = _v103_actual(text).strip(" .,!?")
+    return bool(re.match(
+        r"(?:try\s+)?(?:another|a different|a new|other)\s+door"
+        r"(?:\s+please)?$|new\s+door(?:\s+please)?$", low))
+
+def direct_city_story(city, mode="language", state=None):
+    """Cut straight to the story. No intro filler, no template
+    headings, no game or mission tail. Three short story lines,
+    one stamp line, then three choices for what to do next.
+    Language mode opens with the native hello and the native
+    See and Sense lines, pronunciation and meaning included,
+    then the city story itself."""
+    if city not in CULTURE_CITIES:
+        return ""
+    (display, _country, _city_lang, see, sense, activity,
+     sport, toy, _stem_link, _question) = CULTURE_CITIES[city]
+    lang = story_language_for_city(city) or _city_lang
+    lines = ["Here we go!"]
+    if mode != "english" and lang != "english":
+        hello = known_translation_for_phrase("hello", lang)
+        if hello:
+            lines.append(hello)
+        for key in ("see", "sense"):
+            try:
+                lines.append(_culture_language_line(lang, key))
+            except Exception:
+                pass
+    lines.append(f"{display} story:")
+    lines.append(see)
+    lines.append(sense)
+    lines.append(f"Many kids enjoy {activity}. "
+                 f"Sport: {sport}. Toy: {toy}.")
+    stamp = kira_award_stamp(state, "city", city) \
+        if isinstance(state, dict) else ""
+    if stamp:
+        # One reward line only. The grid lives in My passport.
+        lines.append("STAMP TIME!! Kira has the ink! "
+                     "You earned a city stamp!")
+    return "\n".join(lines) + story_next_text(lang)
+
+def five_words_text(lang):
+    """Five words, say each one, then the same three choices."""
+    phrases = _culture_phrase_set(lang)
+    order = (("hello", "Hello"), ("thank_you", "Thank you"),
+             ("good_day", "Good day"), ("cute", "Cute"),
+             ("goodbye", "Goodbye"))
+    lines = [f"5 {_story_lang_label(lang)} words. Say each one!"]
+    for index, (key, meaning) in enumerate(order, 1):
+        entry = phrases.get(key) or {}
+        native = entry.get("native", meaning)
+        pronunciation = entry.get("pronunciation", meaning)
+        lines.append(f"{index}. {meaning.upper()} | {native} | "
+                     f"{pronunciation} | Meaning: {meaning}.")
+    return "\n".join(lines) + story_next_text(lang)
 
 def is_music_request_text(text):
     low = _v103_actual(text).strip(" .,!?")
@@ -7269,6 +7385,7 @@ class AnnieBrain:
         self.sessions = {}
         self.pending_door = {}
         self.pending_story = {}
+        self.pending_next = {}
         self.transport = transport or _groq_transport
         self.calls = 0
 
@@ -7276,6 +7393,7 @@ class AnnieBrain:
         self.sessions.pop(session_key, None)
         self.pending_door.pop(session_key, None)
         self.pending_story.pop(session_key, None)
+        self.pending_next.pop(session_key, None)
 
     def translate_sentence(self, phrase, language):
         """Phrasebook first, then structured LLM, then fallback."""
@@ -7347,25 +7465,51 @@ class AnnieBrain:
                              "of the page, or tap Language or STEM."),
                     "quick_replies": ["Language", "STEM"],
                     "scroll_top": True}
+        # v1.0.6: direct story, language or English, then
+        # Shuffle, 5 words, or another door.
+        actual = _actual_user_text(user_text)
         pending_story = self.pending_story.pop(session_key, None)
-        if pending_story in CULTURE_CITIES and is_story_yes(
-                _actual_user_text(user_text)):
-            story = culture_answer(
-                "what is it like living in " + pending_story, {})
-            if story:
-                return {"text": story,
-                        "quick_replies": ["Play a game", "STEM",
-                                          "Language"]}
-        if pending_story in CULTURE_CITIES and is_story_no(
-                _actual_user_text(user_text)):
-            display = CULTURE_CITIES[pending_story][0]
-            return {"text": ("No problem! We can skip the "
-                             + display + " story. Press \u266b "
-                             "Shuffle for music, keep practicing "
-                             "words, or pick another door at the "
-                             "top of the page."),
-                    "quick_replies": ["\u266b Shuffle", "Language",
-                                      "STEM"]}
+        pending_next = self.pending_next.get(session_key)
+        if pending_story in CULTURE_CITIES:
+            story_lang = story_language_for_city(pending_story)
+            if is_story_english_choice(actual) or \
+                    is_story_language_choice(actual, story_lang):
+                mode = ("english"
+                        if is_story_english_choice(actual)
+                        else "language")
+                self.pending_next[session_key] = story_lang
+                return {"text": direct_city_story(
+                            pending_story, mode, {}),
+                        "quick_replies": story_next_buttons(story_lang),
+                        "voice_lang": ("english" if mode == "english"
+                                       else story_lang)}
+            if is_story_no(actual):
+                display = CULTURE_CITIES[pending_story][0]
+                self.pending_next[session_key] = story_lang
+                return {"text": ("Okay, skip the " + display
+                                 + " story!"
+                                 + story_next_text(story_lang)),
+                        "quick_replies": story_next_buttons(story_lang)}
+        if pending_next in DOOR_STORY_CITY or \
+                is_learn_five_words(actual) or \
+                is_try_another_door(actual):
+            next_lang = (learn_five_words_language(actual)
+                         or pending_next)
+            if is_learn_five_words(actual) and next_lang:
+                self.pending_next[session_key] = next_lang
+                return {"text": five_words_text(next_lang),
+                        "quick_replies": story_next_buttons(next_lang),
+                        "voice_lang": next_lang}
+            if is_try_another_door(actual):
+                self.pending_next.pop(session_key, None)
+                return {"text": "Pick a new door at the top!",
+                        "quick_replies": ["Language", "STEM"],
+                        "scroll_top": True}
+            if is_music_request_text(actual) and pending_next:
+                return {"text": ("Tap \u266b Music Shuffle and listen!"
+                                 + story_next_text(pending_next)),
+                        "quick_replies": story_next_buttons(pending_next)}
+            self.pending_next.pop(session_key, None)
         heart = heart_answer(_actual_user_text(user_text))
         if heart:
             # Kindness first. The feeling is never stored in

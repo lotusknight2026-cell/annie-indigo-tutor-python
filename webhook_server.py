@@ -69,7 +69,13 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          shuffle_reminder, is_door_yes, is_door_no,
                          door_story_city, city_story_prompt,
                          city_story_buttons, is_story_yes,
-                         is_story_no)
+                         is_story_no, story_language_for_city,
+                         is_story_english_choice,
+                         is_story_language_choice, direct_city_story,
+                         story_next_buttons, story_next_text,
+                         is_learn_five_words,
+                         learn_five_words_language, five_words_text,
+                         is_try_another_door, DOOR_STORY_CITY)
 from counters import LANES, default_store, parse_access_codes
 import voice as voice_mod
 
@@ -488,9 +494,9 @@ async function speakAnnie(text,langKey){
   }catch(e){}
   await deviceSpeak(clean,key);
  }finally{window.__annieSpeaking=false;kiraSpeaking(false)}}
-function addReplay(el,text){const b=document.createElement('button');b.type='button';
+function addReplay(el,text,langKey){const b=document.createElement('button');b.type='button';
  b.className='speak-btn';b.textContent='🔊 Hear Annie';if(b.setAttribute)b.setAttribute('aria-label','Hear Annie say this again');
- b.onclick=()=>{userInteracted=true;window.__annieInteracted=true;b.textContent='🔊 Speaking...';setTimeout(()=>{b.textContent='🔊 Hear Annie'},2500);if(annieMuted){annieMuted=false;try{sessionStorage.setItem('annie-muted','0')}catch(e){}const mb=document.getElementById('mute-btn');if(mb)mb.textContent='🔊 Voice on'}speakAnnie(text)};if(el.appendChild)el.appendChild(b)}
+ b.onclick=()=>{userInteracted=true;window.__annieInteracted=true;b.textContent='🔊 Speaking...';setTimeout(()=>{b.textContent='🔊 Hear Annie'},2500);if(annieMuted){annieMuted=false;try{sessionStorage.setItem('annie-muted','0')}catch(e){}const mb=document.getElementById('mute-btn');if(mb)mb.textContent='🔊 Voice on'}speakAnnie(text,langKey)};if(el.appendChild)el.appendChild(b)}
 function mountMute(){const header=document.querySelector('header');if(!header||document.getElementById('mute-btn'))return;
  const b=document.createElement('button');b.type='button';b.id='mute-btn';
  const paint=()=>{b.textContent=annieMuted?'🔇 Voice off':'🔊 Voice on';
@@ -519,12 +525,13 @@ window.annieSpeak=(t,k)=>speakAnnie(t,k);
           Math.random().toString(36).slice(2, 12);
       }
 
-      function addMessage(text, who) {
+      function addMessage(text, who, langKey) {
         const item = document.createElement("div");
         item.className = "message " + who;
         item.textContent = text;
-        if (who === "annie") { addReplay(item, text);
-          if (userInteracted && !suppressAutoSpeak) speakAnnie(text); }
+        if (who === "annie") { addReplay(item, text, langKey);
+          if (userInteracted && !suppressAutoSpeak)
+            speakAnnie(text, langKey); }
         log.appendChild(item);
         log.scrollTop = log.scrollHeight;
         return item;
@@ -593,7 +600,8 @@ window.annieSpeak=(t,k)=>speakAnnie(t,k);
       function handleReply(data) {
         if (data.session_state) sessionState = data.session_state;
         closed = Boolean(data.closed) && !data.resume_available;
-        if (data.text) addMessage(data.text, "annie");
+        if (data.text) addMessage(data.text, "annie",
+                                  data.voice_lang);
         if (data.open_door && window.annieRevealDoor)
           window.annieRevealDoor(data.open_door);
         else if (data.scroll_top)
@@ -1259,7 +1267,8 @@ def encode_session_state(sess):
                        "kira_stamps", "kira_mission",
                        "kira_mission_count",
                        "pending_door_offer",
-                       "pending_city_story")},
+                       "pending_city_story",
+                       "pending_story_next")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -1469,6 +1478,10 @@ def decode_session_state(token):
                 data.get("pending_city_story")
                 if data.get("pending_city_story")
                 in CULTURE_CITIES else None),
+            "pending_story_next": (
+                data.get("pending_story_next")
+                if data.get("pending_story_next")
+                in DOOR_STORY_CITY else None),
         }
     except Exception:
         return None
@@ -2791,6 +2804,7 @@ class AnnieService:
                         "kira_mission_count": restored.get("kira_mission_count") or 0,
                         "pending_door_offer": restored.get("pending_door_offer"),
                         "pending_city_story": restored.get("pending_city_story"),
+                        "pending_story_next": restored.get("pending_story_next"),
                         "last": now}
             if (sess and now - sess.get("last", now) > IDLE_SECONDS
                     and not (sess.get("demo_mode") or sess.get("paused")
@@ -2818,7 +2832,8 @@ class AnnieService:
                         "culture_game_offer": None,
                         "culture_quirk_offer": None, "city_progress": {},
                         "city_badges": [], "city_pending": None,
-                        "city_last": None, "culture_language": None, "mystery_door": None, "kindness_quest": None, "mystery_stamps": [], "kindness_badge": False, "mystery_count": 0, "kira_stamps": [], "kira_mission": None, "kira_mission_count": 0, "pending_city_story": None}
+                        "city_last": None, "culture_language": None, "mystery_door": None, "kindness_quest": None, "mystery_stamps": [], "kindness_badge": False, "mystery_count": 0, "kira_stamps": [], "kira_mission": None, "kira_mission_count": 0, "pending_city_story": None,
+                        "pending_story_next": None}
             sess["last"] = now
             self.sessions[session_id] = sess
 
@@ -2871,26 +2886,54 @@ class AnnieService:
                 "No problem! Pick any door at the top of the page, "
                 "or tap Language or STEM.",
                 buttons=["Language", "STEM"], scroll_top=True)
-        # v1.0.5: city living story prompt, answered by yes/no.
-        # Any other reply clears it, so a stale yes never starts
-        # a story the learner already moved past.
+        # v1.0.6: direct story, language or English, then
+        # Shuffle, 5 words, or another door. Pending choices
+        # ride the signed token, session activity state only.
         pending_story = sess.get("pending_city_story")
         sess["pending_city_story"] = None
-        if pending_story in CULTURE_CITIES and is_story_yes(message):
-            story = culture_answer(
-                "what is it like living in " + pending_story, sess)
-            if story:
+        pending_next = sess.get("pending_story_next")
+        if pending_story in CULTURE_CITIES:
+            story_lang = story_language_for_city(pending_story)
+            if is_story_english_choice(message) or \
+                    is_story_language_choice(message, story_lang):
+                mode = ("english"
+                        if is_story_english_choice(message)
+                        else "language")
+                sess["pending_story_next"] = story_lang
                 return 200, payload(
-                    story, buttons=["Play a game", "STEM",
-                                    "Language"])
-        if pending_story in CULTURE_CITIES and is_story_no(message):
-            display = CULTURE_CITIES[pending_story][0]
-            return 200, payload(
-                "No problem! We can skip the " + display
-                + " story. Press \u266b Shuffle for music, keep "
-                "practicing words, or pick another door at the "
-                "top of the page.",
-                buttons=["\u266b Shuffle", "Language", "STEM"])
+                    direct_city_story(pending_story, mode, sess),
+                    buttons=story_next_buttons(story_lang),
+                    voice_lang=("english" if mode == "english"
+                                else story_lang))
+            if is_story_no(message):
+                display = CULTURE_CITIES[pending_story][0]
+                sess["pending_story_next"] = story_lang
+                return 200, payload(
+                    "Okay, skip the " + display + " story!"
+                    + story_next_text(story_lang),
+                    buttons=story_next_buttons(story_lang))
+        if pending_next in DOOR_STORY_CITY or \
+                is_learn_five_words(message) or \
+                is_try_another_door(message):
+            next_lang = (learn_five_words_language(message)
+                         or pending_next)
+            if is_learn_five_words(message) and next_lang:
+                sess["pending_story_next"] = next_lang
+                return 200, payload(
+                    five_words_text(next_lang),
+                    buttons=story_next_buttons(next_lang),
+                    voice_lang=next_lang)
+            if is_try_another_door(message):
+                sess["pending_story_next"] = None
+                return 200, payload(
+                    "Pick a new door at the top!",
+                    buttons=["Language", "STEM"], scroll_top=True)
+            if is_music_request_text(message) and pending_next:
+                return 200, payload(
+                    "Tap \u266b Music Shuffle and listen!"
+                    + story_next_text(pending_next),
+                    buttons=story_next_buttons(pending_next))
+            sess["pending_story_next"] = None
 
         if is_greeting(message):
             # Hi/hello resets stale language practice and is never
