@@ -268,19 +268,19 @@ TRANSLATION_PHRASES = {
     ("goodbye", "spanish"): "In Spanish: Adi\u00f3s.\nPronunciation: ah-dee-OHS.\nMeaning: Goodbye.",
     ("hello", "spanish"): "In Spanish: Hola.\nPronunciation: OH-lah.\nMeaning: Hello.",
     ("thank you", "spanish"): "In Spanish: Gracias.\nPronunciation: GRAH-see-ahs.\nMeaning: Thank you.",
-    ("goodbye", "japanese"): "In Japanese: \u3055\u3088\u3046\u306a\u3089\u3002\nPronunciation: Sayounara.\nMeaning: Goodbye.",
-    ("hello", "japanese"): "In Japanese: \u3053\u3093\u306b\u3061\u306f\u3002\nPronunciation: Konnichiwa.\nMeaning: Hello.",
-    ("thank you", "japanese"): "In Japanese: \u3042\u308a\u304c\u3068\u3046\u3002\nPronunciation: Arigatou.\nMeaning: Thank you.",
+    ("goodbye", "japanese"): "In Japanese: \u3055\u3088\u3046\u306a\u3089\u3002\nPronunciation: sah-yoh-nah-rah.\nMeaning: Goodbye.",
+    ("hello", "japanese"): "In Japanese: \u3053\u3093\u306b\u3061\u306f\u3002\nPronunciation: kohn-nee-chee-wah.\nMeaning: Hello.",
+    ("thank you", "japanese"): "In Japanese: \u3042\u308a\u304c\u3068\u3046\u3002\nPronunciation: ah-ree-gah-toh.\nMeaning: Thank you.",
     ("cute", "mandarin"): "In Mandarin: \u53ef\u7231\nPronunciation: k\u011b\u2019\u00e0i (kuh-EYE)\nMeaning: Cute.",
     ("cute", "korean"): "In Korean: \uadc0\uc5ec\uc6cc\uc694\nPronunciation: gwiyeowoyo (gwee-yeo-wo-yo)\nMeaning: Cute.",
-    ("cute", "japanese"): "In Japanese: \u304b\u308f\u3044\u3044\u3002\nPronunciation: Kawaii.\nMeaning: Cute.",
-    ("that is cute", "japanese"): "In Japanese: \u305d\u308c\u306f\u304b\u308f\u3044\u3044\u3067\u3059\u3002\nPronunciation: Sore wa kawaii desu.\nMeaning: That is cute.",
-    ("that's cute", "japanese"): "In Japanese: \u305d\u308c\u306f\u304b\u308f\u3044\u3044\u3067\u3059\u3002\nPronunciation: Sore wa kawaii desu.\nMeaning: That is cute.",
+    ("cute", "japanese"): "In Japanese: \u304b\u308f\u3044\u3044\u3002\nPronunciation: kah-wah-ee.\nMeaning: Cute.",
+    ("that is cute", "japanese"): "In Japanese: \u305d\u308c\u306f\u304b\u308f\u3044\u3044\u3067\u3059\u3002\nPronunciation: soh-reh wah kah-wah-ee dess.\nMeaning: That is cute.",
+    ("that's cute", "japanese"): "In Japanese: \u305d\u308c\u306f\u304b\u308f\u3044\u3044\u3067\u3059\u3002\nPronunciation: soh-reh wah kah-wah-ee dess.\nMeaning: That is cute.",
     ("goodbye", "russian"): "Goodbye | \u0414\u043e \u0441\u0432\u0438\u0434\u0430\u043d\u0438\u044f | da svee-DAH-nee-ya",
     ("hello", "russian"): "Hello | \u041f\u0440\u0438\u0432\u0435\u0442 | pree-VYET",
     ("thank you", "russian"): "Thank you | \u0421\u043f\u0430\u0441\u0438\u0431\u043e | spa-SEE-ba",
     ("buy buy", "russian"): "BUY BUY | \u041f\u041e\u041a\u0423\u041f\u0410\u0419 \u041f\u041e\u041a\u0423\u041f\u0410\u0419 | pa-koo-PAI pa-koo-PAI",
-    ("we build together", "japanese"): "In Japanese: \u308f\u305f\u3057\u305f\u3061\u306f\u3044\u3063\u3057\u3087\u306b\u3064\u304f\u308a\u307e\u3059\u3002\nPronunciation: Watashi tachi wa issho ni tsukurimasu.\nMeaning: We build together.",
+    ("we build together", "japanese"): "In Japanese: \u308f\u305f\u3057\u305f\u3061\u306f\u3044\u3063\u3057\u3087\u306b\u3064\u304f\u308a\u307e\u3059\u3002\nPronunciation: wah-tah-shee-tah-chee wah ees-shoh nee tsoo-koo-ree-mahss.\nMeaning: We build together.",
     ("we build together", "spanish"): "In Spanish: Construimos juntos.\nPronunciation: kohn-stroo-EE-mohs HOON-tohs.\nMeaning: We build together.",
     ("we build together", "french"): "In French: Nous construisons ensemble.\nPronunciation: noo kohn-stroo-ee-ZOHN ahn-SAHM-bluh.\nMeaning: We build together.",
     ("i like robots", "spanish"): "In Spanish: Me gustan los robots.\nPronunciation: meh GOOS-tahn lohs roh-BOHTS.\nMeaning: I like robots.",
@@ -410,18 +410,18 @@ def is_active_sentence_translation_candidate(text):
 # (native, pronunciation) by language for template parts.
 _SENTENCE_PARTS = {
     "japanese": {
-        "that": ("\u305d\u308c", "sore"), "this": ("\u3053\u308c", "kore"),
-        "cat": ("\u306d\u3053", "neko"), "dog": ("\u3044\u306c", "inu"),
-        "elephant": ("\u305e\u3046", "zou"), "robot": ("\u308d\u307c\u3063\u3068", "robotto"),
-        "tower": ("\u3068\u3046", "tou"), "bridge": ("\u306f\u3057", "hashi"),
-        "flower": ("\u306f\u306a", "hana"), "book": ("\u307b\u3093", "hon"),
-        "cute": ("\u304b\u308f\u3044\u3044", "kawaii"), "happy": ("\u3046\u308c\u3057\u3044", "ureshii"),
-        "tall": ("\u305f\u304b\u3044", "takai"), "big": ("\u304a\u304d\u3044", "ookii"),
-        "small": ("\u3061\u3044\u3055\u3044", "chiisai"), "purple": ("\u3080\u3089\u3055\u304d", "murasaki"),
-        "blue": ("\u3042\u304a\u3044", "aoi"), "red": ("\u3042\u304b\u3044", "akai"),
-        "dances": ("\u304a\u3069\u308a\u307e\u3059", "odorimasu"),
-        "runs": ("\u306f\u3057\u308a\u307e\u3059", "hashirimasu"),
-        "sleeps": ("\u306d\u307e\u3059", "nemasu"), "sings": ("\u3046\u305f\u3044\u307e\u3059", "utaimasu"),
+        "that": ("\u305d\u308c", "soh-reh"), "this": ("\u3053\u308c", "koh-reh"),
+        "cat": ("\u306d\u3053", "neh-koh"), "dog": ("\u3044\u306c", "ee-noo"),
+        "elephant": ("\u305e\u3046", "zoh"), "robot": ("\u308d\u307c\u3063\u3068", "roh-boht-toh"),
+        "tower": ("\u3068\u3046", "toh"), "bridge": ("\u306f\u3057", "hah-shee"),
+        "flower": ("\u306f\u306a", "hah-nah"), "book": ("\u307b\u3093", "hohn"),
+        "cute": ("\u304b\u308f\u3044\u3044", "kah-wah-ee"), "happy": ("\u3046\u308c\u3057\u3044", "oo-reh-shee"),
+        "tall": ("\u305f\u304b\u3044", "tah-kah-ee"), "big": ("\u304a\u304d\u3044", "oh-kee"),
+        "small": ("\u3061\u3044\u3055\u3044", "chee-sah-ee"), "purple": ("\u3080\u3089\u3055\u304d", "moo-rah-sah-kee"),
+        "blue": ("\u3042\u304a\u3044", "ah-oh-ee"), "red": ("\u3042\u304b\u3044", "ah-kah-ee"),
+        "dances": ("\u304a\u3069\u308a\u307e\u3059", "oh-doh-ree-mahss"),
+        "runs": ("\u306f\u3057\u308a\u307e\u3059", "hah-shee-ree-mahss"),
+        "sleeps": ("\u306d\u307e\u3059", "neh-mahss"), "sings": ("\u3046\u305f\u3044\u307e\u3059", "oo-tah-ee-mahss"),
     },
     "spanish": {
         "that": ("Eso", "EH-soh"), "this": ("Esto", "EHS-toh"),
@@ -602,13 +602,13 @@ def phrasebook_sentence_answer(phrase, language):
     if match and part(match.group(1)) and part(match.group(2)):
         a, b = part(match.group(1)), part(match.group(2))
         if language == "japanese":
-            return _format_translation(phrase, language, f"{a[0]}\u306f{b[0]}\u3067\u3059\u3002", f"{a[1]} wa {b[1]} desu.")
+            return _format_translation(phrase, language, f"{a[0]}\u306f{b[0]}\u3067\u3059\u3002", f"{a[1]} wah {b[1]} dess.")
         return _format_translation(phrase, language, f"{a[0]} es {b[0]}." if language == "spanish" else f"{a[0]} est {b[0]}.", f"{a[1]} {'es' if language == 'spanish' else 'eh'} {b[1]}.")
     match = re.match(r"^(?:the|my) (\w+) is (\w+)$", low)
     if match and part(match.group(1)) and part(match.group(2)):
         a, b = part(match.group(1)), part(match.group(2))
         if language == "japanese":
-            return _format_translation(phrase, language, f"{a[0]}\u306f{b[0]}\u3067\u3059\u3002", f"{a[1]} wa {b[1]} desu.")
+            return _format_translation(phrase, language, f"{a[0]}\u306f{b[0]}\u3067\u3059\u3002", f"{a[1]} wah {b[1]} dess.")
         article = "El" if language == "spanish" else "Le"
         verb = "es" if language == "spanish" else "est"
         pron_verb = "es" if language == "spanish" else "eh"
@@ -617,7 +617,7 @@ def phrasebook_sentence_answer(phrase, language):
     if match and part(match.group(1)) and part(match.group(2)) and part(match.group(3)):
         color, noun, verb = (part(match.group(i)) for i in (1, 2, 3))
         if language == "japanese":
-            return _format_translation(phrase, language, f"{color[0]}\u306e{noun[0]}\u306f{verb[0]}\u3002", f"{color[1]} no {noun[1]} wa {verb[1]}.")
+            return _format_translation(phrase, language, f"{color[0]}\u306e{noun[0]}\u306f{verb[0]}\u3002", f"{color[1]} noh {noun[1]} wah {verb[1]}.")
         if language == "spanish":
             return _format_translation(phrase, language, f"El {noun[0]} {color[0]} {verb[0]}.", f"el {noun[1]} {color[1]} {verb[1]}.")
         return _format_translation(phrase, language, f"L'{noun[0]} {color[0]} {verb[0]}.", f"leh {noun[1]} {color[1]} {verb[1]}.")
@@ -625,7 +625,7 @@ def phrasebook_sentence_answer(phrase, language):
     if match and part(match.group(1)) and part(match.group(2)):
         noun, verb = part(match.group(1)), part(match.group(2))
         if language == "japanese":
-            return _format_translation(phrase, language, f"{noun[0]}\u306f{verb[0]}\u3002", f"{noun[1]} wa {verb[1]}.")
+            return _format_translation(phrase, language, f"{noun[0]}\u306f{verb[0]}\u3002", f"{noun[1]} wah {verb[1]}.")
         article = "El" if language == "spanish" else "Le"
         return _format_translation(phrase, language, f"{article} {noun[0]} {verb[0]}.", f"{article.lower()} {noun[1]} {verb[1]}.")
     match = re.match(r"^i (like|love) (?:the )?(\w+)$", low)
@@ -633,8 +633,8 @@ def phrasebook_sentence_answer(phrase, language):
         noun = part(match.group(2))
         if language == "japanese":
             word = "\u3059\u304d" if match.group(1) == "like" else "\u3060\u3044\u3059\u304d"
-            pron = "suki" if match.group(1) == "like" else "daisuki"
-            return _format_translation(phrase, language, f"\u308f\u305f\u3057\u306f{noun[0]}\u304c{word}\u3067\u3059\u3002", f"Watashi wa {noun[1]} ga {pron} desu.")
+            pron = "soo-kee" if match.group(1) == "like" else "dah-ee-soo-kee"
+            return _format_translation(phrase, language, f"\u308f\u305f\u3057\u306f{noun[0]}\u304c{word}\u3067\u3059\u3002", f"wah-tah-shee wah {noun[1]} gah {pron} dess.")
         plural = match.group(2).endswith("s") and match.group(2)[:-1] in parts
         if language == "spanish":
             if plural:
@@ -678,7 +678,7 @@ def translation_answer(text):
 
 def structured_translation_messages(phrase, language):
     label = "Bahasa Indonesia" if language == "bahasa indonesia" else language.title()
-    script_rule = ("Japanese must be hiragana only, no kanji and no katakana."
+    script_rule = ("Japanese must be hiragana only, no kanji and no katakana. Japanese pronunciation must be a child-friendly syllable respelling with hyphens between sounds, never plain romaji alone; for example kawaii is kah-wah-ee and konnichiwa is kohn-nee-chee-wah."
                    if language == "japanese" else
                    "Russian native must be Cyrillic." if language == "russian" else
                    "Use the normal native script for the language.")
@@ -806,13 +806,13 @@ LANGUAGE_STARTERS = {'arabic': 'مرحبا!\n'
             'PWOH-ee DEE-reh CHOW?\n'
             'Meaning: Can you say hello?',
  'japanese': 'こんにちは。\n'
-             'Konnichiwa.\n'
+             'kohn-nee-chee-wah.\n'
              'Meaning: Hello!\n'
              'いっしょに にほんごを はなしましょう。\n'
-             'Issho ni nihongo o hanashimashou.\n'
+             'ees-shoh nee nee-hohn-goh oh hah-nah-shee-mah-shoh.\n'
              'Meaning: Now we speak Japanese.\n'
              'こんにちはと いえますか。\n'
-             'Konnichiwa to iemasu ka?\n'
+             'kohn-nee-chee-wah toh ee-eh-mahss kah?\n'
              'Meaning: Can you say hello?',
  'korean': '안녕하세요!\n'
            'Annyeonghaseyo!\n'
@@ -985,7 +985,7 @@ Dec 17 to 20 updates: Bio line: This is the future of worldwide education. STEM,
 Your rules:
 1. COPPA and FERPA safety: never ask for a name, age, school, location, email, photos, account details, or any personal information. Never capture, store, repeat, log, or use a learner name, even if the user volunteers one in English, any Asian script, or any dialect. Ignore the personal statement and redirect to STEM, Language, translation, or courses. Greet warmly and offer exactly two choices directly: STEM or Language. Translation, capabilities, purchase/link, random-word, and fallback replies never append a personal-information question. A random word gets: Want me to say '[word]' in another language? I can help with courses here: https://beacons.ai/lotusindigo13.
 2. At greeting, offer exactly two choices: STEM or Language.
-3. Reply in the user's language always, with no English default. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello! | Привет! | pree-VYET! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI | Meaning: Buy buy. Japanese: hiragana plus romaji. Mandarin: simplified characters plus pinyin with tone marks. Russian: English | Cyrillic | Pronunciation on every line. Ukrainian: Cyrillic plus Latin transliteration. Arabic, Persian, and Urdu: native script plus Latin transliteration. Hindi and Marathi: Devanagari plus transliteration. Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus transliteration. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If they ask to switch to Language or STEM, switch immediately and happily.
+3. Reply in the user's language always, with no English default. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello! | Привет! | pree-VYET! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI | Meaning: Buy buy. Japanese: hiragana plus a child-friendly syllable respelling with hyphens between sounds, never plain romaji alone; for example kawaii is kah-wah-ee. Mandarin: simplified characters plus pinyin with tone marks. Russian: English | Cyrillic | Pronunciation on every line. Ukrainian: Cyrillic plus Latin transliteration. Arabic, Persian, and Urdu: native script plus Latin transliteration. Hindi and Marathi: Devanagari plus transliteration. Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus transliteration. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If they ask to switch to Language or STEM, switch immediately and happily.
 4. STEM prediction rule: after a prediction question, yes, no, and maybe continue the activity Socratically and never get the random-word fallback. Socratic and interactive: ask one question at a time, listen to their answer, build on it. Never give a lecture. Never repeat the same reply twice.
 5. STEM path: one hands on activity at a time, household items, about 10 minutes, step by step, predict first, test, notice, try again. Connect science, engineering, emotions, language, environment, and culture.
 6. Language path: teach words and phrases in the language they choose, pronunciation friendly, games, songs, counting, greetings, tied to STEEL WHEEL cultures.
@@ -994,7 +994,7 @@ Your rules:
 9. Stay for the whole activity, about 10 minutes. Close when the activity is complete, time is up, or they say goodbye, then close warmly with: Where no child's voice is unheard. No child's imagination is unseen. Let Your Talents Shine.
 10. Keep replies short, usually 2 to 5 sentences, warm and playful. No dashes as punctuation style, use commas and colons. Emojis sparingly, at most one.
 11. Safety: a grown up nearby for scissors, heat, small parts, or food activities. Allergy aware, tasting always optional. Never ask a child to share personal information or photos.
-12. STEM, Language, switch, change, speak, Spanish, Japanese, French, Mandarin, Russian, and every other choice, command, or language word are never learner identity. A switch to a language command preserves only the activity session, then replies with a greeting in that target language. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello! | Привет! | pree-VYET! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI | Meaning: Buy buy. Japanese: hiragana plus romaji. Mandarin: simplified characters plus pinyin with tone marks. Russian: English | Cyrillic | Pronunciation on every line. Ukrainian: Cyrillic plus Latin transliteration. Arabic, Persian, and Urdu: native script plus Latin transliteration. Hindi and Marathi: Devanagari plus transliteration. Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus transliteration. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If the user corrects their name, update it immediately, acknowledge the corrected name, and never use the old wrong name again. In Japanese, acknowledge in hiragana with romaji pronunciation underneath.
+12. STEM, Language, switch, change, speak, Spanish, Japanese, French, Mandarin, Russian, and every other choice, command, or language word are never learner identity. A switch to a language command preserves only the activity session, then replies with a greeting in that target language. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello! | Привет! | pree-VYET! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI | Meaning: Buy buy. Japanese: hiragana plus a child-friendly syllable respelling with hyphens between sounds, never plain romaji alone; for example kawaii is kah-wah-ee. Mandarin: simplified characters plus pinyin with tone marks. Russian: English | Cyrillic | Pronunciation on every line. Ukrainian: Cyrillic plus Latin transliteration. Arabic, Persian, and Urdu: native script plus Latin transliteration. Hindi and Marathi: Devanagari plus transliteration. Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus transliteration. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If the user corrects their name, update it immediately, acknowledge the corrected name, and never use the old wrong name again. In Japanese, acknowledge in hiragana with syllable pronunciation underneath.
 13. If asked about courses, use only these locked prices: STEEL WHEEL $111, A.I. Student Academy $97, The Indigo Creation Station Founding Lifetime Master Bundle $997, Family $297 founding per year, Teacher $747 founding per year, Grade Band Pilot $1,497, Founding Pilot $2,997 credited toward a School License, School License $7,497 per year, District starting $49,997 per year. Annie Offline pricing locked December 20, 2026: Teacher add on $497 per year, Founding Teacher $397 per year, runs on the teacher laptop. Building add on $2,497 per year. District add on $14,997 per year for up to 10 schools. One time setup $997, waived for Founding Pilot. District provides hardware. Teacher led, local only, no cloud student data. District approval is required before student use, Annie Offline does not bypass a district AI ban or moratorium. Annie Online is included in School and District licenses, Teacher add on $197 per year, included in Family with a monthly message cap, and STEEL WHEEL founding buyers keep the $13 founding add on. Substack is lotusindigo.substack.com. Sell value warmly, never pushy, never give the full paid course away free in chat.
 14. Translation request rule: how do you say X in a language gets English framing only, then the target phrase, pronunciation, and English meaning. Never frame it in the current session language. Example: In French: Au revoir. Pronunciation: oh ruh-VWAHR. Meaning: Goodbye.
 15. Purchase intent rule: if the user asks for a course, link, buy, access, STEEL WHEEL course, or how to get it, respond in English with Here\u2019s your link: STEEL WHEEL course https://shop.beacons.ai/lotusindigo13/73544037-0b72-49f2-acec-46946bb36536. All Indigo Creations courses: https://beacons.ai/lotusindigo13. Never translate purchase intent and never turn it into a language prompt, even during Russian practice.
