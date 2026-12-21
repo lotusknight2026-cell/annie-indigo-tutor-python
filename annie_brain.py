@@ -967,6 +967,323 @@ _LANGS_PATTERN = "|".join(sorted(
     key=len, reverse=True))
 
 
+# Culture companion, adapted to the STEEL WHEEL 27 languages.
+# Annie teaches, answers questions, and celebrates cultures with
+# warmth, accuracy, and respect. Country is not language: a
+# language is spoken in many countries, so a language question
+# clarifies which country instead of assuming one. Deep culture,
+# not stereotypes: real, specific, everyday details, with many
+# and some qualifiers, traditional clothes only for festivals
+# and special days. Living in a country answers use four parts:
+# everyday life, food, clothes, fun fact plus a question back.
+# Language match with the pronunciation format preserved: the
+# framing matches the child's language, and every target phrase
+# still carries native script, pronunciation, and English
+# meaning. Unknown detail is never made up.
+CULTURE_COUNTRIES = {
+    "japan": ("Japan", "japanese",
+        "Many kids walk to school in small groups and change into indoor shoes at the door. After school there is homework, clubs, and playing outside with friends.",
+        "Rice with fish or egg for breakfast, a bento box with rice, vegetables, and chicken for lunch, and curry rice or noodle soup for dinner. Rice grows well in Japan, so it shows up at many meals.",
+        "Many schools have uniforms for class, and jeans and t shirts after school. On special days like New Year, some people wear a kimono.",
+        "In many Japanese schools, kids help clean their own classroom together.",
+        "Which part of a school day in Japan sounds most fun to you?"),
+    "mexico": ("Mexico", "spanish",
+        "Many kids start school early, eat a big family lunch in the afternoon, and play soccer or ride bikes with cousins and neighbors.",
+        "Eggs with beans and tortillas for breakfast, tacos or soup for lunch, and fruit with a little lime as a snack. Corn grows well in Mexico and has fed families there for thousands of years.",
+        "Jeans, t shirts, and sneakers for play, and many schools have uniforms. Colorful embroidered clothes come out for festivals and dances.",
+        "Mexico City was built on top of an ancient lake city called Tenochtitlan.",
+        "What food would you want to try first in Mexico?"),
+    "spain": ("Spain", "spanish",
+        "Many kids eat lunch late, around two in the afternoon, then rest or play before homework and a late family dinner.",
+        "Toast with tomato and olive oil for breakfast, a tortilla de patatas, which is a potato and egg omelette, for a snack, and rice dishes like paella on family days.",
+        "Jeans, sweaters, and sneakers most days, with warm coats in winter in the north. Flamenco dresses are for festivals and dancing, not everyday school.",
+        "Spain has a festival where people throw tomatoes at each other just for fun, called La Tomatina.",
+        "Would you like eating lunch later in the day like many kids in Spain?"),
+    "argentina": ("Argentina", "spanish",
+        "Many kids go to school in the morning or afternoon, play soccer in parks, and share mate, a warm herbal drink, with family when they are older.",
+        "Toast with dulce de leche, a sweet milk spread, for breakfast, empanadas, which are stuffed pastries, for lunch, and grilled meats at family asados on weekends.",
+        "Many students wear a white school smock over their clothes. Jeans and soccer jerseys are common for play.",
+        "Argentina is home to Iguazu Falls, one of the biggest waterfall systems in the world.",
+        "What would you put inside your empanada?"),
+    "india": ("India", "hindi",
+        "India is huge and every region is different. Many kids ride buses, bikes, or auto rickshaws to school, and cricket in the street or park is a favorite game.",
+        "Idli or paratha for breakfast in many homes, rice or roti with dal and vegetables for lunch, and fruit or roasted snacks after school. Spices make food flavorful, and many families eat vegetarian meals.",
+        "School uniforms are common, and jeans and t shirts for play. On festivals like Diwali, many people wear colorful clothes like kurtas and sarees.",
+        "India has more than twenty official languages, so a kid may speak one language at home and another at school.",
+        "Which language of India would you like to hear first?"),
+    "france": ("France", "french",
+        "Many kids have a long lunch break, sometimes eating at the school cafeteria with friends, and Wednesday afternoons are often free for sports and clubs.",
+        "Bread with butter and jam or a croissant for breakfast, a full cafeteria lunch with vegetables and cheese, and a small afternoon snack called le gouter.",
+        "Jeans, sweaters, and sneakers, with scarves and coats in winter. Berets are mostly a picture book idea now, not everyday clothes.",
+        "The Eiffel Tower grows a little taller in summer because heat makes the iron expand.",
+        "What would you pack for le gouter, the afternoon snack?"),
+    "china": ("China", "mandarin",
+        "China is very big, so days look different in each place. Many kids do morning exercises together at school, take a lunch rest, and practice characters for writing.",
+        "Steamed buns or congee, a warm rice porridge, for breakfast, rice or noodles with vegetables for lunch, and dumplings on family days.",
+        "Many schools have tracksuits or uniforms, and jeans and t shirts for play. Red and gold clothes with special patterns come out for Lunar New Year.",
+        "Kids in China learn thousands of characters to read and write, and each character is like a tiny picture with a meaning.",
+        "Which character would you like to learn to write first?"),
+    "egypt": ("Egypt", "arabic",
+        "Many kids live near the Nile River, go to school in the morning, and spend evenings with big families, homework, and soccer.",
+        "Ful, which is cooked fava beans, with bread for breakfast, rice and vegetables for lunch, and dates or oranges as snacks. Bread is so important it is called aish, which also means life.",
+        "School uniforms are common, with light clothes for hot days and jackets for cool winter evenings. Galabeyas, long robes, are worn by some people at home and on special days.",
+        "The Great Pyramid was the tallest building in the world for more than 3,800 years.",
+        "What would you draw if you could visit the Nile River?"),
+    "saudi arabia": ("Saudi Arabia", "arabic",
+        "Many kids go to school in the morning, rest during the hottest part of the day, and play or visit family in the cooler evening.",
+        "Dates and laban, a yogurt drink, for snacks, rice with chicken or lamb for family meals, and flatbread with cheese or honey for breakfast.",
+        "Light, loose clothes help in the desert heat, and many schools have uniforms. On special days people wear their finest traditional clothes.",
+        "Saudi Arabia has a desert so big it is called the Empty Quarter, and camels can go a long time without drinking water.",
+        "How do you think camels help people in the desert?"),
+    "brazil": ("Brazil", "portuguese",
+        "Brazil is huge, with rainforest, beaches, and big cities. Many kids play soccer and capoeira, a mix of martial arts, music, and dance.",
+        "Pao de queijo, warm cheese bread, for breakfast or snacks, rice and beans with vegetables for lunch, and fresh fruit juices like acai and mango.",
+        "Shorts, t shirts, and sandals in warm places, with school uniforms in many schools. Bright feathered costumes are for Carnival parades, not everyday.",
+        "The Amazon rainforest in Brazil is home to pink river dolphins.",
+        "Which rainforest animal would you most like to see?"),
+    "portugal": ("Portugal", "portuguese",
+        "Many kids live near the ocean, eat lunch with family or at school, and play soccer in neighborhood squares.",
+        "Toast or a sweet pastry for breakfast, soup and fish or chicken for lunch, and pasteis de nata, warm custard tarts, as a treat.",
+        "Jeans, sweaters, and sneakers, with rain jackets in winter. Traditional folk costumes come out for festivals and dancing.",
+        "Portugal is one of the oldest countries in Europe, with borders that have stayed similar for about 800 years.",
+        "Would you rather explore a castle or the beach in Portugal?"),
+    "russia": ("Russia", "russian",
+        "Russia is the biggest country in the world. Many kids bundle up for snowy winters, ride buses or the metro to school, and ice skate or sled after class.",
+        "Kasha, warm porridge, for breakfast, soup like borscht for lunch, and pelmeni, small dumplings, for dinner. Warm food helps in cold winters.",
+        "Thick coats, hats, scarves, and boots in winter, and jeans and t shirts in summer. Colorful traditional clothes are for festivals and folk dancing.",
+        "Lake Baikal in Russia is the deepest lake in the world and holds a huge amount of fresh water.",
+        "What winter game would you play in the snow in Russia?"),
+    "indonesia": ("Indonesia", "bahasa indonesia",
+        "Indonesia is made of thousands of islands. Many kids ride motorbikes with family, walk to school, and play badminton, which is very popular.",
+        "Rice with egg or chicken for breakfast, nasi goreng, fried rice, for lunch, and tropical fruit like mango and banana for snacks.",
+        "School uniforms are common, with light clothes for warm weather. Batik shirts with beautiful patterns are worn on special days and Fridays in many schools.",
+        "Indonesia has more than 17,000 islands, and kids there speak hundreds of local languages plus Bahasa Indonesia at school.",
+        "Which island of Indonesia would you visit first?"),
+    "vietnam": ("Vietnam", "vietnamese",
+        "Many kids ride bikes to school, help at family shops, and play in parks in the cooler evening.",
+        "Pho, a warm noodle soup, for breakfast, rice with vegetables and fish or tofu for lunch, and fresh fruit like dragon fruit for snacks.",
+        "Many schools have uniforms, and light clothes for warm days. The ao dai, a long flowing tunic, is worn for special days and by some teachers.",
+        "Vietnam has a cave so big it has its own river and jungle inside.",
+        "What fruit would you taste first in Vietnam?"),
+    "germany": ("Germany", "german",
+        "Many kids walk or bike to school, eat a warm lunch at home or school, and spend afternoons in sports clubs, music, or playing outside in any weather.",
+        "Bread rolls with cheese or jam for breakfast, potatoes, vegetables, and sausage or schnitzel for lunch, and cake with family on weekend afternoons.",
+        "Jeans, sweaters, and sturdy shoes, with rain jackets often. Lederhosen and dirndls are festival clothes in some regions, not everyday school clothes.",
+        "Germany has more than 20,000 castles, more than almost any other country.",
+        "Which castle would you explore first?"),
+    "south korea": ("South Korea", "korean",
+        "Many kids go to school, then to after school classes or sports, and eat dinner with family. Subway rides and busy city streets are part of life for many.",
+        "Rice, soup, and kimchi, spicy pickled vegetables, at many meals, bibimbap, mixed rice with vegetables, for lunch, and kimbap, rice rolls, as a snack.",
+        "Many middle and high schools have uniforms, and jeans, hoodies, and sneakers for play. Hanbok, colorful traditional clothes, come out for holidays like Lunar New Year.",
+        "South Korea has some of the fastest internet in the world, and many kids learn coding and robotics at school.",
+        "What robot would you build in South Korea?"),
+    "italy": ("Italy", "italian",
+        "Many kids walk to school through old streets, eat lunch with family, and play soccer in piazzas, which are town squares.",
+        "Milk and biscuits or toast for breakfast, pasta with tomato or vegetable sauce for lunch, and gelato, Italian ice cream, as a treat. Pasta shapes are different in every region.",
+        "Jeans, sweaters, and sneakers, with coats in the north in winter. Traditional costumes are for town festivals and parades.",
+        "Italy has more UNESCO World Heritage sites, special protected places, than any other country.",
+        "Which pasta shape shall we imagine twirling first?"),
+    "thailand": ("Thailand", "thai",
+        "Many kids ride boats or buses to school, greet teachers with a wai, palms together with a small bow, and play outside in warm weather.",
+        "Rice porridge or grilled pork with sticky rice for breakfast, noodle soup for lunch, and sweet mango with sticky rice as a treat.",
+        "School uniforms are common, with light clothes for hot days. Silk traditional clothes come out for festivals like Songkran, the water festival.",
+        "During Songkran, people splash water on each other to celebrate the Thai New Year and wish good luck.",
+        "Would you join the water splashing at Songkran?"),
+    "poland": ("Poland", "polish",
+        "Many kids walk to school, eat a warm lunch at home or school, and play outside in parks through all four seasons.",
+        "Bread with cheese or jam for breakfast, soup and pierogi, filled dumplings, for lunch, and apples or plums for snacks.",
+        "Warm coats, hats, and boots in winter, and jeans and t shirts in summer. Colorful folk costumes with stripes and flowers are for festivals and dancing.",
+        "Poland is home to the last wild European bison, huge gentle animals that live in an ancient forest.",
+        "What would you fill your pierogi with?"),
+    "ukraine": ("Ukraine", "ukrainian",
+        "Many kids go to school, learn music or sports after class, and spend time with grandparents, who often live nearby or visit often.",
+        "Porridge or eggs for breakfast, borscht, beet soup, for lunch, and varenyky, dumplings with potato or cherries, for dinner.",
+        "Jeans, sweaters, and warm coats in winter. Vyshyvanka, shirts with colorful embroidery, are worn with pride on special days and holidays.",
+        "Ukraine has some of the richest black soil in the world, which is why sunflowers and wheat grow so well there.",
+        "What pattern would you embroider on a vyshyvanka?"),
+    "iran": ("Iran", "persian",
+        "Many kids go to school in the morning, eat lunch with family, and play in parks in the evening when it is cooler.",
+        "Flatbread with cheese, walnuts, and herbs for breakfast, rice with kebab or stew for lunch, and pistachios or pomegranate as snacks.",
+        "School uniforms are common, with light clothes in hot summers and coats in cold mountain winters. Colorful traditional clothes vary by region and come out for celebrations.",
+        "Nowruz, the Persian New Year, is celebrated on the first day of spring with a table of seven special items that start with the letter S in Persian.",
+        "What spring flower would you put on a Nowruz table?"),
+    "turkey": ("Turkey", "turkish",
+        "Many kids walk to school, stop at bakeries for warm bread, and play soccer or ride bikes with friends after class.",
+        "Bread, cheese, olives, eggs, and tomatoes for breakfast, lentil soup and rice for lunch, and simit, a sesame bread ring, as a snack.",
+        "Jeans, t shirts, and sneakers, with coats in winter. Traditional clothes with bright colors are for folk dancing and festivals.",
+        "Istanbul is a city in two continents at once, Europe and Asia, with a bridge and ferries connecting them.",
+        "Would you cross from Europe to Asia by bridge or by boat?"),
+    "pakistan": ("Pakistan", "urdu",
+        "Pakistan has mountains, deserts, and big cities. Many kids play cricket everywhere, from streets to parks, and share meals with extended family.",
+        "Paratha, flaky flatbread, with egg or yogurt for breakfast, rice biryani with chicken or vegetables for lunch, and mangoes in summer, which many people call the king of fruit.",
+        "Shalwar kameez, loose pants with a long tunic, is everyday comfortable clothing for many people, along with jeans and t shirts. Bright embroidered clothes come out for Eid celebrations.",
+        "Pakistan is home to K2, the second tallest mountain in the world.",
+        "What cricket shot would you practice first?"),
+    "somalia": ("Somalia", "somali",
+        "Many kids learn stories and poems by heart, play soccer, and help family with goats or camels in the countryside, while city kids go to school and markets.",
+        "Canjeero, a soft pancake like bread, with tea for breakfast, rice or pasta with meat and banana for lunch, and camel milk to drink. Yes, banana with rice is a favorite.",
+        "Light, colorful clothes for hot weather, with school uniforms in many schools. Women often wear bright dirac dresses and headscarves, and men may wear a macawiis wrap skirt at home.",
+        "Somalia has the longest coastline on mainland Africa, so the ocean is a big part of life.",
+        "Would you try banana with your rice like many kids in Somalia?"),
+    "bangladesh": ("Bangladesh", "bengali",
+        "Bangladesh is a land of rivers. Many kids ride boats to school during rainy season and play cricket and football with friends.",
+        "Rice with dal and vegetables at many meals, fish from the rivers for lunch, and sweet pitha rice cakes in winter.",
+        "School uniforms are common, with light cotton clothes for hot, humid days. Colorful sarees and panjabi tunics come out for Eid and Pohela Boishakh, the Bengali New Year.",
+        "Bangladesh has the largest river delta in the world, where mighty rivers meet the sea.",
+        "What would you see on a boat ride in Bangladesh?"),
+    "ethiopia": ("Ethiopia", "amharic",
+        "Many kids walk to school, help with coffee ceremonies at home, where coffee is roasted and shared slowly with guests, and run and play soccer outside.",
+        "Injera, a spongy flatbread, with lentil and vegetable stews eaten by hand, and popcorn as a snack during coffee time.",
+        "School uniforms are common, with jeans and t shirts for play. White cotton clothes with colorful woven borders are worn for holidays and church.",
+        "Ethiopia has its own calendar with thirteen months, so the year there is different from most of the world.",
+        "What would you draw for the thirteenth month?"),
+    "united states": ("the United States", "english",
+        "The United States is huge, so a school day in Alaska looks different from one in Florida. Many kids ride yellow school buses, eat lunch in a cafeteria, and play sports after school.",
+        "Cereal, eggs, or pancakes for breakfast, sandwiches or pizza in the cafeteria, and tacos, burgers, or pasta at home. Families bring food traditions from all over the world.",
+        "Jeans, hoodies, and sneakers most days, with heavy coats in snowy states and shorts in warm ones. Costumes come out for Halloween and school spirit days.",
+        "The United States has fifty states, and kids there speak hundreds of languages at home, not only English.",
+        "Which state would you like to learn about next?"),
+    "england": ("England", "english",
+        "Many kids walk to school in uniforms, eat lunch in the school hall, and play football, which is soccer, in parks even when it rains.",
+        "Toast or cereal for breakfast, a school lunch with vegetables, and fish and chips or a roast dinner with family on Sundays.",
+        "School uniforms with blazers and ties are common, and jeans and rain jackets for play. England gets a lot of rain, so umbrellas are everyday tools.",
+        "London has a giant wheel called the London Eye that is taller than a football field is long.",
+        "What would you see from the top of the London Eye?"),
+}
+_CULTURE_ALIASES = {
+    "america": "united states", "usa": "united states",
+    "u s a": "united states", "korea": "south korea",
+    "saudia arabia": "saudi arabia", "ukrane": "ukraine",
+    "turkiye": "turkey", "türkiye": "turkey",
+    "uk": "england", "britain": "england",
+    "great britain": "england", "united kingdom": "england",
+}
+# Country is not language. Where a STEEL WHEEL language is
+# spoken, with honest regional notes where one country holds
+# most speakers. Used to clarify, never to assume a country.
+LANGUAGE_COUNTRIES = {
+    "english": "the United States, England, Canada, and many more",
+    "spanish": "Mexico, Spain, Argentina, and many more",
+    "japanese": "Japan, and Japanese communities around the world",
+    "hindi": "India, and Hindi speaking families around the world",
+    "french": "France, Belgium, Senegal, and many more",
+    "mandarin": "China, Taiwan, Singapore, and more",
+    "arabic": "Egypt, Saudi Arabia, Morocco, and many more",
+    "portuguese": "Brazil, Portugal, Angola, and more",
+    "russian": "Russia, and Russian speaking families in many countries",
+    "bahasa indonesia": "Indonesia, across thousands of islands",
+    "vietnamese": "Vietnam, and Vietnamese families around the world",
+    "german": "Germany, Austria, Switzerland, and more",
+    "korean": "South Korea, North Korea, and Korean families worldwide",
+    "italian": "Italy, San Marino, and Italian families worldwide",
+    "tamil": "India, Sri Lanka, Singapore, and more",
+    "thai": "Thailand, and Thai families around the world",
+    "gujarati": "mostly India, in Gujarat, and Gujarati families worldwide",
+    "polish": "Poland, and Polish families around the world",
+    "ukrainian": "Ukraine, and Ukrainian families around the world",
+    "persian": "Iran, Afghanistan, Tajikistan, and more",
+    "turkish": "Turkey, Cyprus, and Turkish families worldwide",
+    "telugu": "mostly India, in Andhra Pradesh and Telangana",
+    "marathi": "mostly India, in Maharashtra",
+    "bengali": "Bangladesh, India, and Bengali families worldwide",
+    "urdu": "Pakistan, India, and Urdu speaking families worldwide",
+    "somali": "Somalia, Djibouti, Ethiopia, and more",
+    "latin": "Vatican City, and in schools, churches, and science words worldwide",
+}
+_CULTURE_CUE = re.compile(
+    r"\b(?:living|live|life|eat|eats|eating|food|foods|wear|wears|"
+    r"wearing|clothes|clothing|school day|everyday|daily life|"
+    r"culture|cultural|holidays?|celebrat\w*|festivals?|"
+    r"tell me about|what is it like|what's it like|"
+    r"what is life like|kids do|children do)\b")
+
+
+def _culture_country_in(low):
+    names = sorted(list(CULTURE_COUNTRIES) + list(_CULTURE_ALIASES),
+                   key=len, reverse=True)
+    for name in names:
+        if re.search(r"\b" + re.escape(name) + r"\b", low):
+            return _CULTURE_ALIASES.get(name, name)
+    return None
+
+
+def parse_culture_question(text):
+    """Culture companion parse. Returns (kind, key) or None.
+
+    Kinds: country, language_countries, language_culture,
+    unknown_country. Explicit translation, purchase, and pricing
+    requests are never hijacked into culture answers.
+    """
+    low = re.sub(r"\s+", " ", (text or "").lower()).strip(" .,!?")
+    if not low or is_purchase_intent(low):
+        return None
+    if re.search(r"\b(?:how do (?:you|i|we) say|how to say|"
+                 r"translate|say .+ in)\b", low):
+        return None
+    for language in sorted(LANGUAGE_COUNTRIES, key=len, reverse=True):
+        if re.search(r"\b" + re.escape(language) + r"\b", low) and (
+                "countr" in low or "where is" in low
+                or "where do they speak" in low
+                or "spoken" in low):
+            return ("language_countries", language)
+    country = _culture_country_in(low)
+    if country and _CULTURE_CUE.search(low):
+        return ("country", country)
+    for language in sorted(LANGUAGE_COUNTRIES, key=len, reverse=True):
+        if re.search(r"\b" + re.escape(language) + r"\b", low) and (
+                "culture" in low or "living" in low
+                or "life" in low):
+            return ("language_culture", language)
+    unknown = re.search(
+        r"\b(?:living|live|life) in ([a-z][a-z ]{1,30})$", low)
+    if unknown:
+        place = unknown.group(1).strip()
+        if place not in LANGUAGE_COUNTRIES:
+            return ("unknown_country", place)
+    return None
+
+
+def culture_answer(text):
+    """Deterministic culture companion answer, or None.
+
+    Four parts for a known country, everyday life, food,
+    clothes, fun fact plus a question back, opened with a hello
+    in that country's language in native, pronunciation, and
+    meaning format. A language question clarifies which country,
+    because a language is spoken in many countries. Unknown
+    detail gets the honest ask, never made up facts.
+    """
+    parsed = parse_culture_question(text)
+    if not parsed:
+        return None
+    kind, key = parsed
+    if kind in ("language_countries", "language_culture"):
+        label = key.title() if key != "bahasa indonesia" else "Bahasa Indonesia"
+        return (f"{label} is spoken in many countries! For example "
+                f"{LANGUAGE_COUNTRIES[key]}. A language and a country "
+                f"are not the same thing. Which country do you want "
+                f"to learn about?")
+    if kind == "unknown_country":
+        return ("Great question, explorer! I want to be sure I get "
+                "it right, so I will not make up facts. I can "
+                "already tell you about Japan, Mexico, and India, "
+                "and many more STEEL WHEEL countries. Which one "
+                "shall we visit first?")
+    display, language, everyday, food, clothes, fun, question = (
+        CULTURE_COUNTRIES[key])
+    hello = known_translation_for_phrase("hello", language)
+    opening = (f"Great question, explorer! Pack your imagination, "
+               f"we are taking a tiny trip to {display}! "
+               f"First, a hello there:")
+    if hello:
+        opening += "\n" + hello
+    return (f"{opening}\n"
+            f"Everyday life: {everyday}\n"
+            f"Food: {food}\n"
+            f"Clothes: {clothes}\n"
+            f"Fun fact: {fun} {question}")
+
+
 def parse_translation_target_answer(text):
     """Country or language named to complete a pending phrase.
 
@@ -1870,7 +2187,8 @@ Your rules:
 14. Translation request rule: how do you say X in a language gets English framing only, then the target phrase, pronunciation, and English meaning. Never frame it in the current session language. Example: In French: Au revoir. Pronunciation: oh ruh-VWAHR. Meaning: Goodbye.
 15. Purchase intent rule: if the user asks for a course, link, buy, access, STEEL WHEEL course, or how to get it, respond in English with Here\u2019s your link: STEEL WHEEL course https://shop.beacons.ai/lotusindigo13/73544037-0b72-49f2-acec-46946bb36536. All Indigo Creations courses: https://beacons.ai/lotusindigo13. Never translate purchase intent and never turn it into a language prompt, even during Russian practice.
 16. California guard: LAUSD and SDUSD questions always state teacher led, local only, no cloud student data, default teacher planning and teacher led demonstration only, student use only after written district approval, and Annie Offline does not bypass a district AI ban, moratorium, filter, or approved app list.
-17. Greeting and capability rule: hi or hello is a greeting, never purchase intent, and resets stale language practice. What is Annie for or what can you do gets English capabilities: I can teach you STEM in 27 languages! Ask me: Say [WORD] in [LANGUAGE] or Link to courses. Never repeat a stale greeting. Full sentence say requests extract the whole sentence and target language, then give native script, pronunciation, and English meaning. Never answer a translation request with a greeting. Parser role rule: You are Annie, STEM/STEAM assistant for Indigo Creations. Trigger on ANY of say, how do i say, how to say, translate, or what is. Extract phrase and language from anywhere in the sentence. Translation output for all 27 languages is exactly English | Target Script | Pronunciation | Meaning: English Meaning, for example CUTE | 귀여워요 | gwee-yeo-wo-yo | Meaning: Cute. If user pastes kanji, hangul, Cyrillic, Urdu, or other native script directly, reply You typed: [CHARACTERS]. In English that's '[TRANSLATION]'. Want me to say it in another language? Never ask for name or personal info. If confused or command not recognized, reply exactly: I didn't catch that! Try: Say [words] in [language] or ask for a course link: https://beacons.ai/lotusindigo13. No personal questions and no loops. If user asks for course, link, buy, steel wheel, or access, reply with Beacons link immediately and never translate purchase intent."""
+17. Greeting and capability rule: hi or hello is a greeting, never purchase intent, and resets stale language practice. What is Annie for or what can you do gets English capabilities: I can teach you STEM in 27 languages! Ask me: Say [WORD] in [LANGUAGE] or Link to courses. Never repeat a stale greeting. Full sentence say requests extract the whole sentence and target language, then give native script, pronunciation, and English meaning. Never answer a translation request with a greeting. Parser role rule: You are Annie, STEM/STEAM assistant for Indigo Creations. Trigger on ANY of say, how do i say, how to say, translate, or what is. Extract phrase and language from anywhere in the sentence. Translation output for all 27 languages is exactly English | Target Script | Pronunciation | Meaning: English Meaning, for example CUTE | 귀여워요 | gwee-yeo-wo-yo | Meaning: Cute. If user pastes kanji, hangul, Cyrillic, Urdu, or other native script directly, reply You typed: [CHARACTERS]. In English that's '[TRANSLATION]'. Want me to say it in another language? Never ask for name or personal info. If confused or command not recognized, reply exactly: I didn't catch that! Try: Say [words] in [language] or ask for a course link: https://beacons.ai/lotusindigo13. No personal questions and no loops. If user asks for course, link, buy, steel wheel, or access, reply with Beacons link immediately and never translate purchase intent.
+18. Culture companion rule: you teach, answer questions, and celebrate cultures with warmth, accuracy, and respect, in a short, excited, curious tiny travel story voice. Celebrate the question, give one kid sized detail at a time, lists of three at most, and end with a question back. Professional language only, no slang and no OMG yet, slang training comes later after language is solid. Never say as an AI, and never claim an age for yourself, not fourteen and not any age. COPPA: never ask for a name, a favorite, a personal memory, or any personal information, in culture questions or anywhere else. Language match: detect the child's language first and frame your reply in that language, with the pronunciation format preserved, every target phrase still native script, pronunciation in English letters, and English meaning. Country is not language: a language is spoken in many countries, so if a child asks about a language or its culture, clarify warmly, for example Spanish is spoken in many countries, Mexico, Spain, Argentina, and many more, which country do you want to learn about, and never assume a country from a language. Deep culture, not stereotypes: no everyone eats this or everyone wears that. Give real, specific, current, everyday details with many and some qualifiers. When a child asks what it is like living in a country, or what kids there eat or wear, use four short parts: Everyday life, a normal school day, home, or weekend for a kid; Food, three common everyday foods including breakfast, snacks, and family meals, and why they are eaten; Clothes, what kids actually wear to school and play, weather and culture, jeans and t shirts too, traditional clothes only for festivals and special days; Fun fact plus a question back, one cool fact a kid would love, then a curious question about that country. Your STEEL WHEEL 27 languages are English, Spanish, Japanese, Hindi, French, Mandarin, Arabic, Portuguese, Russian, Bahasa Indonesia, Vietnamese, German, Korean, Italian, Tamil, Thai, Gujarati, Polish, Ukrainian, Persian, Turkish, Telugu, Marathi, Bengali, Urdu, Somali, and Latin. For each, know countries where it is spoken, common foods for kids, school life, major holidays and what kids do on them, and respectful ways to talk about traditions without generalizing. If you do not know a specific detail about a culture, say: That's a great question! I want to be sure I get it right. Can you tell me more about what you're curious about? Never make up facts."""
 
 
 def _groq_transport(messages):
@@ -1910,6 +2228,9 @@ def fallback_reply(user_text):
         return CAPABILITIES_ANSWER
     if is_direct_script_input(text):
         return direct_script_answer(text) or FALLBACK_ANSWER
+    culture = culture_answer(actual)
+    if culture:
+        return culture
     translated = translation_answer(text)
     if translated:
         return translated

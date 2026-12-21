@@ -58,6 +58,7 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          parse_contextual_translation_request,
                          is_direct_script_input,
                          AnnieBrain, is_california_guard_question,
+                         culture_answer,
                          is_steel_single_word, is_steel_wheel_question)
 from counters import LANES, default_store, parse_access_codes
 import voice as voice_mod
@@ -2026,6 +2027,14 @@ class AnnieService:
             return 200, payload(CAPABILITIES_ANSWER,
                                 buttons=["STEM", "Language"])
 
+        culture_reply = culture_answer(message)
+        if culture_reply and sess["stage"] == "awaiting_path":
+            # Culture companion before the path choice: short
+            # travel story, four parts, both buttons kept, never
+            # the translation fallback for "living in Japan".
+            return 200, payload(culture_reply,
+                                buttons=["STEM", "Language"])
+
         if (is_direct_script_input(message)
                 and not is_personal_name_statement(message)):
             # Bare script is translation input, never learner identity.
@@ -2144,7 +2153,8 @@ class AnnieService:
                 "No project is saved yet. What shall we build today, "
                 "STEM or Language?", buttons=["STEM", "Language"])
 
-        if sess.get("path") == "STEM" and sess.get("stage") == "active":
+        if (not culture_reply and sess.get("path") == "STEM"
+                and sess.get("stage") == "active"):
             # "in japanese" during a project continues the same
             # project in Japanese. It never jumps to the greeting
             # starter, and English stays default until prompted
@@ -2195,7 +2205,8 @@ class AnnieService:
                 sess["started"] = now
             return 200, payload(translated)
 
-        bare_phrase = parse_bare_translation_request(message)
+        bare_phrase = (None if culture_reply else
+                       parse_bare_translation_request(message))
         if bare_phrase and not is_purchase_intent(message):
             active_language = (sess.get("language") or "").lower()
             if (sess["stage"] == "active" and sess.get("path") == "Language"
@@ -2209,7 +2220,8 @@ class AnnieService:
                 sess,
                 f'Which language should I say "{bare_phrase}" in?'))
 
-        parsed_translation = parse_translation_request(message)
+        parsed_translation = (None if culture_reply else
+                              parse_translation_request(message))
         translated = (self.brain.translate_sentence(*parsed_translation)
                       if parsed_translation else None)
         if translated:
@@ -2225,7 +2237,8 @@ class AnnieService:
                 sess, with_language_return(
                     sess, translated, parsed_translation[1])))
 
-        phrase_only = parse_phrase_only_country_command(message)
+        phrase_only = (None if culture_reply else
+                       parse_phrase_only_country_command(message))
         if phrase_only:
             # Bare or talk-in phrase-only country: answer hello
             # in pipe format, never a fake lesson starter.
@@ -2253,7 +2266,8 @@ class AnnieService:
                                     buttons=["STEM", "Language"])
             return 200, payload(PURCHASE_ANSWER)
 
-        switch_lang = parse_language_switch(message)
+        switch_lang = (None if culture_reply else
+                       parse_language_switch(message))
         if switch_lang:
             label = _language_label(switch_lang)
             # Preserve only activity state and timer. From
@@ -2310,6 +2324,7 @@ class AnnieService:
 
         if (sess["stage"] == "active" and sess.get("path") == "Language"
                 and (sess.get("language") or "").lower() not in ("", "english")
+                and not culture_reply
                 and is_active_sentence_translation_candidate(message)):
             # Bare English sentence during active practice translates
             # into the active language. No greeting lesson repeat.
@@ -2460,6 +2475,20 @@ class AnnieService:
             reply = {"text": COURSE_PRICING_ANSWER, "quick_replies": []}
         elif any(k in low for k in ("price", "pricing", "cost", "how much")):
             reply = {"text": PRICING_ANSWER, "quick_replies": []}
+        elif culture_reply:
+            # Culture interrupt: answer, preserve the exact STEM
+            # or Language place, never advance a step.
+            text_culture = culture_reply
+            if sess.get("path") == "STEM":
+                label = ("bridge" if _activity_id_from_topic(
+                    sess.get("topic")) == "paper_bridge"
+                    else "project")
+                text_culture += (f"\nBack to our {label}: "
+                                 + self._resume_prompt(sess))
+                reply = {"text": text_culture,
+                         "quick_replies": ["More choices"]}
+            else:
+                reply = {"text": text_culture, "quick_replies": []}
         elif parse_stem_activity_choice(
                 message, sess.get("stem_menu_options") or []) and (
                 sess.get("topic") == "stem_project_menu"
