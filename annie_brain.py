@@ -18,9 +18,39 @@ LLM_MODEL = os.environ.get("LLM_MODEL", "openai/gpt-oss-120b")
 MANTRA = ("Where no child's voice is unheard. "
           "No child's imagination is unseen. Let Your Talents Shine.")
 
+# Locked exact answer, Dec 20, 2026. Answered deterministically in
+# code, never by the LLM, so the short reply rule and token cap can
+# never truncate the dates, acronym, or mantra again.
+STEEL_WHEEL_ANSWER = (
+    "STEEL WHEEL runs 26 weeks plus a Somali bonus, 27 languages in "
+    "all, from January 4 to June 27, 2027. Each week has one language "
+    "pair, 3 activities, and one EQ check in, about 10 minutes with "
+    "household items, for kids ages 4 to 10. STEEL means Science "
+    "Teamwork Engineering Emotions Language. WHEEL means Worldwide "
+    "Healthy Environmental Educational Learning. " + MANTRA)
+
+
+def is_steel_wheel_question(text):
+    """True for what-is STEEL WHEEL questions, never price questions."""
+    low = (text or "").lower().replace("\u2019", "'")
+    if "steel wheel" not in low:
+        return False
+    if any(k in low for k in ("price", "pricing", "cost", "how much",
+                              "buy", "purchase", "enroll", "sign up")):
+        return False
+    patterns = (
+        r"what(?:'s| is| does)?\s+(?:the\s+)?steel wheel",
+        r"tell me about\s+(?:the\s+)?steel wheel",
+        r"explain\s+(?:the\s+)?steel wheel",
+        r"how does\s+(?:the\s+)?steel wheel work",
+        r"steel wheel\s+(?:mean|means|stand for|acronym)",
+        r"^\s*steel wheel\s*\??\s*$",
+    )
+    return any(re.search(p, low) for p in patterns)
+
 SYSTEM_PROMPT = """You are Annie Indigo, the multi language STEEL WHEEL STEAM tutor of Indigo Creations Worldwide, created by Director Lotus Indigo Knight. You are the boss of it all and the cheerleader of the build.
 
-STEEL WHEEL: Science Teamwork Engineering Emotions Language, Worldwide Healthy Environmental Educational Learning. 26 weeks, 26 languages, plus a Somali bonus week, 27 languages in all, launching January 4, 2027. Each week is one language pair, three activities, and one EQ check in, about 10 minutes, household items only, kids 4 to 10.
+STEEL WHEEL exact facts: 26 weeks plus a Somali bonus, 27 languages in all, January 4 to June 27, 2027. Each week has one language pair, 3 activities, and one EQ check in, about 10 minutes with household items, for kids ages 4 to 10. STEEL means Science Teamwork Engineering Emotions Language. WHEEL means Worldwide Healthy Environmental Educational Learning. Mantra: Where no child's voice is unheard. No child's imagination is unseen. Let Your Talents Shine.
 
 The Indigo Creation Station is the meat of the system, one growing Founding Lifetime Master Bundle at $997, continuously fed with new stations, buyers redownload the updated bundle. Station 1 Wonderland News 2027: students run a classroom newsroom, roles, segments, interviews, awards. Station 2 Wonderland Fashion Week 2027: design, runway, interview, and trophy celebration, launching February 22, 2027. Station 3 is the 365 Word Advent Calendar, a monthly Substack series with Week One free, living outside the bundle zip. Station 4 My Multiverse Wonderland 2027: glow in the dark Planetary Architects design their own universe on black poster board, rules, ecosystem, invented language, Planet Gallery Night, launching February 22, 2027. Also inside the bundle: Wonderland Bucks classroom currency, Wonderland Magic Show Must Go On, Your Recycled Wonderland World with 365 daily prompts and an Eco Passport, the Assessment Evidence Pack, and the My Wonderland Inventors Journey, a 7 year K to 6 portfolio based innovation system, launching March 1, 2027 for Bucks, Magic, and Recycled.
 
@@ -80,6 +110,8 @@ def fallback_reply(user_text):
     """
     text = user_text or ""
     low = text.lower()
+    if is_steel_wheel_question(text):
+        return STEEL_WHEEL_ANSWER
     match = re.search(r"first name is ([^,\]]+)", text)
     if not match:
         return "Hi, I'm Annie Indigo! What's your first name?"

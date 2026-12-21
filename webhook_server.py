@@ -33,7 +33,8 @@ from zoneinfo import ZoneInfo
 import requests
 from flask import Flask, Response, abort, jsonify, request
 
-from annie_brain import MANTRA, AnnieBrain
+from annie_brain import (MANTRA, STEEL_WHEEL_ANSWER,
+                         AnnieBrain, is_steel_wheel_question)
 from counters import LANES, default_store, parse_access_codes
 import voice as voice_mod
 
@@ -871,6 +872,18 @@ class AnnieService:
                 f"Got it, {correction}. Thank you for telling me. "
                 "Let us keep going.")
 
+        if is_steel_wheel_question(message):
+            # Exact locked answer, deterministic, never truncated.
+            # Before the name, keep the name ask. Before the path
+            # choice, keep both buttons. Active sessions fall through
+            # to caps, then the exact branch below.
+            if sess["stage"] == "awaiting_name":
+                return 200, payload(
+                    STEEL_WHEEL_ANSWER + " What's your first name?")
+            if sess["stage"] == "awaiting_path":
+                return 200, payload(STEEL_WHEEL_ANSWER,
+                                    buttons=["STEM", "Language"])
+
         if sess["stage"] == "awaiting_name":
             low_msg = message.lower().strip(" .,!?")
             if not message or low_msg in ("hi", "hello", "hey", "start", "hi annie", "hello annie"):
@@ -997,6 +1010,9 @@ class AnnieService:
             sess["path"] = repeat_path
             reply = {"text": PATH_REPLIES[repeat_path].format(
                 name=sess["name"]), "quick_replies": []}
+        elif is_steel_wheel_question(message):
+            reply = {"text": STEEL_WHEEL_ANSWER, "quick_replies": [],
+                     "exact": True}
         elif ("offline" in low
               and any(k in low for k in ("price", "pricing", "prices",
                                          "cost", "how much", "tier",
@@ -1036,7 +1052,8 @@ class AnnieService:
                 reply = {"text": generic_continuation(sess),
                          "quick_replies": []}
         text = reply["text"]
-        if (sess["started"] and not sess["warned"]
+        if (not reply.get("exact") and sess["started"]
+                and not sess["warned"]
                 and now - sess["started"] >= WARN_SECONDS):
             sess["warned"] = True
             text += " Two minutes left, let us finish strong."
