@@ -292,6 +292,14 @@ TEST_PAGE = r"""<!doctype html>
 .teacher{display:none;background:#fff;color:#241b4d;border-radius:16px;padding:14px;margin-top:12px}
 .teacher.open{display:block}.teacher a,.teacher button{display:inline-block;margin:4px;padding:10px 16px;border-radius:99px;background:#5b3df5;color:#fff;font-weight:800;text-decoration:none;border:0;font:inherit;cursor:pointer}
 @media(max-width:760px){.doors{grid-template-columns:repeat(3,1fr)}.door{min-height:96px}}
+.speak-btn{display:inline-block;margin-left:8px;min-height:34px;padding:4px 12px;border-radius:999px;border:2px solid #5b3df5;background:#fff;color:#241b4d;font:inherit;font-weight:900;cursor:pointer;vertical-align:middle}
+#mute-btn{min-height:44px}
+.mascots.speaking svg:last-child{animation:kira-wag .45s ease-in-out infinite alternate;transform-origin:50% 90%}
+.mascots.speaking svg:first-child{animation:annie-bob .6s ease-in-out infinite alternate}
+@keyframes kira-wag{from{transform:rotate(-4deg) translateY(0)}to{transform:rotate(5deg) translateY(-4px)}}
+@keyframes annie-bob{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){.mascots.speaking svg{animation:none}}
+
 @media(prefers-reduced-motion:reduce){.doors.shuffling .door{animation:none}.door{transition:none}}
 
   </style>
@@ -375,6 +383,56 @@ TEST_PAGE = r"""<!doctype html>
       const voiceButton = document.querySelector("#voice");
       const quick = document.querySelector("#quick");
       const status = document.querySelector("#status");
+
+/* Annie offline voice: Piper on this computer, else device local voice. */
+const VOICE_MAP = {"spanish": ["es-MX", "¡Hola!", "¡Hola! Welcome to Mexico City! I am Annie. Let us explore!"], "japanese": ["ja-JP", "こんにちは！", "こんにちは！ Welcome to Tokyo! I am Annie. Let us explore!"], "hindi": ["hi-IN", "नमस्ते！", "नमस्ते！ Welcome to Delhi! I am Annie. Let us explore!"], "french": ["fr-FR", "Bonjour !", "Bonjour ! Welcome to Paris! I am Annie. Let us explore!"], "mandarin": ["zh-CN", "你好！", "你好！ Welcome to Beijing! I am Annie. Let us explore!"], "arabic": ["ar-SA", "مرحبا！", "مرحبا！ Welcome to Cairo! I am Annie. Let us explore!"], "portuguese": ["pt-BR", "Olá!", "Olá! Welcome to Sao Paulo! I am Annie. Let us explore!"], "russian": ["ru-RU", "Привет!", "Привет! Welcome to Moscow! I am Annie. Let us explore!"], "bahasa-indonesia": ["id-ID", "Halo!", "Halo! Welcome to Jakarta! I am Annie. Let us explore!"], "vietnamese": ["vi-VN", "Xin chào!", "Xin chào! Welcome to Hanoi! I am Annie. Let us explore!"], "german": ["de-DE", "Hallo!", "Hallo! Welcome to Berlin! I am Annie. Let us explore!"], "korean": ["ko-KR", "안녕하세요!", "안녕하세요! Welcome to Seoul! I am Annie. Let us explore!"], "italian": ["it-IT", "Ciao!", "Ciao! Welcome to Rome! I am Annie. Let us explore!"], "tamil": ["ta-IN", "வணக்கம்!", "வணக்கம்! Welcome to Chennai! I am Annie. Let us explore!"], "thai": ["th-TH", "สวัสดี!", "สวัสดี! Welcome to Bangkok! I am Annie. Let us explore!"], "gujarati": ["gu-IN", "નમસ્તે!", "નમસ્તે! Welcome to Ahmedabad! I am Annie. Let us explore!"], "polish": ["pl-PL", "Cześć!", "Cześć! Welcome to Warsaw! I am Annie. Let us explore!"], "ukrainian": ["uk-UA", "Привіт!", "Привіт! Welcome to Kyiv! I am Annie. Let us explore!"], "persian": ["fa-IR", "سلام!", "سلام! Welcome to Tehran! I am Annie. Let us explore!"], "turkish": ["tr-TR", "Merhaba!", "Merhaba! Welcome to Istanbul! I am Annie. Let us explore!"], "telugu": ["te-IN", "నమస్కారం!", "నమస్కారం! Welcome to Hyderabad! I am Annie. Let us explore!"], "marathi": ["mr-IN", "नमस्कार!", "नमस्कार! Welcome to Pune! I am Annie. Let us explore!"], "bengali": ["bn-BD", "হ্যালো!", "হ্যালো! Welcome to Dhaka! I am Annie. Let us explore!"], "urdu": ["ur-PK", "السلام علیکم!", "السلام علیکم! Welcome to Karachi! I am Annie. Let us explore!"], "english": ["en-US", "Hello!", "Hello! Welcome to Chicago! I am Annie. Let us explore!"], "somali": ["so-SO", "Salaam!", "Salaam! Welcome to Mogadishu! I am Annie. Let us explore!"], "latin": ["la", "Salve!", "Salve! Welcome to Vatican City! I am Annie. Let us explore!"]};
+let annieMuted=false;try{annieMuted=sessionStorage.getItem('annie-muted')==='1'}catch(e){}
+const PIPER_READY=false;let voiceLang='english', userInteracted=false, currentAudio=null, suppressAutoSpeak=false;
+function kiraSpeaking(on){const m=document.querySelector('.mascots');if(m)m.classList.toggle('speaking',!!on)}
+function kiraChirp(){if(annieMuted)return;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C();[880,1318].forEach((hz,i)=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=hz;const t=c.currentTime+i*.13;g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g).connect(c.destination);o.start(t);o.stop(t+.17)})}catch(e){}}
+function cleanSpoken(t){return String(t||'').replace(/https?:\/\/\S+/g,'the link on screen').replace(/[★●▲♥□*|]/g,' ').replace(/\s+/g,' ').trim().slice(0,600)}
+function detectVoiceLang(t){const s=String(t||'');
+ if(/[\u3040-\u30ff]/.test(s))return'japanese';if(/[\uac00-\ud7af]/.test(s))return'korean';
+ if(/[\u4e00-\u9fff]/.test(s))return'mandarin';if(/[\u0e00-\u0e7f]/.test(s))return'thai';
+ if(/[\u0900-\u097f]/.test(s))return'hindi';if(/[\u0600-\u06ff]/.test(s))return voiceLang==='urdu'||voiceLang==='persian'?voiceLang:'arabic';
+ if(/[\u0400-\u04ff]/.test(s))return voiceLang==='ukrainian'?'ukrainian':'russian';
+ return voiceLang}
+function stopSpeaking(){if(currentAudio){try{currentAudio.pause()}catch(e){}currentAudio=null}
+ if(window.speechSynthesis)try{speechSynthesis.cancel()}catch(e){}kiraSpeaking(false)}
+function deviceSpeak(text,langKey){return new Promise(resolve=>{
+ if(!window.speechSynthesis){kiraSpeaking(false);resolve();return}
+ const bcp=(VOICE_MAP[langKey]||VOICE_MAP.english)[0];
+ const u=new SpeechSynthesisUtterance(text);u.lang=bcp;u.rate=.92;u.pitch=1.05;
+ const voices=speechSynthesis.getVoices()||[];
+ u.voice=voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith(bcp.slice(0,2)))||null;
+ u.onend=()=>{kiraSpeaking(false);resolve()};u.onerror=()=>{kiraSpeaking(false);resolve()};
+ speechSynthesis.speak(u);setTimeout(()=>{kiraSpeaking(false);resolve()},15000)})}
+async function speakAnnie(text,langKey){const clean=cleanSpoken(text);
+ if(annieMuted||!clean)return;stopSpeaking();kiraSpeaking(true);
+ const key=langKey||detectVoiceLang(clean);voiceLang=key;
+ try{if(!PIPER_READY)throw 0;const r=await fetch('/speak',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({text:clean,language:key})});const j=await r.json();
+  if(j.ok&&j.audio_base64){await new Promise(resolve=>{
+   const bytes=Uint8Array.from(atob(j.audio_base64),c=>c.charCodeAt(0));
+   const url=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
+   currentAudio=new Audio(url);
+   currentAudio.onended=()=>{URL.revokeObjectURL(url);kiraSpeaking(false);resolve()};
+   currentAudio.onerror=()=>{URL.revokeObjectURL(url);kiraSpeaking(false);resolve()};
+   currentAudio.play().catch(()=>{kiraSpeaking(false);resolve()})});return}
+ }catch(e){}
+ await deviceSpeak(clean,key)}
+function addReplay(el,text){const b=document.createElement('button');b.type='button';
+ b.className='speak-btn';b.textContent='🔊 Hear Annie';if(b.setAttribute)b.setAttribute('aria-label','Hear Annie say this again');
+ b.onclick=()=>{userInteracted=true;speakAnnie(text)};if(el.appendChild)el.appendChild(b)}
+function mountMute(){const header=document.querySelector('header');if(!header||document.getElementById('mute-btn'))return;
+ const b=document.createElement('button');b.type='button';b.id='mute-btn';
+ const paint=()=>{b.textContent=annieMuted?'🔇 Voice off':'🔊 Voice on';
+  if(b.setAttribute)b.setAttribute('aria-pressed',annieMuted?'true':'false');
+  if(b.setAttribute)b.setAttribute('aria-label',annieMuted?'Turn Annie voice on':'Mute Annie voice for the classroom')};
+ paint();b.onclick=()=>{annieMuted=!annieMuted;try{sessionStorage.setItem('annie-muted',annieMuted?'1':'0')}catch(e){}
+  if(annieMuted)stopSpeaking();paint()};if(header.appendChild)header.appendChild(b)}
+mountMute();if(window.speechSynthesis)speechSynthesis.getVoices();
+
       let sessionId = makeSessionId();
       let sessionState = "";
       let busy = false;
@@ -395,6 +453,8 @@ TEST_PAGE = r"""<!doctype html>
         const item = document.createElement("div");
         item.className = "message " + who;
         item.textContent = text;
+        if (who === "annie") { addReplay(item, text);
+          if (userInteracted && !suppressAutoSpeak) speakAnnie(text); }
         log.appendChild(item);
         log.scrollTop = log.scrollHeight;
         return item;
@@ -476,6 +536,7 @@ TEST_PAGE = r"""<!doctype html>
       async function sendMessage(message) {
         const clean = String(message || "").trim();
         if (!clean || busy || closed) return;
+        userInteracted = true;
         addMessage(clean, "user");
         input.value = "";
         setBusy(true);
@@ -562,8 +623,8 @@ TEST_PAGE = r"""<!doctype html>
             status.textContent = "Ready to try again.";
             return;
           }
-          handleReply(data);
-          playAudio(data.audio_base64);
+          suppressAutoSpeak = true; handleReply(data); suppressAutoSpeak = false;
+          if (!annieMuted) { kiraSpeaking(true); playAudio(data.audio_base64); }
         } catch (_) {
           addMessage("Voice paused. You can keep building by typing.", "system");
           status.textContent = "Ready to type.";
@@ -616,7 +677,7 @@ function shuffleDoors(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.
 function doorTone(hz){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C(),o=c.createOscillator(),g=c.createGain();o.frequency.value=hz;o.type='sine';g.gain.setValueAtTime(.12,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.35);o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+.36)}catch(e){}}
 function updateProgress(){document.getElementById('progress-label').textContent=visited.length+'/27 doors visited this session';document.getElementById('progress-bar').style.width=(visited.length/27*100)+'%'}
 function renderDoors(){doorsEl.innerHTML='';shuffleDoors(LOBBY_DOORS).forEach(d=>{const b=document.createElement('button');b.type='button';b.className='door'+(visited.includes(d.id)?' visited':'');b.style.background='linear-gradient(160deg,'+d.color+','+d.color+'bb)';b.setAttribute('aria-label',d.language+' door, '+d.carving_style+', example cities '+d.example_cities);b.innerHTML='<span class="glyph"></span><b></b><span class="native"></span><span class="carve"></span>';b.querySelector('.glyph').textContent=d.script_glyph;b.querySelector('b').textContent=d.language;b.querySelector('.native').textContent=d.native_name;b.querySelector('.carve').textContent=d.carving_style+' · '+d.example_cities;b.onclick=()=>openDoor(d);doorsEl.appendChild(b)});doorsEl.classList.remove('shuffling');void doorsEl.offsetWidth;doorsEl.classList.add('shuffling');updateProgress()}
-function openDoor(d){doorTone(d.tone);if(!visited.includes(d.id)){visited.push(d.id);try{sessionStorage.setItem('annie-doors',JSON.stringify(visited))}catch(e){}}document.getElementById('kira-line').textContent='Kira: STAMP TIME energy! '+d.language+' door, '+d.example_cities+'.';updateProgress();renderDoorsKeep();log.scrollIntoView({behavior:'smooth'}); sendMessage('teach me '+d.language_key)}
+function openDoor(d){userInteracted=true;doorTone(d.tone);kiraChirp();voiceLang=d.language_key;const greet=(VOICE_MAP[d.language_key]||[])[2];if(!visited.includes(d.id)){visited.push(d.id);try{sessionStorage.setItem('annie-doors',JSON.stringify(visited))}catch(e){}}document.getElementById('kira-line').textContent='Kira: STAMP TIME energy! '+d.language+' door, '+d.example_cities+'.';updateProgress();renderDoorsKeep();log.scrollIntoView({behavior:'smooth'});const go=()=>sendMessage('teach me '+d.language_key);if(greet&&!annieMuted){Promise.race([speakAnnie(greet,d.language_key),new Promise(r=>setTimeout(r,4500))]).then(go)}else go()}
 function renderDoorsKeep(){doorsEl.querySelectorAll('.door').forEach(el=>{if(visited.some(id=>el.getAttribute('aria-label').startsWith(LOBBY_DOORS.find(d=>d.id===id).language+' door')))el.classList.add('visited')})}
 const _rb=document.getElementById?document.getElementById('random-door'):null;if(_rb)_rb.onclick=()=>{renderDoors();const d=LOBBY_DOORS[Math.floor(Math.random()*LOBBY_DOORS.length)];setTimeout(()=>openDoor(d),450)};
 const _pb=document.getElementById?document.getElementById('pick-door'):null;if(_pb)_pb.onclick=()=>{doorsEl.scrollIntoView({behavior:'smooth',block:'center'});const f=doorsEl.querySelector('.door');if(f)f.focus()};
@@ -3200,6 +3261,12 @@ def create_app(service=None, transcribe_fn=None, synthesize_fn=None):
             demo_key=request.remote_addr or session_id,
             session_state=str(data.get("session_state") or ""))
         return jsonify(payload), status
+
+    @app.post("/speak")
+    def speak():
+        # Online page: no Piper bundle on Render, so the kid device local
+        # voice speaks. Offline edition answers here with Piper audio.
+        return jsonify(ok=False, voice_fallback="device"), 200
 
     @app.post("/voice")
     def voice():
