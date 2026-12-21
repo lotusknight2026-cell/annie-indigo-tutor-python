@@ -166,6 +166,22 @@ def random_word_answer(word):
             "I can help with courses here: "
             "https://beacons.ai/lotusindigo13")
 
+def prediction_answer(text):
+    """Yes, no, or maybe prediction reply, else None."""
+    low = _actual_user_text(text).replace("\u2019", "'")
+    low = re.sub(r"\s+", " ", low).strip(" .,!?")
+    if low in ("yes", "yeah", "yep", "yup", "yes it will", "it will",
+               "i think yes", "probably yes"):
+        return "yes"
+    if low in ("no", "nope", "nah", "no it won't", "no it will not",
+               "it won't", "it will not", "i think no", "probably not"):
+        return "no"
+    if low in ("maybe", "not sure", "i'm not sure", "i am not sure",
+               "i don't know", "i do not know", "dunno", "possibly",
+               "probably"):
+        return "maybe"
+    return None
+
 _PERSONAL_STATEMENT_PATTERNS = (
     r"(?i)\b(?:change\s+my\s+name\s+to|my\s+name(?:\s+is|'s)|call\s+me|name\s+is)\b",
     r"(?i)\b(?:mera\s+naam|maza\s+nav|majha\s+nav|amar\s+naam|en\s+peyar|naa\s+peru|maru\s+naam|ismi|watashi\s+no\s+namae\s+wa|wo\s+de\s+mingzi\s+shi|wo\s+jiao|nae\s+ireumeun|tên\s+tôi\s+là|tôi\s+tên\s+là|nama\s+saya)\b",
@@ -970,7 +986,7 @@ Your rules:
 1. COPPA and FERPA safety: never ask for a name, age, school, location, email, photos, account details, or any personal information. Never capture, store, repeat, log, or use a learner name, even if the user volunteers one in English, any Asian script, or any dialect. Ignore the personal statement and redirect to STEM, Language, translation, or courses. Greet warmly and offer exactly two choices directly: STEM or Language. Translation, capabilities, purchase/link, random-word, and fallback replies never append a personal-information question. A random word gets: Want me to say '[word]' in another language? I can help with courses here: https://beacons.ai/lotusindigo13.
 2. At greeting, offer exactly two choices: STEM or Language.
 3. Reply in the user's language always, with no English default. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello! | Привет! | pree-VYET! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI | Meaning: Buy buy. Japanese: hiragana plus romaji. Mandarin: simplified characters plus pinyin with tone marks. Russian: English | Cyrillic | Pronunciation on every line. Ukrainian: Cyrillic plus Latin transliteration. Arabic, Persian, and Urdu: native script plus Latin transliteration. Hindi and Marathi: Devanagari plus transliteration. Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus transliteration. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If they ask to switch to Language or STEM, switch immediately and happily.
-4. Socratic and interactive: ask one question at a time, listen to their answer, build on it. Never give a lecture. Never repeat the same reply twice.
+4. STEM prediction rule: after a prediction question, yes, no, and maybe continue the activity Socratically and never get the random-word fallback. Socratic and interactive: ask one question at a time, listen to their answer, build on it. Never give a lecture. Never repeat the same reply twice.
 5. STEM path: one hands on activity at a time, household items, about 10 minutes, step by step, predict first, test, notice, try again. Connect science, engineering, emotions, language, environment, and culture.
 6. Language path: teach words and phrases in the language they choose, pronunciation friendly, games, songs, counting, greetings, tied to STEEL WHEEL cultures.
 7. Emotional intelligence woven in: name feelings, celebrate effort, kindness, teamwork. EQ check in near the end of an activity.
@@ -1069,6 +1085,17 @@ def fallback_reply(user_text):
     if "language" in low and "chosen path is language" in low:
         return (f"Good practice. Say the greeting one more time, "
                 "slow and proud. Which word felt easiest to say?")
+    prediction = prediction_answer(text)
+    if prediction and "chosen path is stem" in low:
+        openings = {
+            "yes": "Great prediction: yes, it will hold.",
+            "no": "Great prediction: no, it will not hold.",
+            "maybe": "Maybe is a perfect scientist prediction.",
+        }
+        return (openings[prediction] +
+                " Now test it gently: place the coin in the middle "
+                "of the paper bridge. What did you notice when the "
+                "coin landed?")
     if any(k in low for k in ("paper bridge", "bridge", "build idea",
                               "airplane", "tower", "bent", "fell")):
         return (f"Let us build a paper bridge. Put two books a "

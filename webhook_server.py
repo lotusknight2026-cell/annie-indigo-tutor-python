@@ -38,7 +38,7 @@ from flask import Flask, Response, abort, jsonify, request
 
 from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_ANSWER,
                          PERSONAL_INFO_ANSWER, is_personal_name_statement,
-                         random_word_answer,
+                         prediction_answer, random_word_answer,
                          LANGUAGE_STARTERS, MANTRA, PURCHASE_ANSWER,
                          STEEL_LANGUAGES, STEEL_SINGLE_ANSWER, STEEL_WHEEL_ANSWER,
                          is_capability_question, is_greeting,
@@ -686,11 +686,13 @@ def deterministic_continuation(sess, message):
     low = (message or "").lower()
     topic = sess.get("topic")
     if sess.get("path") == "STEM":
+        prediction = prediction_answer(message)
         if any(k in low for k in ("bent", "fell", "collapsed", "broke",
                                   "sagged", "did not hold", "didn't hold")):
             return (f"That bend is data. Fold the paper edges up "
                     "like little walls, test the coin again, and tell me: "
-                    "did it hold longer this time?", "paper_bridge")
+                    "did it hold longer this time?",
+                    "paper_bridge_retest")
         if "airplane" in low or "plane" in low:
             return (f"Paper airplane time. Fold one sheet in "
                     "half, fold the top corners to the middle, fold the "
@@ -706,15 +708,70 @@ def deterministic_continuation(sess, message):
                                   "what can we build", "build something")):
             return (f"Let us build a paper bridge. Step one, put "
                     "two books a hand apart. Step two, lay one sheet of "
-                    "paper across. Step three, predict: will it hold a "
-                    "coin? Test it gently and tell me what happened.",
-                    "paper_bridge")
-        if topic == "paper_bridge" and any(
-                k in low for k in ("held", "worked", "done", "finished",
-                                   "yes", "it did")):
+                    "paper across. Step three, predict first: will it "
+                    "hold a coin? Answer yes, no, or maybe.",
+                    "paper_bridge_predict")
+        if prediction and topic == "paper_airplane":
+            return ("Good prediction. Throw it gently once, then "
+                    "tell me: did it fly far, loop, or dive? What "
+                    "did you notice first?", "paper_airplane_test")
+        if prediction and topic == "tower":
+            return ("Good prediction. Build one layer at a time, "
+                    "count as you go, and tell me your number when "
+                    "it first wobbles.", "tower_test")
+        if prediction and not topic:
+            return ("Let us test that prediction with a paper "
+                    "bridge. Put two books a hand apart, lay one "
+                    "sheet across, and predict first: will it hold "
+                    "a coin? Answer yes, no, or maybe.",
+                    "paper_bridge_predict")
+        if topic in ("paper_bridge", "paper_bridge_predict") and prediction:
+            openings = {
+                "yes": "Great prediction: yes, it will hold.",
+                "no": "Great prediction: no, it will not hold.",
+                "maybe": "Maybe is a perfect scientist prediction.",
+            }
+            return (openings[prediction] +
+                    " Now test it gently: place the coin in the "
+                    "middle of the paper bridge. What did you notice "
+                    "when the coin landed?", "paper_bridge_test")
+        if topic == "paper_bridge_test" and prediction:
+            if prediction == "yes":
+                return ("It held, strong engineering. Now fold both "
+                        "long edges up like a tray, move the books a "
+                        "little wider, and predict again. How wide can "
+                        "your bridge stretch before it bends?",
+                        "paper_bridge_retest")
+            if prediction == "no":
+                return ("That result is data. Fold both long edges "
+                        "up like little walls, test the coin again, "
+                        "and tell me: did it hold longer this time?",
+                        "paper_bridge_retest")
+            return ("Let us look closely and test once more, slowly. "
+                    "Did the paper stay flat, bend a little, or fold? "
+                    "What did you notice?", "paper_bridge_test")
+        if topic == "paper_bridge_retest" and prediction:
+            if prediction == "yes":
+                return ("It held longer, strong engineering. What "
+                        "small change made the biggest difference, and "
+                        "how did your feelings change when it worked?",
+                        "paper_bridge_reflect")
+            if prediction == "no":
+                return ("Still bending is useful data. What one small "
+                        "change could we test next: shorter bridge, "
+                        "taller walls, or another sheet?",
+                        "paper_bridge_reflect")
+            return ("Maybe means we need one more careful test. "
+                    "Watch the middle of the paper as the coin lands. "
+                    "What changes first?", "paper_bridge_retest")
+        if (str(topic or "").startswith("paper_bridge")
+                and topic != "paper_bridge_predict"
+                and any(k in low for k in ("held", "worked", "done",
+                                           "finished", "it did"))):
             return (f"It held, strong engineering. Now move the "
                     "books a little wider and predict again. How wide can "
-                    "your bridge stretch before it bends?", "paper_bridge")
+                    "your bridge stretch before it bends?",
+                    "paper_bridge_retest")
     if sess.get("path") == "Language":
         if re.match(r"^(?:what|how|why|when|where|can|do|does|is|are|say)\b",
                     low.strip()):
