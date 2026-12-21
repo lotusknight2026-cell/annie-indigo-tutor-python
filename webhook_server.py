@@ -17,8 +17,10 @@ COPPA and FERPA safety rules enforced in code: Annie never asks for,
 captures, stores, or repeats a learner name or other personal
 information, even if volunteered. Greeting offers exactly STEM
 and Language directly. Lane caps are checked before any Groq
-call, 10 minute session with 2 minute warning and mantra close,
-15 minute idle wipe, input capped 500 characters, logs counts only.
+call. The 10 minutes are a gentle target, never a hard shutoff:
+Annie finishes the current step, saves the exact place, and offers
+keep going, save and pause, or wrap up. Demo mode has no timer for
+school demonstrations. Input capped 500 characters, logs counts only.
 """
 import base64
 import hashlib
@@ -59,6 +61,24 @@ SEND_API = "https://graph.facebook.com/v21.0/me/messages"
 MAX_INPUT = 500
 SESSION_SECONDS = 600
 WARN_SECONDS = 480
+EXTENSION_SECONDS = 300
+TIMER_WARN = (" Two minutes left in our 10 minute target. Let us "
+              "finish this step strong. I will not stop you mid project.")
+TIMER_WARN_RUSSIAN = ("\nTwo minutes left in our 10 minute target, let us finish this step strong. I will not stop you mid project. | "
+    "\u041e\u0441\u0442\u0430\u043b\u043e\u0441\u044c \u0434\u0432\u0435 \u043c\u0438\u043d\u0443\u0442\u044b \u0434\u043e \u043d\u0430\u0448\u0435\u0439 \u0446\u0435\u043b\u0438, \u0437\u0430\u043a\u043e\u043d\u0447\u0438\u043c \u044d\u0442\u043e\u0442 \u0448\u0430\u0433 \u0441\u0438\u043b\u044c\u043d\u043e. | "
+    "as-TAH-las dvyeh mee-NOO-tih DOH NAH-shey TSEH-lee, za-KOHN-cheem EH-tat shahk SEEL-na.")
+TIMER_WRAP = ("\nThat is our 10 minute target, and we finished this step. "
+              "Your place is saved right here. Say 'keep going' for five "
+              "more minutes, 'save and pause' to resume at this exact "
+              "step later, or 'wrap up' to close with the mantra.")
+TIMER_CHOICES = ["Keep going", "Save and pause", "Wrap up"]
+DEMO_ON_ANSWER = ("Demo mode is on. No timer will stop us mid project. "
+                  "We can finish, switch projects, and wrap up only when "
+                  "you say 'wrap up'. Say 'exit demo mode' to return to "
+                  "the gentle 10 minute target.")
+DEMO_OFF_ANSWER = ("Demo mode is off. We are back to the gentle 10 "
+                   "minute target, and I still will not stop you mid "
+                   "project.")
 IDLE_SECONDS = 900
 TZ = ZoneInfo("America/Chicago")
 
@@ -275,7 +295,7 @@ TEST_PAGE = r"""<!doctype html>
     </form>
 
     <div class="footer">
-      <span>10 minute building session</span>
+      <span>10 minute target, finish the step, place saved</span>
       <button id="new-session" type="button">New session</button>
     </div>
   </main>
@@ -349,8 +369,11 @@ TEST_PAGE = r"""<!doctype html>
         const parts = [];
         if (data.lane) parts.push(data.lane.charAt(0).toUpperCase() + data.lane.slice(1) + " lane");
         if (Number.isFinite(data.remaining)) parts.push(data.remaining + " messages left");
-        if (Number.isFinite(data.session_minutes_left)) {
-          parts.push(data.session_minutes_left + " minutes left");
+        if (data.demo_mode) parts.push("Demo mode, no timer");
+        else if (data.paused) parts.push("Saved, resume anytime");
+        else if (data.wrap_pending) parts.push("Target reached, place saved");
+        else if (Number.isFinite(data.session_minutes_left)) {
+          parts.push(data.session_minutes_left + " minutes to target");
         }
         status.textContent = parts.length ? parts.join(". ") + "." : "Ready.";
       }
@@ -374,13 +397,15 @@ TEST_PAGE = r"""<!doctype html>
 
       function handleReply(data) {
         if (data.session_state) sessionState = data.session_state;
-        closed = Boolean(data.closed);
+        closed = Boolean(data.closed) && !data.resume_available;
         if (data.text) addMessage(data.text, "annie");
         showButtons(data.buttons);
         updateStatus(data);
-        input.placeholder = closed
-          ? "Start a new session to build again"
-          : "Type your message";
+        input.placeholder = data.resume_available
+          ? "Say resume to restart right here"
+          : closed
+            ? "Start a new session to build again"
+            : "Type your message";
       }
 
       async function sendMessage(message) {
@@ -542,7 +567,9 @@ def encode_session_state(sess):
     # identity or personal information exists in session state.
     raw = json.dumps({k: sess.get(k) for k in
                       ("stage", "path", "language", "topic", "stem_topic",
-                       "started", "warned", "pending_translation")},
+                       "started", "warned", "pending_translation",
+                       "demo_mode", "wrap_pending", "paused",
+                       "resume_available")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -575,6 +602,10 @@ def decode_session_state(token):
             "started": data.get("started"),
             "warned": bool(data.get("warned")),
             "pending_translation": data.get("pending_translation"),
+            "demo_mode": bool(data.get("demo_mode")),
+            "wrap_pending": bool(data.get("wrap_pending")),
+            "paused": bool(data.get("paused")),
+            "resume_available": bool(data.get("resume_available")),
         }
     except Exception:
         return None
@@ -614,6 +645,7 @@ PATH_REPLIES = {
 }
 
 STEM_PROJECT_MENU = (
+    "Today's STEM projects are paper bridge, paper airplane, and tower. "
     "We can switch projects. Choose paper airplane, tower, or "
     "back to bridge. Your bridge is saved right where we left it.")
 
@@ -623,10 +655,14 @@ def is_stem_project_menu_request(message):
     low = (message or "").strip().lower().strip(" .,!?")
     patterns = (
         r"^what other (?:stem )?(?:project|activity|build)s? "
-        r"(?:can|could|should) we (?:do|build|try)(?: in stem)?$",
+        r"(?:can|could|should) we (?:do|build|try)"
+        r"(?: today)?(?: in stem)?$",
         r"^what (?:other )?(?:stem )?(?:project|activity|build)s? "
-        r"(?:can|could|should) we (?:do|build|try)(?: in stem)?$",
+        r"(?:can|could|should) we (?:do|build|try)"
+        r"(?: today)?(?: in stem)?$",
         r"^what else can we (?:do|build|try)(?: in stem)?$",
+        r"^what (?:stem )?(?:projects|activities|builds) can we "
+        r"(?:do|build|try) today(?: in stem)?$",
         r"^(?:show|list|give me) (?:me )?(?:the )?(?:other )?"
         r"(?:stem )?(?:projects|activities|builds)$",
         r"^(?:another|a different|a new|other) "
@@ -998,7 +1034,7 @@ class AnnieService:
         now = datetime.fromtimestamp(self.clock(), TZ)
         return now.strftime("%Y-%m"), now.strftime("%Y-%m-%d")
 
-    def handle(self, session_id, access_code, message, identity="web", demo_key=None, session_state=None):
+    def _handle_inner(self, session_id, access_code, message, identity="web", demo_key=None, session_state=None):
         """Returns (status_code, payload dict). No content is logged."""
         message = (message or "").strip()
         if len(message) > MAX_INPUT:
@@ -1024,9 +1060,15 @@ class AnnieService:
                         "stem_topic": restored.get("stem_topic"),
                         "started": restored.get("started"),
                         "warned": bool(restored.get("warned")),
+                        "demo_mode": bool(restored.get("demo_mode")),
+                        "wrap_pending": bool(restored.get("wrap_pending")),
+                        "paused": bool(restored.get("paused")),
+                        "resume_available": bool(restored.get("resume_available")),
                         "pending_translation": (restored.get("pending_translation") if isinstance(restored.get("pending_translation"), str) and len(restored.get("pending_translation")) <= 500 else None),
                         "last": now}
-            if sess and now - sess.get("last", now) > IDLE_SECONDS:
+            if (sess and now - sess.get("last", now) > IDLE_SECONDS
+                    and not (sess.get("demo_mode") or sess.get("paused")
+                             or sess.get("resume_available"))):
                 self.brain.clear(session_id)
                 sess = None
             if sess is None:
@@ -1034,7 +1076,9 @@ class AnnieService:
                         "language": None, "topic": None,
                         "stem_topic": None,
                         "started": None, "last": now, "warned": False,
-                        "pending_translation": None}
+                        "pending_translation": None, "demo_mode": False,
+                        "wrap_pending": False, "paused": False,
+                        "resume_available": False}
             sess["last"] = now
             self.sessions[session_id] = sess
 
@@ -1042,13 +1086,17 @@ class AnnieService:
 
         def payload(text, buttons=None, remaining=None, closed=False):
             minutes_left = None
-            if sess["started"]:
+            if sess["started"] and not sess.get("demo_mode"):
                 minutes_left = max(
                     0, round((SESSION_SECONDS - (now - sess["started"])) / 60, 1))
             return {"text": text, "buttons": buttons or [],
                     "lane": lane, "remaining": remaining,
-                    "session_state": "" if closed else encode_session_state(sess),
-                    "session_minutes_left": minutes_left, "closed": closed}
+                    "session_state": encode_session_state(sess),
+                    "session_minutes_left": minutes_left, "closed": closed,
+                    "demo_mode": bool(sess.get("demo_mode")),
+                    "wrap_pending": bool(sess.get("wrap_pending")),
+                    "paused": bool(sess.get("paused")),
+                    "resume_available": bool(sess.get("resume_available"))}
 
 
         if is_greeting(message):
@@ -1061,6 +1109,9 @@ class AnnieService:
             sess["pending_translation"] = None
             sess["started"] = None
             sess["warned"] = False
+            sess["wrap_pending"] = False
+            sess["paused"] = False
+            sess["resume_available"] = False
             sess["stage"] = "awaiting_path"
             greeting = "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
             return 200, payload(
@@ -1075,6 +1126,11 @@ class AnnieService:
             sess["language"] = None
             sess["topic"] = None
             sess["pending_translation"] = None
+            sess["started"] = None
+            sess["warned"] = False
+            sess["wrap_pending"] = False
+            sess["paused"] = False
+            sess["resume_available"] = False
             sess["stage"] = "awaiting_path"
             return 200, payload(CAPABILITIES_ANSWER,
                                 buttons=["STEM", "Language"])
@@ -1226,9 +1282,7 @@ class AnnieService:
                 message.strip(" .!?"), sess["language"].lower()))
 
         if (sess["stage"] == "awaiting_path"
-                and is_stem_project_menu_request(message)
-                and not (sess.get("started")
-                         and now - sess["started"] >= SESSION_SECONDS)):
+                and is_stem_project_menu_request(message)):
             sess["stage"] = "active"
             sess["path"] = "STEM"
             sess["language"] = None
@@ -1263,21 +1317,8 @@ class AnnieService:
                 sess["started"] = now
             just_chose_path = path
 
-        # Active session: timer first, then caps, then brain.
-        if sess["started"] and now - sess["started"] >= SESSION_SECONDS:
-            self.brain.clear(session_id)
-            with self.lock:
-                self.sessions.pop(session_id, None)
-            log.info("chat session_close lane=%s count=1", lane)
-            if (sess.get("language") or "").lower() == "russian":
-                return 200, payload(
-                    "Our ten minutes flew by! | \u041d\u0430\u0448\u0438 \u0434\u0435\u0441\u044f\u0442\u044c \u043c\u0438\u043d\u0443\u0442 \u043f\u0440\u043e\u043b\u0435\u0442\u0435\u043b\u0438! | NAH-shee DYEH-syat mee-NOOT pra-lee-TYEH-lee!\n"
-                    "Show a grown up your work. | \u041f\u043e\u043a\u0430\u0436\u0438 \u0432\u0437\u0440\u043e\u0441\u043b\u043e\u043c\u0443 \u0441\u0432\u043e\u044e \u0440\u0430\u0431\u043e\u0442\u0443. | pa-ka-ZHEE VZROHS-la-moo sva-YOO ra-BOH-too.\n" + MANTRA,
-                    closed=True)
-            return 200, payload(
-                "Our 10 minutes flew by. Show a grown up what you made. "
-                + MANTRA, closed=True)
-
+        # Active session: caps, then brain. The timer wrapper
+        # processes this reply first and never hard stops mid step.
         month, day = self._periods()
         daily_cap = self.lanes[lane]["daily_name"]
         daily_key = f"{code_key}:session:{_hash(session_id)}"
@@ -1286,15 +1327,28 @@ class AnnieService:
         if lane == "demo":
             daily_key = f"demo:{_hash(demo_key or session_id)}"
         daily_used = self.store.get(daily_key, day)
-        if daily_used >= daily_cap:
+        demo_bypass_caps = bool(sess.get("demo_mode")) and lane != "demo"
+        if daily_used >= daily_cap and not demo_bypass_caps:
             log.info("chat daily_cap lane=%s count=1", lane)
-            return 200, payload(DAILY_FULL, remaining=0)
+            sess["paused"] = True; sess["resume_available"] = True
+            sess["wrap_pending"] = False
+            return 200, payload(
+                DAILY_FULL + " Your place is saved right here. Say "
+                "'resume' when the lane refills to restart at this "
+                "exact step.", buttons=["Resume", "Start over"],
+                remaining=0)
         monthly_used = 0
         if monthly_cap is not None:
             monthly_used = self.store.get(code_key, month)
-            if monthly_used >= monthly_cap:
+            if monthly_used >= monthly_cap and not demo_bypass_caps:
                 log.info("chat monthly_cap lane=%s count=1", lane)
-                return 200, payload(OVER_CAP[lane], remaining=0)
+                sess["paused"] = True; sess["resume_available"] = True
+                sess["wrap_pending"] = False
+                return 200, payload(
+                    OVER_CAP[lane] + " Your place is saved right here. "
+                    "Say 'resume' when the lane refills to restart at "
+                    "this exact step.", buttons=["Resume", "Start over"],
+                    remaining=0)
 
         self.store.increment(daily_key, day)
         if monthly_cap is not None:
@@ -1307,9 +1361,7 @@ class AnnieService:
             reply = {"text": PATH_REPLIES[just_chose_path], "quick_replies": []}
         elif is_stem_project_menu_request(message):
             # Project switch interrupt: list choices and preserve the
-            # current bridge step. This runs after timer and caps, so
-            # the two-minute warning appends once and expiry closes
-            # with the mantra instead of being hijacked by the menu.
+            # current bridge step. The timer never hijacks the menu.
             if str(sess.get("topic") or "").startswith("paper_bridge"):
                 sess["stem_topic"] = sess["topic"]
             sess["path"] = "STEM"
@@ -1396,16 +1448,6 @@ class AnnieService:
                 reply = {"text": generic_continuation(sess, message),
                          "quick_replies": []}
         text = reply["text"]
-        if (not reply.get("exact") and sess["started"]
-                and not sess["warned"]
-                and now - sess["started"] >= WARN_SECONDS):
-            sess["warned"] = True
-            if (sess.get("language") or "").lower() == "russian":
-                text += ("\nTwo minutes left, let us finish strong. | "
-                         "\u041e\u0441\u0442\u0430\u043b\u043e\u0441\u044c \u0434\u0432\u0435 \u043c\u0438\u043d\u0443\u0442\u044b, \u0437\u0430\u043a\u043e\u043d\u0447\u0438\u043c \u0441\u0438\u043b\u044c\u043d\u043e. | "
-                         "as-TAH-las dvyeh mee-NOO-tih, za-KOHN-cheem SEEL-na.")
-            else:
-                text += " Two minutes left, let us finish strong."
         remaining = None
         if monthly_cap is not None:
             remaining = max(0, monthly_cap - monthly_used)
@@ -1413,6 +1455,221 @@ class AnnieService:
             remaining = max(0, daily_cap - daily_used - 1)
         log.info("chat ok lane=%s count=1", lane)
         return 200, payload(text, buttons=[], remaining=remaining)
+
+
+    def _resume_prompt(self, sess):
+        if sess.get("topic") == "stem_project_menu":
+            return STEM_PROJECT_MENU
+        if sess.get("path") == "STEM":
+            return stem_return_prompt(sess)
+        if sess.get("path") == "Language" and sess.get("language"):
+            starter = LANGUAGE_STARTERS.get(sess["language"].lower())
+            if starter:
+                return starter
+        return "What shall we build today, STEM or Language?"
+
+    def handle(self, session_id, access_code, message, identity="web",
+               demo_key=None, session_state=None):
+        """Gentle timer wrapper around the activity state machine.
+
+        Ten minutes is a target, never a hard shutoff. The current
+        reply is processed first, finishing the step, then Annie
+        saves the exact place and offers keep going, save and
+        pause, or wrap up. Demo mode removes the timer for school
+        demonstrations. Activity state only rides the signed token.
+        """
+        message = (message or "").strip()
+        if len(message) > MAX_INPUT or self.lane_for(access_code) is None:
+            return self._handle_inner(session_id, access_code, message,
+                                      identity, demo_key, session_state)
+        lane = self.lane_for(access_code)[0]
+        if identity == "messenger":
+            lane = "messenger"
+        now = self.clock()
+        with self.lock:
+            sess = self.sessions.get(session_id)
+            restored = decode_session_state(session_state)
+            if restored:
+                sess = dict(restored)
+            if (sess and now - sess.get("last", now) > IDLE_SECONDS
+                    and not (sess.get("demo_mode") or sess.get("paused")
+                             or sess.get("resume_available"))):
+                sess = None
+            if sess is None:
+                sess = {"stage": "awaiting_path", "path": None,
+                        "language": None, "topic": None,
+                        "stem_topic": None, "started": None,
+                        "warned": False, "pending_translation": None,
+                        "demo_mode": False, "wrap_pending": False,
+                        "paused": False, "resume_available": False}
+            for key in ("demo_mode", "wrap_pending", "paused",
+                        "resume_available"):
+                sess[key] = bool(sess.get(key))
+            sess["last"] = now
+            self.sessions[session_id] = sess
+
+        def command_payload(text, buttons=None, closed=False):
+            minutes = None
+            if sess.get("started") and not sess.get("demo_mode"):
+                minutes = max(0, round(
+                    (SESSION_SECONDS - (now - sess["started"])) / 60, 1))
+            return 200, {
+                "text": text, "buttons": buttons or [], "lane": lane,
+                "remaining": None,
+                "session_state": encode_session_state(sess),
+                "session_minutes_left": minutes, "closed": closed,
+                "demo_mode": bool(sess.get("demo_mode")),
+                "wrap_pending": bool(sess.get("wrap_pending")),
+                "paused": bool(sess.get("paused")),
+                "resume_available": bool(sess.get("resume_available"))}
+
+        cmd = re.sub(r"\s+", " ", message.lower()).strip(" .,!?")
+        demo_on = cmd in ("demo mode", "school demo", "start demo mode",
+                          "demo mode on", "turn on demo mode",
+                          "start school demo")
+        demo_off = cmd in ("exit demo mode", "demo mode off",
+                           "turn off demo mode", "end demo mode",
+                           "end demo")
+        start_over = cmd in ("start over", "restart", "new session",
+                             "start again")
+        resume = cmd in ("resume", "resume where we left off",
+                         "continue where we left off",
+                         "pick up where we left off")
+        keep_going = cmd in ("keep going", "continue",
+                             "five more minutes", "5 more minutes",
+                             "more time", "keep building")
+        save_pause = cmd in ("save and pause", "save", "pause",
+                             "save my place", "pause here")
+        wrap_up = cmd in ("wrap up", "wrap", "finish up",
+                          "close session", "end session")
+        if demo_on:
+            sess["demo_mode"] = True; sess["paused"] = False
+            sess["wrap_pending"] = False; sess["resume_available"] = False
+            if not sess.get("started"):
+                sess["started"] = now
+            reply = DEMO_ON_ANSWER
+            if sess.get("path"):
+                reply += "\n" + self._resume_prompt(sess)
+                return command_payload(reply)
+            return command_payload(
+                reply + " What shall we build today, STEM or Language?",
+                buttons=["STEM", "Language"])
+        if demo_off:
+            sess["demo_mode"] = False; sess["started"] = now
+            sess["warned"] = False; sess["wrap_pending"] = False
+            reply = DEMO_OFF_ANSWER
+            if sess.get("path"):
+                reply += "\n" + self._resume_prompt(sess)
+            return command_payload(reply)
+        if start_over:
+            demo = bool(sess.get("demo_mode"))
+            self.brain.clear(session_id)
+            sess.update({"stage": "awaiting_path", "path": None,
+                         "language": None, "topic": None,
+                         "stem_topic": None, "started": None,
+                         "warned": False, "pending_translation": None,
+                         "demo_mode": demo, "wrap_pending": False,
+                         "paused": False, "resume_available": False})
+            return command_payload(
+                "Fresh start. Hi, I'm Annie Indigo, your STEEL WHEEL "
+                "guide. What shall we build today, STEM or Language?",
+                buttons=["STEM", "Language"])
+        if keep_going and sess.get("wrap_pending"):
+            sess["wrap_pending"] = False; sess["resume_available"] = False
+            sess["started"] = now - (SESSION_SECONDS - EXTENSION_SECONDS)
+            sess["warned"] = True
+            return command_payload(
+                "Five more minutes. We keep building right here.\n" +
+                self._resume_prompt(sess))
+        if resume or (keep_going and (sess.get("paused")
+                                      or sess.get("resume_available"))):
+            if sess.get("path") or sess.get("resume_available"):
+                sess["stage"] = "active"; sess["paused"] = False
+                sess["wrap_pending"] = False
+                sess["resume_available"] = False
+                sess["started"] = now; sess["warned"] = False
+                return command_payload(
+                    "Welcome back. We saved your place, so we restart "
+                    "right here.\n" + self._resume_prompt(sess))
+            return command_payload(
+                "No saved place yet. What shall we build today, "
+                "STEM or Language?", buttons=["STEM", "Language"])
+        if save_pause and (sess.get("path") or sess.get("wrap_pending")):
+            sess["paused"] = True; sess["resume_available"] = True
+            sess["wrap_pending"] = False
+            return command_payload(
+                "Saved right here. Show a grown up what you made. "
+                "When you are ready, say 'resume' and we restart at "
+                "this exact step. " + MANTRA,
+                buttons=["Resume", "Start over"])
+        if wrap_up and (sess.get("path") or sess.get("wrap_pending")
+                        or sess.get("demo_mode")):
+            sess["paused"] = True; sess["resume_available"] = True
+            sess["wrap_pending"] = False
+            return command_payload(
+                "We will wrap up here, with your place saved. Show a "
+                "grown up what you made. Say 'resume' anytime to "
+                "restart at this exact step. " + MANTRA,
+                buttons=["Resume", "Start over"], closed=True)
+        if sess.get("paused"):
+            return command_payload(
+                "Your place is saved right here. Say 'resume' to "
+                "restart at this exact step, or 'start over' for a "
+                "fresh build.", buttons=["Resume", "Start over"])
+        if sess.get("wrap_pending"):
+            # Any other reply means keep building: extend quietly
+            # and process it. Never punish the current step.
+            sess["wrap_pending"] = False; sess["resume_available"] = False
+            sess["started"] = now - (SESSION_SECONDS - EXTENSION_SECONDS)
+            sess["warned"] = True
+            session_state = encode_session_state(sess)
+
+        status, payload = self._handle_inner(
+            session_id, access_code, message, identity, demo_key,
+            session_state)
+        if status != 200 or not isinstance(payload, dict):
+            return status, payload
+        state = decode_session_state(payload.get("session_state"))
+        if not state:
+            return status, payload
+        state["last"] = now
+        if is_greeting(message) or is_capability_question(message):
+            state["started"] = None; state["warned"] = False
+            state["wrap_pending"] = False; state["paused"] = False
+            state["resume_available"] = False
+        elif payload.get("closed"):
+            # Natural activity completion, not a timer shutoff.
+            state["paused"] = False; state["wrap_pending"] = False
+            state["resume_available"] = False
+            if not payload.get("buttons"):
+                payload["buttons"] = ["Start over"]
+        elif payload.get("paused"):
+            pass
+        elif not state.get("demo_mode") and state.get("started") is not None:
+            elapsed = now - state["started"]
+            if elapsed >= SESSION_SECONDS:
+                state["wrap_pending"] = True
+                state["resume_available"] = True
+                payload["text"] = payload.get("text", "") + TIMER_WRAP
+                payload["buttons"] = list(TIMER_CHOICES)
+            elif elapsed >= WARN_SECONDS and not state.get("warned"):
+                state["warned"] = True
+                payload["text"] = payload.get("text", "") + (
+                    TIMER_WARN_RUSSIAN
+                    if (state.get("language") or "").lower() == "russian"
+                    else TIMER_WARN)
+        payload["session_state"] = encode_session_state(state)
+        payload["demo_mode"] = bool(state.get("demo_mode"))
+        payload["wrap_pending"] = bool(state.get("wrap_pending"))
+        payload["paused"] = bool(state.get("paused"))
+        payload["resume_available"] = bool(state.get("resume_available"))
+        payload["session_minutes_left"] = (
+            None if state.get("demo_mode") or not state.get("started")
+            else max(0, round(
+                (SESSION_SECONDS - (now - state["started"])) / 60, 1)))
+        with self.lock:
+            self.sessions[session_id] = state
+        return status, payload
 
 
 def create_app(service=None, transcribe_fn=None, synthesize_fn=None):
