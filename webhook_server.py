@@ -613,6 +613,32 @@ PATH_REPLIES = {
                  "another STEEL WHEEL language?"),
 }
 
+STEM_PROJECT_MENU = (
+    "We can switch projects. Choose paper airplane, tower, or "
+    "back to bridge. Your bridge is saved right where we left it.")
+
+
+def is_stem_project_menu_request(message):
+    """Ask for other STEM projects without advancing the bridge."""
+    low = (message or "").strip().lower().strip(" .,!?")
+    patterns = (
+        r"^what other (?:stem )?(?:project|activity|build)s? "
+        r"(?:can|could|should) we (?:do|build|try)(?: in stem)?$",
+        r"^what (?:other )?(?:stem )?(?:project|activity|build)s? "
+        r"(?:can|could|should) we (?:do|build|try)(?: in stem)?$",
+        r"^what else can we (?:do|build|try)(?: in stem)?$",
+        r"^(?:show|list|give me) (?:me )?(?:the )?(?:other )?"
+        r"(?:stem )?(?:projects|activities|builds)$",
+        r"^(?:another|a different|a new|other) "
+        r"(?:stem )?(?:project|activity|build)(?: please)?$",
+        r"^(?:switch|change) (?:the )?(?:stem )?"
+        r"(?:project|activity|build)(?: please)?$",
+        r"^what (?:stem )?(?:projects|activities|builds) "
+        r"(?:are there|do you have)$",
+    )
+    return any(re.match(pattern, low) for pattern in patterns)
+
+
 # LANGUAGE_STARTERS imported from annie_brain: all 27, native plus
 # pronunciation, with no learner-identity placeholder.
 
@@ -680,11 +706,11 @@ def _language_label(lang_key):
     return labels.get(lang_key, lang_key.title())
 
 
-def stem_return_prompt(sess):
+def stem_return_prompt(sess, topic=None):
     """Current activity prompt for a translation interrupt during
     STEM: answer the word, then return to the exact bridge step
     with path, topic, and timer preserved."""
-    topic = sess.get("topic") or ""
+    topic = topic or sess.get("topic") or ""
     prompts = {
         "paper_bridge_predict": (
             "Predict first: will it hold a coin? "
@@ -752,6 +778,17 @@ def deterministic_continuation(sess, message):
     topic = sess.get("topic")
     if sess.get("path") == "STEM":
         prediction = prediction_answer(message)
+        if is_stem_project_menu_request(message):
+            if topic and str(topic).startswith("paper_bridge"):
+                sess["stem_topic"] = topic
+            return STEM_PROJECT_MENU, "stem_project_menu"
+        if topic == "stem_project_menu":
+            if any(k in low for k in ("back to bridge", "bridge")):
+                saved_topic = sess.get("stem_topic") or "paper_bridge_predict"
+                return ("Back to our bridge: " +
+                        stem_return_prompt(sess, saved_topic), saved_topic)
+            if not any(k in low for k in ("airplane", "plane", "tower")):
+                return STEM_PROJECT_MENU, "stem_project_menu"
         if any(k in low for k in ("bent", "fell", "collapsed", "broke",
                                   "sagged", "did not hold", "didn't hold")):
             return (f"That bend is data. Fold the paper edges up "
@@ -759,11 +796,15 @@ def deterministic_continuation(sess, message):
                     "did it hold longer this time?",
                     "paper_bridge_retest")
         if "airplane" in low or "plane" in low:
+            if str(topic or "").startswith("paper_bridge"):
+                sess["stem_topic"] = topic
             return (f"Paper airplane time. Fold one sheet in "
                     "half, fold the top corners to the middle, fold the "
                     "wings down, and predict: far or loopy? Throw gently "
                     "and tell me what you noticed.", "paper_airplane")
         if "tower" in low:
+            if str(topic or "").startswith("paper_bridge"):
+                sess["stem_topic"] = topic
             return (f"Tower time. Stack cups or blocks, one at a "
                     "time, and predict how tall before it wobbles. Test "
                     "it, count the layers, and tell me your number.",
@@ -1184,6 +1225,18 @@ class AnnieService:
             return 200, payload(self.brain.translate_sentence(
                 message.strip(" .!?"), sess["language"].lower()))
 
+        if (sess["stage"] == "awaiting_path"
+                and is_stem_project_menu_request(message)
+                and not (sess.get("started")
+                         and now - sess["started"] >= SESSION_SECONDS)):
+            sess["stage"] = "active"
+            sess["path"] = "STEM"
+            sess["language"] = None
+            sess["topic"] = "stem_project_menu"
+            if not sess.get("started"):
+                sess["started"] = now
+            return 200, payload(STEM_PROJECT_MENU)
+
         if sess["stage"] == "awaiting_path" and language_answer:
             lang = language_answer
             sess["stage"] = "active"
@@ -1252,6 +1305,17 @@ class AnnieService:
         if just_chose_path:
             # Deterministic: zero LLM spend, no greeting reset possible.
             reply = {"text": PATH_REPLIES[just_chose_path], "quick_replies": []}
+        elif is_stem_project_menu_request(message):
+            # Project switch interrupt: list choices and preserve the
+            # current bridge step. This runs after timer and caps, so
+            # the two-minute warning appends once and expiry closes
+            # with the mantra instead of being hijacked by the menu.
+            if str(sess.get("topic") or "").startswith("paper_bridge"):
+                sess["stem_topic"] = sess["topic"]
+            sess["path"] = "STEM"
+            sess["language"] = None
+            sess["topic"] = "stem_project_menu"
+            reply = {"text": STEM_PROJECT_MENU, "quick_replies": []}
         elif low.strip(" .,!?") in ("stem", "language"):
             # Repeating the chosen path restates it deterministically.
             # Language with a chosen language restates that starter,
