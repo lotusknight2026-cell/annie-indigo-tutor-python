@@ -114,7 +114,7 @@ TEST_PAGE = r"""<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <title>Annie Indigo Test Chat</title>
+  <title>Annie Indigo, 27 Door Lobby</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -268,6 +268,32 @@ TEST_PAGE = r"""<!doctype html>
       #voice { grid-column: 1 / -1; order: 3; }
       .message { max-width: 92%; }
     }
+
+.lobby{background:radial-gradient(circle at 50% -10%,#ffe9a8,#7b5cff 45%,#241b4d 100%);color:#fff;padding:16px;border-radius:0 0 24px 24px}
+.lobby h2{margin:2px 0;font-size:clamp(1.5rem,5vw,2.3rem)}
+.lobby .sub{margin:4px 0 10px;color:#efeaff}
+.lobby-top{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.mascots{display:flex;align-items:flex-end;gap:2px}
+.progress{flex:1;min-width:180px}.bar{height:14px;background:#ffffff33;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f2b705,#ffd95e);transition:width .5s}
+.doors{display:grid;grid-template-columns:repeat(9,1fr);gap:8px;margin:14px 0}
+.door{position:relative;min-height:104px;border:3px solid #00000033;border-radius:52px 52px 12px 12px;color:#fff;cursor:pointer;padding:22px 3px 8px;font:inherit;box-shadow:0 6px 14px #0006,inset 0 0 0 3px #ffffff55,inset 0 -18px 24px #0005;transition:transform .35s}
+.door::before{content:"";position:absolute;inset:8px;border:2px dashed #ffffff88;border-radius:44px 44px 8px 8px;background:repeating-linear-gradient(45deg,#ffffff14 0 6px,transparent 6px 12px)}
+.door:hover,.door:focus-visible{transform:translateY(-4px) scale(1.03);outline:3px solid #f2b705}
+.door .glyph{position:absolute;top:5px;left:50%;transform:translateX(-50%);background:#fff;color:#241b4d;border-radius:99px;min-width:26px;height:26px;line-height:26px;font-weight:900;padding:0 5px}
+.door b{display:block;font-size:.82rem;line-height:1.1;text-shadow:0 1px 3px #000}
+.door span{display:block;font-size:.72rem;opacity:.95}
+.door .carve{display:block;font-size:.62rem;opacity:.85;margin-top:3px}
+.door.visited::after{content:"★";position:absolute;right:4px;top:4px;color:#ffd95e;font-size:1.2rem;text-shadow:0 0 8px #f2b705}
+.doors.shuffling .door{animation:floaty .7s ease-in-out}
+@keyframes floaty{0%{transform:translateY(0) rotate(0)}40%{transform:translateY(-14px) rotate(-3deg)}100%{transform:translateY(0) rotate(0)}}
+.lobby-nav{display:flex;gap:10px;flex-wrap:wrap}
+.lobby-nav button{flex:1;min-width:150px;min-height:56px;border:0;border-radius:999px;font:inherit;font-weight:900;cursor:pointer;background:#f2b705;color:#241b4d;padding:10px}
+.lobby-nav button:nth-child(2){background:#fff}.lobby-nav button:nth-child(3){background:#7ee08a}
+.teacher{display:none;background:#fff;color:#241b4d;border-radius:16px;padding:14px;margin-top:12px}
+.teacher.open{display:block}.teacher a,.teacher button{display:inline-block;margin:4px;padding:10px 16px;border-radius:99px;background:#5b3df5;color:#fff;font-weight:800;text-decoration:none;border:0;font:inherit;cursor:pointer}
+@media(max-width:760px){.doors{grid-template-columns:repeat(3,1fr)}.door{min-height:96px}}
+@media(prefers-reduced-motion:reduce){.doors.shuffling .door{animation:none}.door{transition:none}}
+
   </style>
 </head>
 <body>
@@ -276,6 +302,34 @@ TEST_PAGE = r"""<!doctype html>
       <h1>Annie Indigo</h1>
       <p>Your STEEL WHEEL guide. No name or personal information asked. No email, no student account.</p>
     </header>
+
+<section class="lobby" id="lobby" aria-label="27 Door Lobby">
+ <div class="lobby-top">
+  <div class="mascots" aria-hidden="true">
+   <svg width="74" height="86" viewBox="0 0 74 86"><circle cx="37" cy="26" r="20" fill="#8d5a3b"/><path d="M14 24a23 23 0 0 1 46 0l-6-16a28 20 0 0 0-34 0z" fill="#241b4d"/><circle cx="30" cy="27" r="3" fill="#b388ff"/><circle cx="44" cy="27" r="3" fill="#b388ff"/><path d="M30 36q7 6 14 0" stroke="#fff" fill="none" stroke-width="3" stroke-linecap="round"/><path d="M18 84l7-34h24l7 34z" fill="#4b2fd6"/><rect x="43" y="52" width="20" height="26" rx="3" fill="#241b4d" stroke="#f2b705"/><text x="53" y="69" text-anchor="middle" fill="#ffd95e" font-size="13">★</text></svg>
+   <svg width="62" height="62" viewBox="0 0 62 62"><path d="M14 18L8 4l16 8M48 18l6-14-16 8" fill="#cfd8dc"/><circle cx="31" cy="34" r="22" fill="#eceff1"/><circle cx="23" cy="32" r="3" fill="#1565c0"/><circle cx="39" cy="32" r="3" fill="#1565c0"/><ellipse cx="31" cy="42" rx="6" ry="4" fill="#90a4ae"/><path d="M12 52q19 10 38 0l-4 8H16z" fill="#7b5cff"/><rect x="42" y="44" width="15" height="13" rx="3" fill="#8d5a3b"/><text x="49" y="54" text-anchor="middle" fill="#ffd95e" font-size="9">★</text></svg>
+  </div>
+  <div style="flex:2;min-width:220px"><h2>Annie Indigo's World Library</h2>
+  <p class="sub"><strong>Where to, Explorer?</strong> 27 doors, 27 languages. Every login, the world shuffles! Works 100% offline.</p>
+  <p class="sub" id="kira-line">Kira: Mystery Door energy today!</p></div>
+  <div class="progress"><strong id="progress-label">0/27 doors visited this session</strong><div class="bar"><i id="progress-bar"></i></div></div>
+ </div>
+ <div class="doors" id="doors" role="list" aria-label="27 language doors"></div>
+ <nav class="lobby-nav" aria-label="Lobby choices">
+  <button type="button" id="random-door">🎲 Random Door</button>
+  <button type="button" id="pick-door">✋ Pick Your Door</button>
+  <button type="button" id="teacher-mode">🍎 Teacher Mode</button>
+ </nav>
+ <div class="teacher" id="teacher-panel">
+  <strong>Teacher Mode</strong>
+  <p>Printable Kira stamp grid, passport, and session controls. No student names, ever.</p>
+  <a href="/stamp-grid" target="_blank" rel="noopener">Print stamp grid</a>
+  <button type="button" id="teacher-passport">My passport</button>
+  <button type="button" id="teacher-demo">Demo mode</button>
+  <button type="button" id="teacher-shuffle">Shuffle doors</button>
+ </div>
+</section>
+
 
     <section class="controls" aria-label="Access">
       <details>
@@ -553,6 +607,24 @@ TEST_PAGE = r"""<!doctype html>
           }
         });
       }
+
+
+const LOBBY_DOORS = [{"id": "lang_01_spanish", "language": "Spanish", "language_key": "spanish", "native_name": "Español", "color": "#FF5722", "carving_style": "Talavera tiles", "example_cities": "Mexico City or Madrid", "script_glyph": "¡", "tone": 392}, {"id": "lang_02_japanese", "language": "Japanese", "language_key": "japanese", "native_name": "にほんご", "color": "#D32F2F", "carving_style": "Torii gate", "example_cities": "Tokyo", "script_glyph": "あ", "tone": 440}, {"id": "lang_03_hindi", "language": "Hindi", "language_key": "hindi", "native_name": "हिन्दी", "color": "#7B1FA2", "carving_style": "Mandala", "example_cities": "Delhi or Mumbai", "script_glyph": "अ", "tone": 466}, {"id": "lang_04_french", "language": "French", "language_key": "french", "native_name": "Français", "color": "#9C27B0", "carving_style": "Fleur carving", "example_cities": "Paris or Dakar", "script_glyph": "é", "tone": 494}, {"id": "lang_05_mandarin", "language": "Mandarin", "language_key": "mandarin", "native_name": "中文", "color": "#F9A825", "carving_style": "Lanterns", "example_cities": "Beijing or Taipei", "script_glyph": "你", "tone": 523}, {"id": "lang_06_arabic", "language": "Arabic", "language_key": "arabic", "native_name": "العربية", "color": "#009688", "carving_style": "Geometric tiles", "example_cities": "Cairo or Riyadh", "script_glyph": "س", "tone": 554}, {"id": "lang_07_portuguese", "language": "Portuguese", "language_key": "portuguese", "native_name": "Português", "color": "#1976D2", "carving_style": "Carnival feathers", "example_cities": "Sao Paulo or Lisbon", "script_glyph": "ã", "tone": 587}, {"id": "lang_08_russian", "language": "Russian", "language_key": "russian", "native_name": "Русский", "color": "#78909C", "carving_style": "Onion domes", "example_cities": "Moscow", "script_glyph": "Я", "tone": 622}, {"id": "lang_09_bahasa-indonesia", "language": "Bahasa Indonesia", "language_key": "bahasa-indonesia", "native_name": "Bahasa Indonesia", "color": "#00897B", "carving_style": "Batik waves", "example_cities": "Jakarta", "script_glyph": "B", "tone": 659}, {"id": "lang_10_vietnamese", "language": "Vietnamese", "language_key": "vietnamese", "native_name": "Tiếng Việt", "color": "#2E7D32", "carving_style": "Lotus", "example_cities": "Hanoi", "script_glyph": "ê", "tone": 698}, {"id": "lang_11_german", "language": "German", "language_key": "german", "native_name": "Deutsch", "color": "#1B5E20", "carving_style": "Castle stone", "example_cities": "Berlin or Vienna", "script_glyph": "ü", "tone": 740}, {"id": "lang_12_korean", "language": "Korean", "language_key": "korean", "native_name": "한국어", "color": "#E91E63", "carving_style": "Hanok roof lines", "example_cities": "Seoul", "script_glyph": "한", "tone": 784}, {"id": "lang_13_italian", "language": "Italian", "language_key": "italian", "native_name": "Italiano", "color": "#FF7043", "carving_style": "Colosseum arches", "example_cities": "Rome", "script_glyph": "à", "tone": 831}, {"id": "lang_14_tamil", "language": "Tamil", "language_key": "tamil", "native_name": "தமிழ்", "color": "#AD1457", "carving_style": "Kolam dots", "example_cities": "Chennai", "script_glyph": "அ", "tone": 880}, {"id": "lang_15_thai", "language": "Thai", "language_key": "thai", "native_name": "ไทย", "color": "#43A047", "carving_style": "Temple spires", "example_cities": "Bangkok", "script_glyph": "ก", "tone": 932}, {"id": "lang_16_gujarati", "language": "Gujarati", "language_key": "gujarati", "native_name": "ગુજરાતી", "color": "#FB8C00", "carving_style": "Kite diamonds", "example_cities": "Ahmedabad", "script_glyph": "અ", "tone": 988}, {"id": "lang_17_polish", "language": "Polish", "language_key": "polish", "native_name": "Polski", "color": "#C62828", "carving_style": "Folk flowers", "example_cities": "Warsaw", "script_glyph": "ł", "tone": 1047}, {"id": "lang_18_ukrainian", "language": "Ukrainian", "language_key": "ukrainian", "native_name": "Українська", "color": "#0288D1", "carving_style": "Pysanka patterns", "example_cities": "Kyiv", "script_glyph": "ї", "tone": 1109}, {"id": "lang_19_persian", "language": "Persian", "language_key": "persian", "native_name": "فارسی", "color": "#6A1B9A", "carving_style": "Garden arches", "example_cities": "Tehran", "script_glyph": "پ", "tone": 1175}, {"id": "lang_20_turkish", "language": "Turkish", "language_key": "turkish", "native_name": "Türkçe", "color": "#B71C1C", "carving_style": "Mosque tiles", "example_cities": "Istanbul", "script_glyph": "ğ", "tone": 1245}, {"id": "lang_21_telugu", "language": "Telugu", "language_key": "telugu", "native_name": "తెలుగు", "color": "#5E35B1", "carving_style": "Four arches", "example_cities": "Hyderabad", "script_glyph": "అ", "tone": 1319}, {"id": "lang_22_marathi", "language": "Marathi", "language_key": "marathi", "native_name": "मराठी", "color": "#EF6C00", "carving_style": "Warli figures", "example_cities": "Pune or Mumbai", "script_glyph": "म", "tone": 1397}, {"id": "lang_23_bengali", "language": "Bengali", "language_key": "bengali", "native_name": "বাংলা", "color": "#00838F", "carving_style": "River waves", "example_cities": "Dhaka or Kolkata", "script_glyph": "অ", "tone": 1480}, {"id": "lang_24_urdu", "language": "Urdu", "language_key": "urdu", "native_name": "اردو", "color": "#33691E", "carving_style": "Calligraphy arches", "example_cities": "Karachi", "script_glyph": "ا", "tone": 1568}, {"id": "lang_25_english", "language": "English", "language_key": "english", "native_name": "English", "color": "#0D47A1", "carving_style": "City skyline", "example_cities": "Chicago or London", "script_glyph": "A", "tone": 1661}, {"id": "lang_26_somali", "language": "Somali", "language_key": "somali", "native_name": "Soomaali", "color": "#00ACC1", "carving_style": "Acacia and sun", "example_cities": "Mogadishu", "script_glyph": "S", "tone": 1760}, {"id": "lang_27_latin", "language": "Latin", "language_key": "latin", "native_name": "Latina", "color": "#311B92", "carving_style": "Marble columns", "example_cities": "Vatican City or Rome", "script_glyph": "L", "tone": 1865}];
+const doorsEl=document.getElementById?document.getElementById('doors'):null;
+let visited=[];try{visited=JSON.parse(sessionStorage.getItem('annie-doors')||'[]')}catch(e){visited=[]}
+function shuffleDoors(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function doorTone(hz){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C(),o=c.createOscillator(),g=c.createGain();o.frequency.value=hz;o.type='sine';g.gain.setValueAtTime(.12,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.35);o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+.36)}catch(e){}}
+function updateProgress(){document.getElementById('progress-label').textContent=visited.length+'/27 doors visited this session';document.getElementById('progress-bar').style.width=(visited.length/27*100)+'%'}
+function renderDoors(){doorsEl.innerHTML='';shuffleDoors(LOBBY_DOORS).forEach(d=>{const b=document.createElement('button');b.type='button';b.className='door'+(visited.includes(d.id)?' visited':'');b.style.background='linear-gradient(160deg,'+d.color+','+d.color+'bb)';b.setAttribute('aria-label',d.language+' door, '+d.carving_style+', example cities '+d.example_cities);b.innerHTML='<span class="glyph"></span><b></b><span class="native"></span><span class="carve"></span>';b.querySelector('.glyph').textContent=d.script_glyph;b.querySelector('b').textContent=d.language;b.querySelector('.native').textContent=d.native_name;b.querySelector('.carve').textContent=d.carving_style+' · '+d.example_cities;b.onclick=()=>openDoor(d);doorsEl.appendChild(b)});doorsEl.classList.remove('shuffling');void doorsEl.offsetWidth;doorsEl.classList.add('shuffling');updateProgress()}
+function openDoor(d){doorTone(d.tone);if(!visited.includes(d.id)){visited.push(d.id);try{sessionStorage.setItem('annie-doors',JSON.stringify(visited))}catch(e){}}document.getElementById('kira-line').textContent='Kira: STAMP TIME energy! '+d.language+' door, '+d.example_cities+'.';updateProgress();renderDoorsKeep();log.scrollIntoView({behavior:'smooth'}); sendMessage('teach me '+d.language_key)}
+function renderDoorsKeep(){doorsEl.querySelectorAll('.door').forEach(el=>{if(visited.some(id=>el.getAttribute('aria-label').startsWith(LOBBY_DOORS.find(d=>d.id===id).language+' door')))el.classList.add('visited')})}
+const _rb=document.getElementById?document.getElementById('random-door'):null;if(_rb)_rb.onclick=()=>{renderDoors();const d=LOBBY_DOORS[Math.floor(Math.random()*LOBBY_DOORS.length)];setTimeout(()=>openDoor(d),450)};
+const _pb=document.getElementById?document.getElementById('pick-door'):null;if(_pb)_pb.onclick=()=>{doorsEl.scrollIntoView({behavior:'smooth',block:'center'});const f=doorsEl.querySelector('.door');if(f)f.focus()};
+const _tm=document.getElementById?document.getElementById('teacher-mode'):null;if(_tm)_tm.onclick=()=>document.getElementById('teacher-panel').classList.toggle('open');
+const _ts=document.getElementById?document.getElementById('teacher-shuffle'):null;if(_ts)_ts.onclick=renderDoors;
+const _tp=document.getElementById?document.getElementById('teacher-passport'):null;if(_tp)_tp.onclick=()=>{log.scrollIntoView({behavior:'smooth'}); sendMessage('my passport')};
+const _td=document.getElementById?document.getElementById('teacher-demo'):null;if(_td)_td.onclick=()=>{log.scrollIntoView({behavior:'smooth'}); sendMessage('demo mode')};
+if(doorsEl)renderDoors();
 
       showButtons(["STEM", "Language"]);
       addMessage("Hi, I am Annie Indigo, your STEEL WHEEL guide. What shall we build today, STEM or Language?", "annie");
