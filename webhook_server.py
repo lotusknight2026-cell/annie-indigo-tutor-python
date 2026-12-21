@@ -390,8 +390,9 @@ let annieMuted=false;try{annieMuted=sessionStorage.getItem('annie-muted')==='1'}
 const PIPER_READY=false;let voiceLang='english', userInteracted=false, currentAudio=null, suppressAutoSpeak=false;
 function kiraSpeaking(on){const m=document.querySelector('.mascots');if(m)m.classList.toggle('speaking',!!on)}
 function kiraChirp(){if(annieMuted)return;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C();[880,1318].forEach((hz,i)=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=hz;const t=c.currentTime+i*.13;g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g).connect(c.destination);o.start(t);o.stop(t+.17)})}catch(e){}}
-function cleanSpoken(t){return String(t||'').replace(/https?:\/\/\S+/g,'the link on screen').replace(/[★●▲♥□*|]/g,' ').replace(/\s+/g,' ').trim().slice(0,600)}
+function cleanSpoken(t){return String(t||'').replace(/https?:\/\/\S+/g,'the link on screen').replace(/Now playing:[^\n]*/g,' ').replace(/\u266b\s*Shuffle/g,' ').replace(/Hear Annie/g,' ').replace(/[\u2605\u25cf\u25b2\u2665\u25a1*|]/g,' ').replace(/\s+/g,' ').trim().slice(0,600)}
 function detectVoiceLang(t){const s=String(t||'');
+ if(/Meaning:/.test(s))return'english';
  if(/[\u3040-\u30ff]/.test(s))return'japanese';if(/[\uac00-\ud7af]/.test(s))return'korean';
  if(/[\u4e00-\u9fff]/.test(s))return'mandarin';if(/[\u0e00-\u0e7f]/.test(s))return'thai';
  if(/[\u0900-\u097f]/.test(s))return'hindi';if(/[\u0600-\u06ff]/.test(s))return voiceLang==='urdu'||voiceLang==='persian'?voiceLang:'arabic';
@@ -402,11 +403,24 @@ function stopSpeaking(){if(currentAudio){try{currentAudio.pause()}catch(e){}curr
 function deviceSpeak(text,langKey){return new Promise(resolve=>{
  if(!window.speechSynthesis){kiraSpeaking(false);resolve();return}
  const bcp=(VOICE_MAP[langKey]||VOICE_MAP.english)[0];
- const u=new SpeechSynthesisUtterance(text);u.lang=bcp;u.rate=.94;u.pitch=1.12;
- const voices=speechSynthesis.getVoices()||[];
- const female=/zira|samantha|aria|jenny|amy|joanna|salli|ivy|kendra|kimberly|emma|female|woman|google uk english female/i;const male=/david|daniel|alex|fred|male|man|george|thomas/i;const local=voices.filter(v=>v.lang&&v.lang.toLowerCase().startsWith(bcp.slice(0,2)));u.voice=local.find(v=>female.test(v.name))||local.find(v=>!male.test(v.name))||null;
- u.onend=()=>{kiraSpeaking(false);resolve()};u.onerror=()=>{kiraSpeaking(false);resolve()};
- speechSynthesis.speak(u);setTimeout(()=>{kiraSpeaking(false);resolve()},15000)})}
+ const speak=()=>{
+  const u=new SpeechSynthesisUtterance(text);u.lang=bcp;u.rate=.95;u.pitch=1.15;u.volume=1;
+  const voices=speechSynthesis.getVoices()||[];
+  const female=/zira|samantha|aria|jenny|michelle|amy|joanna|salli|ivy|kendra|kimberly|emma|karen|moira|tessa|fiona|veena|lekha|heera|swara|priya|aditi|female|woman|google uk english female|google us english/i;
+  const male=/david|daniel|alex|fred|mark|guy|christopher|eric|brian|matthew|justin|joey|kevin|stephen|ryan|brandon|jason|tony|andrew|arthur|george|thomas|\bmale\b|\bman\b/i;
+  const local=voices.filter(v=>v.lang&&v.lang.toLowerCase().startsWith(bcp.slice(0,2)));
+  const enFemale=voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith('en')&&female.test(v.name));
+  u.voice=local.find(v=>female.test(v.name))
+    ||(bcp.startsWith('en')?enFemale:null)
+    ||local.find(v=>!male.test(v.name))
+    ||enFemale||null;
+  let done=false;const finish=()=>{if(!done){done=true;kiraSpeaking(false);resolve()}};
+  u.onend=finish;u.onerror=finish;
+  try{speechSynthesis.resume()}catch(e){}
+  speechSynthesis.speak(u);setTimeout(finish,20000)};
+ if((speechSynthesis.getVoices()||[]).length)speak();
+ else{let waited=false;const go=()=>{if(!waited){waited=true;speak()}};
+  speechSynthesis.onvoiceschanged=go;setTimeout(go,900)}})}
 async function speakAnnie(text,langKey){const clean=cleanSpoken(text);
  if(annieMuted||!clean)return;stopSpeaking();kiraSpeaking(true);
  const key=langKey||detectVoiceLang(clean);voiceLang=key;
@@ -418,12 +432,12 @@ async function speakAnnie(text,langKey){const clean=cleanSpoken(text);
    currentAudio=new Audio(url);
    currentAudio.onended=()=>{URL.revokeObjectURL(url);kiraSpeaking(false);resolve()};
    currentAudio.onerror=()=>{URL.revokeObjectURL(url);kiraSpeaking(false);resolve()};
-   currentAudio.play().catch(()=>{kiraSpeaking(false);resolve()})});return}
+   currentAudio.play().catch(()=>resolve())});if(currentAudio&&currentAudio.paused&&currentAudio.currentTime===0)await deviceSpeak(clean,key);return}
  }catch(e){}
  await deviceSpeak(clean,key)}
 function addReplay(el,text){const b=document.createElement('button');b.type='button';
  b.className='speak-btn';b.textContent='🔊 Hear Annie';if(b.setAttribute)b.setAttribute('aria-label','Hear Annie say this again');
- b.onclick=()=>{userInteracted=true;speakAnnie(text)};if(el.appendChild)el.appendChild(b)}
+ b.onclick=()=>{userInteracted=true;if(annieMuted){annieMuted=false;try{sessionStorage.setItem('annie-muted','0')}catch(e){}const mb=document.getElementById('mute-btn');if(mb)mb.textContent='🔊 Voice on'}speakAnnie(text)};if(el.appendChild)el.appendChild(b)}
 function mountMute(){const header=document.querySelector('header');if(!header||document.getElementById('mute-btn'))return;
  const b=document.createElement('button');b.type='button';b.id='mute-btn';
  const paint=()=>{b.textContent=annieMuted?'🔇 Voice off':'🔊 Voice on';
@@ -672,7 +686,7 @@ function kiraDress(key,announce){kiraKey=key;kiraPaint();
 (function mountKira(){
  if(!document.head||!document.body||!document.createElement)return;
  const style=document.createElement('style');style.textContent=
- '#kira-pet{position:fixed;right:12px;bottom:12px;z-index:60;width:104px;min-height:0;padding:6px 6px 2px;border:3px solid #f2b705;border-radius:22px;background:#241b4dee;color:#fff;cursor:pointer;box-shadow:0 8px 22px #0007;font:inherit}'
+ '#kira-pet{position:fixed;right:12px;bottom:128px;z-index:999;display:block!important;visibility:visible!important;opacity:1!important;width:104px;min-height:0;padding:6px 6px 2px;border:3px solid #f2b705;border-radius:22px;background:#241b4dee;color:#fff;cursor:pointer;box-shadow:0 8px 22px #0007;font:inherit}'
  +'#kira-pet svg{width:76px;height:90px;display:block;margin:auto}'
  +'#kira-pet-caption{display:block;font-size:.68rem;font-weight:800;line-height:1.15;padding:2px}'
  +'.kira-tail{transform-origin:78px 96px;animation:kira-tailwag .7s ease-in-out infinite alternate}'
@@ -689,7 +703,7 @@ function kiraDress(key,announce){kiraKey=key;kiraPaint();
  +'#kira-badge-popup{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:80;width:min(320px,90vw);background:#fff;color:#241b4d;border:4px solid #f2b705;border-radius:24px;padding:16px;text-align:center;box-shadow:0 18px 44px #0008;display:flex;flex-direction:column;gap:7px;align-items:center}'
  +'#kira-badge-popup svg{width:110px;height:130px}#kira-badge-popup strong{font-size:1.35rem}'
  +'#kira-badge-popup button{min-height:46px;border:0;border-radius:999px;padding:0 20px;background:#5b3df5;color:#fff;font:inherit;font-weight:900;cursor:pointer}'
- +'@media(max-width:640px){#kira-pet{width:84px;right:8px;bottom:76px}#kira-pet svg{width:60px;height:71px}}'
+ +'@media(max-width:640px){#kira-pet{width:84px;right:8px;bottom:150px}#kira-pet svg{width:60px;height:71px}}'
  +'@media(prefers-reduced-motion:reduce){.kira-tail,#kira-pet.kira-jump,#kira-pet.kira-run,.kira-heart{animation:none}}';
  document.head.appendChild(style);
  const pet=document.createElement('button');pet.type='button';pet.id='kira-pet';
@@ -846,7 +860,7 @@ if(doorsEl)renderDoors();
   const note=document.createElement('p');note.id='badge-note';
   note.textContent='Kira awards badges as you complete activities!';
   const sub=lobby.querySelector('.sub');sub?sub.after(note):lobby.prepend(note);
-  const reveal=document.createElement('section');reveal.id='kira-reveal';
+  const reveal=document.createElement('section');reveal.id='kira-reveal';reveal.className='show';
   reveal.setAttribute('aria-live','polite');
   reveal.innerHTML='<div id="kira-reveal-art" aria-hidden="true"></div><div><strong id="kira-reveal-title">Kira is ready to explore!</strong><p id="kira-reveal-text">Open a door to see her outfit.</p><button type="button" id="music-shuffle">♫ Shuffle</button><p id="now-playing"></p></div>';
   const doors=document.getElementById('doors');doors?doors.before(reveal):lobby.appendChild(reveal);
@@ -860,6 +874,15 @@ if(doorsEl)renderDoors();
     else if(typeof send==='function')send(label)};nav.appendChild(b)});
   log.after(nav);
  }
+
+ const quickEl=document.getElementById('quick');
+ function dedupeNav(){if(!quickEl)return;
+  const labels=[...quickEl.querySelectorAll('button')].map(b=>b.textContent.trim());
+  const dup=labels.length>0&&labels.every(l=>l==='STEM'||l==='Language');
+  quickEl.style.display=dup?'none':''}
+ if(quickEl&&window.MutationObserver)
+  new MutationObserver(dedupeNav).observe(quickEl,{childList:true});
+ dedupeNav();
  const MUSIC={
   english:['USA','Folk Guitar',[262,330,392,494]],spanish:['Mexico','Mariachi',[294,370,440,587]],
   french:['France','Accordion',[262,330,392,523]],german:['Germany','Xylophone',[523,587,659,784]],
@@ -890,7 +913,7 @@ if(doorsEl)renderDoors();
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
   const ctx=window.__annieMusicCtx||(window.__annieMusicCtx=new AC());
   if(ctx.resume)ctx.resume();
-  const gain=ctx.createGain();gain.gain.value=.045;gain.connect(ctx.destination);
+  const gain=ctx.createGain();gain.gain.value=.09;gain.connect(ctx.destination);
   const types=['triangle','sine','square'];const tempo=[.42,.34,.5][variant];
   const notes=spec[2];const total=Math.floor(12/tempo);
   for(let i=0;i<total;i++){
@@ -901,7 +924,7 @@ if(doorsEl)renderDoors();
    g.gain.exponentialRampToValueAtTime(.001,start+tempo*.92);
    osc.connect(g);g.connect(gain);osc.start(start);osc.stop(start+tempo);musicNodes.push(osc);
   }
-  if(label)label.textContent='Now playing: '+spec[0]+' - '+spec[1]+' (original generated tones)'+' (original generated tones)';
+  if(label)label.textContent='Now playing: '+spec[0]+' - '+spec[1]+' (original generated tones)';
   musicTimer=setTimeout(()=>{stopMusic();if(label)label.textContent=''},12500);
  }
  const musicBtn=document.getElementById('music-shuffle');
@@ -917,7 +940,10 @@ if(doorsEl)renderDoors();
    const reveal=document.getElementById('kira-reveal');if(!reveal)return;
    reveal.classList.add('show');
    const pet=document.getElementById('kira-pet'),art=document.getElementById('kira-reveal-art');
-   if(pet&&art)art.innerHTML=pet.innerHTML;
+   const outfit0=(typeof KIRA_OUTFITS!=='undefined'?KIRA_OUTFITS:[]).find(x=>x.language_key===d.language_key);
+   if(art)art.innerHTML=(outfit0&&typeof kiraSVG==='function')?kiraSVG(outfit0):(pet?pet.innerHTML:'');
+   if(pet){pet.style.display='block';pet.style.visibility='visible'}
+   reveal.scrollIntoView({behavior:'smooth',block:'nearest'});
    const outfit=(typeof KIRA_OUTFITS!=='undefined'?KIRA_OUTFITS:[]).find(x=>x.language_key===d.language_key);
    document.getElementById('kira-reveal-title').textContent='Kira in '+(outfit?outfit.place:d.example_cities)+'!';
    document.getElementById('kira-reveal-text').textContent=outfit?
@@ -926,6 +952,16 @@ if(doorsEl)renderDoors();
    if(musicBtn)musicBtn.style.display=MUSIC[selectedKey]?'':'none';
   },180);
  },true);
+
+ function isMusicRequest(s){return /^(?:\u266b\s*)?(?:play|shuffle|hear|listen to)?\s*(?:some\s+)?music(?:\s+shuffle)?[.!?]*$/i.test(String(s||'').trim())}
+ document.addEventListener('submit',e=>{
+  const inp=e.target.querySelector?e.target.querySelector('#message,#t,input[type="text"],input:not([type])'):null;
+  if(inp&&isMusicRequest(inp.value)){e.preventDefault();e.stopImmediatePropagation();
+   inp.value='';userInteracted=true;playMusic()}},true);
+ document.addEventListener('click',e=>{
+  const b=e.target.closest?e.target.closest('button'):null;
+  if(b&&b.id!=='music-shuffle'&&isMusicRequest(b.textContent)){
+   e.preventDefault();e.stopImmediatePropagation();userInteracted=true;playMusic()}},true);
  const marker=document.createElement('span');marker.id='annie-polish';marker.hidden=true;document.body.appendChild(marker);
 })();
 </script>

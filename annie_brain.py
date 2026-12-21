@@ -3474,8 +3474,7 @@ def kira_stamp_grid(state):
              for code in stamps]
     cells += ["\u25a1"] * (16 - len(cells))
     rows = [" ".join(cells[i:i + 4]) for i in range(0, 16, 4)]
-    return ("Printable stamp grid, 4 by 4, icons only, no names:\n"
-            + "\n".join(rows)
+    return ("\n".join(rows)
             + "\n\u2605 city  \u25cf language  \u25b2 build  "
               "\u2665 kindness")
 
@@ -3490,15 +3489,9 @@ def kira_award_stamp(state, category, key, language=None):
     if code in state["kira_stamps"]:
         return ""
     state["kira_stamps"].append(code)
+    # v1.0.2: exactly one stamp line, no mirrored duplicate.
     line = ("STAMP TIME!! Kira has the ink! "
-            f"You earned a {category} stamp.")
-    lang = _culture_language_key(language) if language else None
-    if lang and lang != "english":
-        try:
-            line = _culture_language_line(lang, "stamp_time") \
-                + "\n" + line
-        except Exception:
-            pass
+            f"You earned a {category} stamp!")
     return "\n" + line + "\n" + kira_stamp_grid(state)
 
 
@@ -3705,8 +3698,7 @@ def _passport_superpower_answer(low, state):
                 "learn a city, a language, a build, or "
                 "kindness. Kira has the ink!\n"
                 + kira_stamp_grid(state) +
-                "\nPrint this page or copy the grid. No names, "
-                "just icons. Which adventure earns the next "
+                "\nPrint this page or copy the grid. Which adventure earns the next "
                 "stamp?", list(PASSPORT_BUTTONS))
     if re.search(r"\b(?:wonderland passport|my passport|"
                  r"passport stamps?|show (?:me )?(?:my )?"
@@ -5832,10 +5824,6 @@ def localized_culture_text(language, english_text, kind="culture"):
         keys.append("mystery")
     if "kindness quest" in low:
         keys.append("kindness")
-    if "stamp time" in low or "kira has the ink" in low:
-        keys.append("stamp_time")
-    if "stamp grid" in low:
-        keys.append("stamp_grid")
     if "kira has a mission" in low or "kindness stamp" in low:
         keys.append("kindness_mission")
     if "kendama" in low or "cup and ball" in low or \
@@ -7155,6 +7143,13 @@ class AnnieBrain:
             # Kindness first. The feeling is never stored in
             # history, and no personal life question follows.
             return {"text": heart}
+        if re.match(r"^(?:\u266b\s*)?(?:play|shuffle|hear|listen to)?\s*"
+                    r"(?:some\s+)?music(?:\s+shuffle)?[.!?]*$",
+                    (user_text or '').strip().lower()) or (user_text or '').strip().lower() == "\u266b shuffle":
+            return {"text": "Tap \u266b Shuffle by Kira and I will play "
+                    "a short original instrumental clip for this "
+                    "country. Press it again for a new clip!",
+                    "quick_replies": ["\u266b Shuffle", "Language", "STEM"]}
         personal = is_personal_name_statement(user_text)
         if personal and not parse_translation_request(user_text):
             # Discard the statement entirely: no history entry, no
