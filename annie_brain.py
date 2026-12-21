@@ -129,7 +129,7 @@ STEEL_WHEEL_PRODUCT_URL = (
     "https://shop.beacons.ai/lotusindigo13/"
     "73544037-0b72-49f2-acec-46946bb36536")
 PURCHASE_ANSWER = (
-    "Here\u2019s your link: STEEL WHEEL course " + STEEL_WHEEL_PRODUCT_URL +
+    "Indigo Creations Worldwide...Here\u2019s your link: STEEL WHEEL course " + STEEL_WHEEL_PRODUCT_URL +
     ". All Indigo Creations courses: " + BEACONS_HUB_URL)
 
 CREATION_STATION_PRODUCT_URL = (
@@ -176,6 +176,82 @@ CAPABILITIES_ANSWER = (
 # "what is steel" and "what is steel wheel" stay info-only.
 STEEL_SINGLE_ANSWER = STEEL_WHEEL_ANSWER + " " + PURCHASE_ANSWER
 
+
+
+# Annie v1.0.3 deterministic knowledge and language detection.
+STEM_STEAM_ANSWER = (
+    "STEM means Science, Technology, Engineering, and Math. "
+    "STEAM means STEM plus Arts, so STEAM adds art and design to "
+    "science, technology, engineering, and math. Annie teaches both. "
+    "STEEL WHEEL is different: it is our Indigo Creations Worldwide "
+    "course that pairs STEM and STEAM activities with 27 languages.")
+STEEL_WHEEL_LINK_ANSWER = (
+    "Indigo Creations Worldwide...Here\u2019s your link: STEEL WHEEL "
+    "course https://shop.beacons.ai/lotusindigo13/"
+    "73544037-0b72-49f2-acec-46946bb36536. All Indigo Creations "
+    "courses: https://beacons.ai/lotusindigo13")
+ENGLISH_FALLBACK_ANSWER = (
+    "I didn't catch that! Try: Say [words] in [language] or ask "
+    "for a course link: https://beacons.ai/lotusindigo13")
+
+def _v103_actual(text):
+    low = (text or "").lower().replace("\u2019", "'").strip()
+    if low.startswith("[session context:") and "] " in low:
+        low = low.rsplit("] ", 1)[-1].strip()
+    return re.sub(r"\s+", " ", low)
+
+def is_stem_steam_question(text):
+    """STEM and STEAM definitions, never translation requests."""
+    low = _v103_actual(text).strip(" .,!?")
+    if parse_translation_request(text):
+        return False
+    if not re.search(r"\bstem\b|\bsteam\b", low):
+        return False
+    return bool(re.search(
+        r"what(?:'s|s| is)\s+(?:the\s+)?(?:stem|steam)\b"
+        r"|what does (?:stem|steam) (?:mean|stand for)\b"
+        r"|\b(?:stem|steam)\b.*\b(?:mean|means|stand for)\b"
+        r"|difference between (?:stem|steam)"
+        r"|explain (?:stem|steam)\b|define (?:stem|steam)\b"
+        r"|^stem and steam$|^steam and stem$", low))
+
+def is_what_language_question(text):
+    low = _v103_actual(text).strip(" .,!?")
+    return bool(re.match(
+        r"(?:what|which) language (?:is|was) (?:that|this|it)"
+        r"|what language are (?:you|we) (?:speaking|using)"
+        r"|which language are (?:you|we) (?:speaking|using)$", low))
+
+def is_english_question(text):
+    """Plain English question, even inside a language door."""
+    low = _v103_actual(text)
+    if not re.match(r"(?:what|how|why|when|where|who|can|could|do|does|did|is|are|was|were|will|would|should)\b", low):
+        return False
+    words = set(re.findall(r"[a-z']+", low))
+    english = {"what","how","why","when","where","who","can","could",
+               "do","does","did","is","are","was","were","will",
+               "would","should","the","a","an","that","this","it",
+               "you","we","i","me","my","your","language","stem",
+               "steam","steel","wheel","music","course","courses",
+               "mean","means","difference","say","in","to","for"}
+    return len(words & english) >= 2
+
+def romanized_thanks_answer(text):
+    low = _v103_actual(text).strip(" .,!?")
+    if low in ("arigato", "ariagato", "arigatou", "arigatoo",
+               "arigato gozaimasu", "domo arigato"):
+        return ("\u3042\u308a\u304c\u3068\u3046\u3002\n"
+                "ah-ree-GAH-toh.\nMeaning: Thank you.\n"
+                "That is Japanese. Want to open the Japanese door?")
+    return None
+
+def is_music_request_text(text):
+    low = _v103_actual(text).strip(" .,!?")
+    return bool(re.match(
+        r"(?:\u266b\s*)?(?:please\s+)?(?:play|shuffle|hear|listen to|start)?\s*"
+        r"(?:some\s+|a\s+|the\s+|country\s+)?(?:music|song|clip)"
+        r"(?:\s+shuffle|\s+please)?$|^\u266b shuffle$|^shuffle$",
+        low))
 
 def is_steel_single_word(text):
     return _actual_user_text(text).strip(" .,!?") in ("steel", "wheel")
@@ -7017,6 +7093,16 @@ def fallback_reply(user_text):
     translated = translation_answer(text)
     if translated:
         return translated
+    thanks = romanized_thanks_answer(actual)
+    if thanks:
+        return thanks
+    if is_stem_steam_question(text):
+        return STEM_STEAM_ANSWER
+    if is_what_language_question(text):
+        m = re.search(r"chosen language is ([a-z ]+?)(?:,|\.|$)", low)
+        if m:
+            return ("That is " + m.group(1).strip().title() + "! I will answer in English first. Want to keep practicing " + m.group(1).strip().title() + ", or switch to Language or STEM?")
+        return "We have not opened a language door yet. Pick a door, or tap Language or STEM."
     if is_steel_single_word(text):
         return STEEL_SINGLE_ANSWER
     if is_purchase_intent(text):
@@ -7025,6 +7111,8 @@ def fallback_reply(user_text):
         return CALIFORNIA_GUARD_ANSWER
     if is_steel_wheel_question(text):
         return STEEL_WHEEL_ANSWER
+    if is_english_question(text):
+        return ENGLISH_FALLBACK_ANSWER
     if re.match(r"^(?:what|how|why|when|where|can|do|does|is|are)\b",
                 actual):
         # Unrecognized English question/command: exact fallback,
@@ -7143,13 +7231,25 @@ class AnnieBrain:
             # Kindness first. The feeling is never stored in
             # history, and no personal life question follows.
             return {"text": heart}
-        if re.match(r"^(?:\u266b\s*)?(?:play|shuffle|hear|listen to)?\s*"
-                    r"(?:some\s+)?music(?:\s+shuffle)?[.!?]*$",
-                    (user_text or '').strip().lower()) or (user_text or '').strip().lower() == "\u266b shuffle":
+        if is_music_request_text(user_text):
             return {"text": "Tap \u266b Shuffle by Kira and I will play "
                     "a short original instrumental clip for this "
                     "country. Press it again for a new clip!",
                     "quick_replies": ["\u266b Shuffle", "Language", "STEM"]}
+        _actual103 = _actual_user_text(user_text)
+        _thanks103 = romanized_thanks_answer(_actual103)
+        if _thanks103:
+            return {"text": _thanks103, "quick_replies": ["Language", "STEM"]}
+        if is_stem_steam_question(user_text):
+            return {"text": STEM_STEAM_ANSWER, "quick_replies": ["STEM", "Language"]}
+        if is_what_language_question(user_text):
+            _m103 = re.search(r"chosen language is ([a-z ]+?)(?:,|\.|$)", (user_text or "").lower())
+            if _m103:
+                _lang103 = _m103.group(1).strip().title()
+                return {"text": "That is " + _lang103 + "! I will answer in English first. Want to keep practicing " + _lang103 + ", or switch to Language or STEM?", "quick_replies": ["Language", "STEM"]}
+            return {"text": "We have not opened a language door yet. Pick a door, or tap Language or STEM.", "quick_replies": ["Language", "STEM"]}
+        if is_steel_wheel_question(user_text):
+            return {"text": STEEL_WHEEL_ANSWER, "quick_replies": ["STEM", "Language"]}
         personal = is_personal_name_statement(user_text)
         if personal and not parse_translation_request(user_text):
             # Discard the statement entirely: no history entry, no
