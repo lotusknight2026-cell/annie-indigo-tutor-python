@@ -37,7 +37,8 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER,
                          LANGUAGE_STARTERS, MANTRA, PURCHASE_ANSWER,
                          STEEL_LANGUAGES, STEEL_WHEEL_ANSWER,
                          is_capability_question, is_greeting,
-                         is_purchase_intent, translation_answer,
+                         is_purchase_intent, known_translation_answer,
+                         parse_translation_request,
                          AnnieBrain, is_california_guard_question,
                          is_steel_wheel_question)
 from counters import LANES, default_store, parse_access_codes
@@ -957,7 +958,9 @@ class AnnieService:
                 " What shall we build today, STEM or Language?",
                 buttons=["STEM", "Language"])
 
-        translated = translation_answer(message)
+        parsed_translation = parse_translation_request(message)
+        translated = (self.brain.translate_sentence(*parsed_translation)
+                      if parsed_translation else None)
         if translated:
             # English framing only, regardless of session language.
             if sess["stage"] == "awaiting_name":

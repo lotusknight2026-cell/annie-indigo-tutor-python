@@ -4,6 +4,7 @@ Secrets come from environment variables only, set in Render:
 LLM_API_KEY, optional LLM_BASE_URL, optional LLM_MODEL.
 Logging is counts only. Message content and first names are never logged.
 """
+import json
 import logging
 import os
 import re
@@ -204,44 +205,229 @@ _TRANSLATION_ALIASES = {"chinese": "mandarin", "farsi": "persian",
                         "indonesian": "bahasa indonesia"}
 
 
+def _clean_sentence(phrase):
+    phrase = (phrase or "").strip()
+    phrase = phrase.strip(" \t\r\n\"'“”‘’")
+    phrase = re.sub(r"\s+", " ", phrase)
+    phrase = re.sub(r"\s+with pronunciation$", "", phrase, flags=re.I)
+    return phrase.strip(" .!?")
+
 def parse_translation_request(text):
-    """Return (phrase, language) for how-do-you-say requests."""
-    low = (text or "").lower().replace("\u2019", "'").strip(" .,!?")
-    if low.startswith("[session context:") and "] " in low:
-        low = low.rsplit("] ", 1)[-1]
+    """Extract the full sentence and target language.
+
+    Handles: say that is cute in Japanese; please say "I like
+    robots" in Spanish; can you say the purple elephant dances in
+    Japanese; how do I say we build together in French; translate
+    my tower is tall into Mandarin; in Japanese, how do you say
+    that is cute; what is the cat is happy in Arabic.
+    Returns (sentence, language) with sentence case preserved.
+    """
+    raw = (text or "").strip()
+    if raw.lower().startswith("[session context:") and "] " in raw:
+        raw = raw.rsplit("] ", 1)[-1].strip()
     langs = "|".join(sorted(
         set(STEEL_LANGUAGES) | set(_TRANSLATION_ALIASES),
         key=len, reverse=True))
+    # Target first: "in Japanese, say that is cute"
     patterns = (
-        rf"^(?:how\s+(?:do|can)\s+(?:you|i)\s+say|how\s+to\s+say|say)\s+(.+?)\s+in\s+({langs})(?:\s+with\s+pronunciation)?$",
-        rf"^what(?:'s| is)\s+(.+?)\s+in\s+({langs})(?:\s+with\s+pronunciation)?$",
-        rf"^translate\s+(.+?)\s+(?:to|into|in)\s+({langs})(?:\s+with\s+pronunciation)?$",
+        rf"^(?:please\s+)?in\s+({langs})\s*[:,]?\s+(?:how\s+(?:do|can)\s+(?:you|i)\s+say|say|translate)\s+(.+?)(?:\s+with\s+pronunciation)?[.!?]*$",
     )
     for pattern in patterns:
-        match = re.match(pattern, low)
+        match = re.match(pattern, raw, flags=re.I)
         if match:
-            phrase = match.group(1).strip(" \"'")
-            language = _TRANSLATION_ALIASES.get(match.group(2), match.group(2))
-            return phrase, language
+            language = _TRANSLATION_ALIASES.get(match.group(1).lower(), match.group(1).lower())
+            return _clean_sentence(match.group(2)), language
+    patterns = (
+        rf"^(?:please\s+)?(?:can|could|would)\s+you\s+(?:please\s+)?say\s+(.+?)\s+in\s+({langs})(?:\s+with\s+pronunciation)?[.!?]*$",
+        rf"^(?:please\s+)?(?:how\s+(?:do|can)\s+(?:you|i)\s+say|how\s+to\s+say|tell\s+me\s+how\s+to\s+say|say)\s+(.+?)\s+in\s+({langs})(?:\s+with\s+pronunciation)?[.!?]*$",
+        rf"^(?:please\s+)?what(?:'s| is)\s+(.+?)\s+in\s+({langs})(?:\s+with\s+pronunciation)?[.!?]*$",
+        rf"^(?:please\s+)?translate\s+(.+?)\s+(?:to|into|in)\s+({langs})(?:\s+with\s+pronunciation)?[.!?]*$",
+    )
+    for pattern in patterns:
+        match = re.match(pattern, raw, flags=re.I)
+        if match:
+            phrase = _clean_sentence(match.group(1))
+            language = _TRANSLATION_ALIASES.get(match.group(2).lower(), match.group(2).lower())
+            if phrase:
+                return phrase, language
     return None
 
+# Offline compositional phrasebook for common full sentences.
+# (native, pronunciation) by language for template parts.
+_SENTENCE_PARTS = {
+    "japanese": {
+        "that": ("\u305d\u308c", "sore"), "this": ("\u3053\u308c", "kore"),
+        "cat": ("\u306d\u3053", "neko"), "dog": ("\u3044\u306c", "inu"),
+        "elephant": ("\u305e\u3046", "zou"), "robot": ("\u308d\u307c\u3063\u3068", "robotto"),
+        "tower": ("\u3068\u3046", "tou"), "bridge": ("\u306f\u3057", "hashi"),
+        "flower": ("\u306f\u306a", "hana"), "book": ("\u307b\u3093", "hon"),
+        "cute": ("\u304b\u308f\u3044\u3044", "kawaii"), "happy": ("\u3046\u308c\u3057\u3044", "ureshii"),
+        "tall": ("\u305f\u304b\u3044", "takai"), "big": ("\u304a\u304d\u3044", "ookii"),
+        "small": ("\u3061\u3044\u3055\u3044", "chiisai"), "purple": ("\u3080\u3089\u3055\u304d", "murasaki"),
+        "blue": ("\u3042\u304a\u3044", "aoi"), "red": ("\u3042\u304b\u3044", "akai"),
+        "dances": ("\u304a\u3069\u308a\u307e\u3059", "odorimasu"),
+        "runs": ("\u306f\u3057\u308a\u307e\u3059", "hashirimasu"),
+        "sleeps": ("\u306d\u307e\u3059", "nemasu"), "sings": ("\u3046\u305f\u3044\u307e\u3059", "utaimasu"),
+    },
+    "spanish": {
+        "that": ("Eso", "EH-soh"), "this": ("Esto", "EHS-toh"),
+        "cat": ("gato", "GAH-toh"), "dog": ("perro", "PEH-rroh"),
+        "elephant": ("elefante", "eh-leh-FAHN-teh"), "robot": ("robot", "roh-BOHT"),
+        "tower": ("torre", "TOH-rreh"), "bridge": ("puente", "PWEN-teh"),
+        "flower": ("flor", "flohr"), "book": ("libro", "LEE-broh"),
+        "cute": ("lindo", "LEEN-doh"), "happy": ("feliz", "feh-LEES"),
+        "tall": ("alta", "AHL-tah"), "big": ("grande", "GRAHN-deh"),
+        "small": ("pequeno", "peh-KEH-nyoh"), "purple": ("morado", "moh-RAH-doh"),
+        "blue": ("azul", "ah-SOOL"), "red": ("rojo", "ROH-hoh"),
+        "dances": ("baila", "BY-lah"), "runs": ("corre", "KOH-rreh"),
+        "sleeps": ("duerme", "DWEHR-meh"), "sings": ("canta", "KAHN-tah"),
+    },
+    "french": {
+        "that": ("Ca", "sah"), "this": ("Ceci", "suh-SEE"),
+        "cat": ("chat", "shah"), "dog": ("chien", "shee-EN"),
+        "elephant": ("elephant", "eh-leh-FAHN"), "robot": ("robot", "roh-BOH"),
+        "tower": ("tour", "toor"), "bridge": ("pont", "pohn"),
+        "flower": ("fleur", "fluhr"), "book": ("livre", "LEE-vruh"),
+        "cute": ("mignon", "mee-NYOHN"), "happy": ("heureux", "uh-RUH"),
+        "tall": ("grande", "grahnd"), "big": ("grand", "grahn"),
+        "small": ("petit", "puh-TEE"), "purple": ("violet", "vee-oh-LEH"),
+        "blue": ("bleu", "bluh"), "red": ("rouge", "roozh"),
+        "dances": ("danse", "dahns"), "runs": ("court", "koor"),
+        "sleeps": ("dort", "dor"), "sings": ("chante", "shahnt"),
+    },
+}
 
-def translation_answer(text):
+def _meaning(phrase):
+    text = phrase.strip()
+    return text[:1].upper() + text[1:] + ("." if text and text[-1] not in ".!?" else "")
+
+def _format_translation(phrase, language, native, pronunciation):
+    label = "Bahasa Indonesia" if language == "bahasa indonesia" else language.title()
+    if language == "russian":
+        return f"{_meaning(phrase)[:-1]} | {native} | {pronunciation}"
+    return (f"In {label}: {native}\nPronunciation: {pronunciation}\n"
+            f"Meaning: {_meaning(phrase)}")
+
+def phrasebook_sentence_answer(phrase, language):
+    """Compose common full sentences offline. None if not covered."""
+    low = re.sub(r"[^a-z' ]", "", phrase.lower()).strip()
+    low = re.sub(r"\s+", " ", low)
+    parts = _SENTENCE_PARTS.get(language, {})
+    def part(word):
+        return parts.get(word) or parts.get(word[:-1] if word.endswith("s") else word)
+    # that/this is ADJ, the NOUN is ADJ, the COLOR NOUN VERB,
+    # the NOUN VERB, I like/love NOUN (Japanese/Spanish/French).
+    match = re.match(r"^(that|this) is (\w+)$", low)
+    if match and part(match.group(1)) and part(match.group(2)):
+        a, b = part(match.group(1)), part(match.group(2))
+        if language == "japanese":
+            return _format_translation(phrase, language, f"{a[0]}\u306f{b[0]}\u3067\u3059\u3002", f"{a[1]} wa {b[1]} desu.")
+        return _format_translation(phrase, language, f"{a[0]} es {b[0]}." if language == "spanish" else f"{a[0]} est {b[0]}.", f"{a[1]} {'es' if language == 'spanish' else 'eh'} {b[1]}.")
+    match = re.match(r"^(?:the|my) (\w+) is (\w+)$", low)
+    if match and part(match.group(1)) and part(match.group(2)):
+        a, b = part(match.group(1)), part(match.group(2))
+        if language == "japanese":
+            return _format_translation(phrase, language, f"{a[0]}\u306f{b[0]}\u3067\u3059\u3002", f"{a[1]} wa {b[1]} desu.")
+        article = "El" if language == "spanish" else "Le"
+        verb = "es" if language == "spanish" else "est"
+        pron_verb = "es" if language == "spanish" else "eh"
+        return _format_translation(phrase, language, f"{article} {a[0]} {verb} {b[0]}.", f"{article.lower()} {a[1]} {pron_verb} {b[1]}.")
+    match = re.match(r"^the (\w+) (\w+) (\w+)$", low)
+    if match and part(match.group(1)) and part(match.group(2)) and part(match.group(3)):
+        color, noun, verb = (part(match.group(i)) for i in (1, 2, 3))
+        if language == "japanese":
+            return _format_translation(phrase, language, f"{color[0]}\u306e{noun[0]}\u306f{verb[0]}\u3002", f"{color[1]} no {noun[1]} wa {verb[1]}.")
+        if language == "spanish":
+            return _format_translation(phrase, language, f"El {noun[0]} {color[0]} {verb[0]}.", f"el {noun[1]} {color[1]} {verb[1]}.")
+        return _format_translation(phrase, language, f"L'{noun[0]} {color[0]} {verb[0]}.", f"leh {noun[1]} {color[1]} {verb[1]}.")
+    match = re.match(r"^the (\w+) (\w+)$", low)
+    if match and part(match.group(1)) and part(match.group(2)):
+        noun, verb = part(match.group(1)), part(match.group(2))
+        if language == "japanese":
+            return _format_translation(phrase, language, f"{noun[0]}\u306f{verb[0]}\u3002", f"{noun[1]} wa {verb[1]}.")
+        article = "El" if language == "spanish" else "Le"
+        return _format_translation(phrase, language, f"{article} {noun[0]} {verb[0]}.", f"{article.lower()} {noun[1]} {verb[1]}.")
+    match = re.match(r"^i (like|love) (?:the )?(\w+)$", low)
+    if match and part(match.group(2)):
+        noun = part(match.group(2))
+        if language == "japanese":
+            word = "\u3059\u304d" if match.group(1) == "like" else "\u3060\u3044\u3059\u304d"
+            pron = "suki" if match.group(1) == "like" else "daisuki"
+            return _format_translation(phrase, language, f"\u308f\u305f\u3057\u306f{noun[0]}\u304c{word}\u3067\u3059\u3002", f"Watashi wa {noun[1]} ga {pron} desu.")
+        if language == "spanish":
+            verb, pron = ("gusta", "GOOS-tah") if match.group(1) == "like" else ("encanta", "en-KAHN-tah")
+            return _format_translation(phrase, language, f"Me {verb} el {noun[0]}.", f"meh {pron} el {noun[1]}.")
+        verb, pron = ("aime", "em") if match.group(1) == "like" else ("adore", "ah-DOR")
+        return _format_translation(phrase, language, f"J'{verb} le {noun[0]}.", f"zhem luh {noun[1]}." if verb == "aime" else f"zhah-DOR luh {noun[1]}.")
+    return None
+
+def known_translation_answer(text):
+    """Exact phrasebook or composed sentence, no LLM needed."""
     parsed = parse_translation_request(text)
     if not parsed:
         return None
-    known = TRANSLATION_PHRASES.get(parsed)
+    phrase, language = parsed
+    known = TRANSLATION_PHRASES.get((phrase.lower(), language))
     if known:
         return known
+    return phrasebook_sentence_answer(phrase, language)
+
+def translation_fallback_answer(text):
+    parsed = parse_translation_request(text)
+    if not parsed:
+        return None
     phrase, language = parsed
-    label = language.title()
-    # Structured fallback for arbitrary phrases: English framing,
-    # target language named, next step clear. Never stale-session
-    # greeting, never Russian unless Russian was requested.
-    return (f"In {label}: I do not have \"{phrase}\" in my exact "
-            f"phrase set yet. Try a shorter phrase, like "
-            f"Say hello in {label}, or switch to {label} and "
+    label = "Bahasa Indonesia" if language == "bahasa indonesia" else language.title()
+    return (f"In {label}: I could not translate \"{phrase}\" just now. "
+            f"Try Say hello in {label}, or switch to {label} and "
             f"practice with me.")
+
+def translation_answer(text):
+    """Offline-safe answer: phrasebook, else structured fallback."""
+    return known_translation_answer(text) or translation_fallback_answer(text)
+
+def structured_translation_messages(phrase, language):
+    label = "Bahasa Indonesia" if language == "bahasa indonesia" else language.title()
+    script_rule = ("Japanese must be hiragana only, no kanji and no katakana."
+                   if language == "japanese" else
+                   "Russian native must be Cyrillic." if language == "russian" else
+                   "Use the normal native script for the language.")
+    return [
+        {"role": "system", "content": (
+            "You translate one full sentence for a child language tutor. "
+            "Return JSON only with keys native and pronunciation. "
+            "native is the complete sentence in the target language. "
+            "pronunciation is the complete sentence respelled in English "
+            "letters so a child can say it. No greeting, no explanation, "
+            "no markdown. " + script_rule)},
+        {"role": "user", "content": json.dumps(
+            {"sentence": phrase, "target_language": label},
+            ensure_ascii=False)},
+    ]
+
+def format_structured_translation(phrase, language, raw):
+    """Validate LLM JSON and format native/pronunciation/meaning."""
+    if not raw:
+        return None
+    text = raw.strip()
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
+    try:
+        data = json.loads(text)
+    except Exception:
+        return None
+    native = str(data.get("native", "")).strip()
+    pronunciation = str(data.get("pronunciation", "")).strip()
+    if not native or not pronunciation or len(native) > 300 or len(pronunciation) > 400:
+        return None
+    if language == "japanese" and any(
+            "\u30a0" <= c <= "\u30ff" or "\u4e00" <= c <= "\u9fff"
+            for c in native):
+        return None
+    if language == "russian" and not any("\u0400" <= c <= "\u04ff" for c in native):
+        return None
+    if any(k in native.lower() for k in ("hello, lotus", "hi, lotus", "first name")):
+        return None
+    return _format_translation(phrase, language, native, pronunciation)
 
 
 # Dec 20, 2026: Lotus rule for all 27 languages. Native script
@@ -523,7 +709,7 @@ Your rules:
 14. Translation request rule: how do you say X in a language gets English framing only, then the target phrase, pronunciation, and English meaning. Never frame it in the current session language. Example: In French: Au revoir. Pronunciation: oh ruh-VWAHR. Meaning: Goodbye.
 15. Purchase intent rule: if the user asks for a course, link, buy, access, STEEL WHEEL course, or how to get it, respond in English with Here\u2019s your link: STEEL WHEEL course https://shop.beacons.ai/lotusindigo13/73544037-0b72-49f2-acec-46946bb36536. All Indigo Creations courses: https://beacons.ai/lotusindigo13. Never translate purchase intent and never turn it into a language prompt, even during Russian practice.
 16. California guard: LAUSD and SDUSD questions always state teacher led, local only, no cloud student data, default teacher planning and teacher led demonstration only, student use only after written district approval, and Annie Offline does not bypass a district AI ban, moratorium, filter, or approved app list.
-17. Greeting and capability rule: hi or hello is a greeting, never purchase intent, and resets stale language practice. What is Annie for or what can you do gets English capabilities: I can teach you STEM in 27 languages! Ask me: Say [WORD] in [LANGUAGE] or Link to courses. Never repeat a stale greeting. Arbitrary say-phrase requests get English framing, target phrase, pronunciation, and meaning, or a structured shorter-phrase fallback."""
+17. Greeting and capability rule: hi or hello is a greeting, never purchase intent, and resets stale language practice. What is Annie for or what can you do gets English capabilities: I can teach you STEM in 27 languages! Ask me: Say [WORD] in [LANGUAGE] or Link to courses. Never repeat a stale greeting. Full sentence say requests extract the whole sentence and target language, then give native script, pronunciation, and English meaning. Never answer a translation request with a greeting."""
 
 
 def _groq_transport(messages):
@@ -634,6 +820,30 @@ class AnnieBrain:
     def clear(self, session_key):
         self.sessions.pop(session_key, None)
 
+    def translate_sentence(self, phrase, language):
+        """Phrasebook first, then structured LLM, then fallback."""
+        known = TRANSLATION_PHRASES.get((phrase.lower(), language))
+        if known:
+            return known
+        composed = phrasebook_sentence_answer(phrase, language)
+        if composed:
+            return composed
+        try:
+            raw, usage = self.transport(
+                structured_translation_messages(phrase, language))
+        except Exception:
+            log.warning("translation_llm_exception count=1")
+            raw, usage = None, {}
+        formatted = format_structured_translation(phrase, language, raw)
+        if formatted:
+            self.calls += 1
+            log.info("translation_llm_call prompt_tokens=%s completion_tokens=%s",
+                     usage.get("prompt_tokens", 0),
+                     usage.get("completion_tokens", 0))
+            return formatted
+        return translation_fallback_answer(
+            f"say {phrase} in {language}")
+
     def respond(self, session_key, user_text):
         history = self.sessions.setdefault(session_key, [])
         history.append({"role": "user", "content": user_text})
@@ -641,10 +851,11 @@ class AnnieBrain:
             text = fallback_reply(user_text)
             history.append({"role": "assistant", "content": text})
             return {"text": text}
-        translated = translation_answer(user_text)
-        if translated:
-            history.append({"role": "assistant", "content": translated})
-            return {"text": translated}
+        parsed_translation = parse_translation_request(user_text)
+        if parsed_translation:
+            text = self.translate_sentence(*parsed_translation)
+            history.append({"role": "assistant", "content": text})
+            return {"text": text}
         if is_purchase_intent(user_text):
             history.append({"role": "assistant", "content": PURCHASE_ANSWER})
             return {"text": PURCHASE_ANSWER}
