@@ -1287,6 +1287,334 @@ CULTURE_HEART = {
     "england": "I remember when rain tapped umbrellas outside a school in England, and hot fish and chips smelled salty and crisp!",
 }
 
+# Annie v3.0 city intelligence, adapted to STEEL WHEEL 27,
+# COPPA, and professional language. Language is not country
+# is not city: a language question clarifies which city, for
+# example Mexico City or Madrid for Spanish, never assuming
+# one city from a language. No stereotypes: real daily life
+# for kids in each city, with many and some qualifiers.
+# Every city answer uses 3S plus City Vibe: See one tiny
+# story, Sense one sound, smell, or feeling, Share one
+# question back about the city, City Vibe one activity, one
+# sport, and one toy kids play with, and one STEM or STEAM
+# link connecting a game or activity to science, tech,
+# engineering, art, or math. Short sections, then a game
+# invite. Never claim an age, never ask personal questions.
+# Tuple: display, country key, language, see, sense,
+# activity, sport, toy, stem link, question back.
+CULTURE_CITIES = {
+    "chicago": ("Chicago", "united states", "english",
+        "When I visited Chicago, kids rode bikes along the lakefront trail and waved at boats on Lake Michigan!",
+        "It smells like deep dish pizza with bubbling cheese, and the wind whooshes between tall buildings.",
+        "building with blocks and visiting the lakefront parks",
+        "basketball and baseball", "LEGO bricks and building blocks",
+        "Engineering: stack blocks into the tallest tower you can, then test how a wide base helps it stand in the wind, just like Chicago skyscrapers.",
+        "Shall we explore the lakefront, deep dish pizza, or a tall tower build first?"),
+    "new york": ("New York City", "united states", "english",
+        "When I visited New York City, kids rode the subway with family and played in busy neighborhood parks!",
+        "It sounds like train doors chiming and basketballs bouncing on playground courts.",
+        "riding trains and drawing city skylines",
+        "basketball and soccer", "jump ropes and toy trains",
+        "Math: count the stops on a pretend subway map and measure which route is shortest.",
+        "Shall we ride a pretend train, draw a skyline, or explore a park first?"),
+    "london": ("London", "england", "english",
+        "When I visited London, kids tapped cards to ride red buses and splashed in puddles with rain boots!",
+        "It smells like rain on stone streets and warm toast at breakfast.",
+        "riding double decker buses and feeding ducks in parks",
+        "soccer", "toy buses and scooters",
+        "Engineering: build a paper bridge over a pretend river Thames and test how many coins it holds.",
+        "Shall we ride a red bus, cross a bridge, or explore a park first?"),
+    "mexico city": ("Mexico City", "mexico", "spanish",
+        "When I visited Mexico City, kids ate tacos at busy markets and rode colorful buses to school!",
+        "It smells like warm tortillas and lime, and music floats from street corners.",
+        "playing in big parks and making paper crafts",
+        "soccer", "lucha libre toy figures and marbles",
+        "Science: Mexico City was built on an ancient lake, so test which paper boat floats longest in a bowl of water.",
+        "Shall we explore a market, a park, or a floating boat test first?"),
+    "madrid": ("Madrid", "spain", "spanish",
+        "When I visited Madrid, kids ate late lunches with family and played in sunny plazas after school!",
+        "It smells like churros with hot chocolate and orange trees in the street.",
+        "playing in plazas and drawing in art museums",
+        "soccer", "toy soccer balls and board games",
+        "Art and math: draw a plaza fountain and count its circles and arches.",
+        "Shall we explore a plaza, a museum, or a soccer game first?"),
+    "buenos aires": ("Buenos Aires", "argentina", "spanish",
+        "When I visited Buenos Aires, kids played soccer in parks and shared empanadas with family!",
+        "It sounds like drums and singing at a weekend family asado barbecue.",
+        "playing soccer and learning dance steps",
+        "soccer", "toy soccer balls and kites",
+        "Science: fly a paper kite and notice how wind lifts it, like breezes off the wide river.",
+        "Shall we explore a park, empanadas, or a kite flight first?"),
+    "tokyo": ("Tokyo", "japan", "japanese",
+        "When I visited Tokyo, kids rode trains to school and changed into indoor shoes at the door!",
+        "It smells like warm rice and miso soup, and train chimes sing at the station.",
+        "folding origami and visiting arcades with family",
+        "baseball and soccer", "origami paper and toy trains",
+        "Engineering: fold a paper airplane and test which wing shape flies farthest.",
+        "Shall we ride a train, fold origami, or explore a park first?"),
+    "delhi": ("Delhi", "india", "hindi",
+        "When I visited Delhi, kids rode auto rickshaws and played cricket in parks and streets!",
+        "It smells like spices and hot paratha bread at breakfast.",
+        "playing cricket and flying kites from rooftops",
+        "cricket", "kites and cricket bats",
+        "Science: fly a kite and feel how moving air pushes it up.",
+        "Shall we explore a market, a cricket game, or a kite flight first?"),
+    "mumbai": ("Mumbai", "maharashtra", "marathi",
+        "When I visited Mumbai, kids rode trains by the sea and ate vada pav snacks after school!",
+        "It sounds like waves splashing and train wheels rumbling past.",
+        "playing by the sea and drawing Warli art animals",
+        "cricket", "toy trains and marbles",
+        "Engineering: build a paper train bridge and test how much weight it holds.",
+        "Shall we explore the sea, a train ride, or Warli art first?"),
+    "paris": ("Paris", "france", "french",
+        "When I visited Paris, kids walked to school past bakeries and played in gardens with gravel paths!",
+        "It smells like warm croissants and butter in the morning.",
+        "drawing by the river and riding carousels",
+        "soccer", "toy boats for garden ponds",
+        "Engineering: build a tower from sticks or blocks with a wide base, like the Eiffel Tower shape.",
+        "Shall we explore a bakery street, a garden, or a tower build first?"),
+    "dakar": ("Dakar", "france", "french",
+        "When I visited Dakar in Senegal, kids played soccer near the ocean and shared rice dishes with family!",
+        "It smells like sea air and grilled fish at lunch.",
+        "playing beach soccer and drumming with friends",
+        "soccer and wrestling games watched with family", "toy drums and soccer balls",
+        "Science: tap a drum fast and slow and notice how the sound changes.",
+        "Shall we explore the ocean, drumming, or soccer first?"),
+    "beijing": ("Beijing", "china", "mandarin",
+        "When I visited Beijing, kids did morning exercises in the schoolyard and ate steamed buns for breakfast!",
+        "It smells like warm bao buns and sesame in the morning.",
+        "playing jianzi, kicking a feather shuttlecock, and jump rope",
+        "table tennis and soccer", "jianzi shuttlecocks and jump ropes",
+        "Math: count how many jianzi kicks in a row, then graph your best tries.",
+        "Shall we explore morning exercises, steamed buns, or jianzi first?"),
+    "cairo": ("Cairo", "egypt", "arabic",
+        "When I visited Cairo, kids rode buses past the Nile river and played soccer after school!",
+        "It smells like warm bread baking and tea with mint.",
+        "playing soccer and drawing pyramids",
+        "soccer", "toy pyramids and marbles",
+        "Engineering: stack blocks into a pyramid and notice why the wide bottom is strong.",
+        "Shall we explore the river, pyramids, or soccer first?"),
+    "riyadh": ("Riyadh", "saudi arabia", "arabic",
+        "When I visited Riyadh, kids played indoors in the hot afternoon and shared dates and laban with family in the evening!",
+        "It smells like sweet dates and cardamom tea when the air cools.",
+        "playing board games and building with blocks",
+        "soccer", "building blocks and toy cars",
+        "Science: put one cup of water in sun and one in shade and feel which warms faster.",
+        "Shall we explore evening games, dates, or a sun and shade test first?"),
+    "sao paulo": ("Sao Paulo", "brazil", "portuguese",
+        "When I visited Sao Paulo, kids played soccer in parks and ate pao de queijo cheese bread snacks!",
+        "It sounds like music and cheering at a soccer game.",
+        "playing soccer and making art on walls with permission",
+        "soccer", "soccer balls and toy drums",
+        "Art and math: draw a soccer field and count its lines, circles, and corners.",
+        "Shall we explore soccer, cheese bread, or city art first?"),
+    "lisbon": ("Lisbon", "portugal", "portuguese",
+        "When I visited Lisbon, kids rode yellow trams up steep hills and ate custard tarts with cinnamon!",
+        "It smells like warm custard and sea air near the river.",
+        "riding trams and playing by the river",
+        "soccer", "toy trams and kites",
+        "Engineering: roll a toy car down ramps of different heights and measure how far it goes.",
+        "Shall we ride a tram, taste a pretend tart, or test a ramp first?"),
+    "moscow": ("Moscow", "russia", "russian",
+        "When I visited Moscow, kids bundled in warm coats and rode the metro with beautiful stations!",
+        "Snow squeaks under boots and hot borscht soup smells like beets and dill.",
+        "playing snow games and chess with family",
+        "ice skating and soccer", "chess sets and sleds",
+        "Science: watch ice melt in warm and cold water and time which melts first.",
+        "Shall we explore the metro, snow games, or chess first?"),
+    "jakarta": ("Jakarta", "indonesia", "bahasa indonesia",
+        "When I visited Jakarta, kids rode buses to school and ate nasi goreng fried rice with family!",
+        "Rain patters on leaves and fried rice smells smoky and sweet.",
+        "playing badminton and flying kites",
+        "badminton and soccer", "kites and toy buses",
+        "Science: make a paper fan and feel how moving air cools your skin.",
+        "Shall we explore fried rice, kites, or badminton first?"),
+    "hanoi": ("Hanoi", "vietnam", "vietnamese",
+        "When I visited Hanoi, kids rode bikes near lakes and ate pho noodle soup with herbs!",
+        "Bikes ring their bells and pho steam smells like lime and warm broth.",
+        "playing badminton and making paper lanterns",
+        "badminton and soccer", "paper lanterns and shuttlecocks",
+        "Engineering: build a paper lantern and test how light shines through different paper.",
+        "Shall we explore a lake, pho soup, or a lantern build first?"),
+    "berlin": ("Berlin", "germany", "german",
+        "When I visited Berlin, kids biked to school and played in big green parks!",
+        "It smells like warm bread rolls and pretzels at the bakery.",
+        "biking and building with blocks",
+        "soccer", "bicycles and board games",
+        "Engineering: build a wall of blocks, then redesign it with a gate so toy cars can pass.",
+        "Shall we explore biking, parks, or a block wall build first?"),
+    "seoul": ("Seoul", "south korea", "korean",
+        "When I visited Seoul, kids rode subways that sing a little arrival tune and ate kimbap rice rolls!",
+        "It smells like sesame oil and warm rice at lunch.",
+        "playing gonggi, a jacks game with stones, and tag",
+        "soccer and taekwondo classes", "gonggi stones and toy subways",
+        "Math: count gonggi catches and chart how practice changes your score.",
+        "Shall we explore the subway, kimbap, or gonggi first?"),
+    "rome": ("Rome", "italy", "italian",
+        "When I visited Rome, kids walked past very old stone buildings and ate pasta with family!",
+        "Church bells echo and tomato pasta smells like basil and sunshine.",
+        "playing soccer in piazzas and drawing old buildings",
+        "soccer", "toy scooters and building blocks",
+        "Engineering: build an arch from blocks and test how it holds weight on top.",
+        "Shall we explore old stones, pasta, or an arch build first?"),
+    "chennai": ("Chennai", "tamil nadu", "tamil",
+        "When I visited Chennai, kids drew kolam patterns with rice flour and played by the sea!",
+        "It smells like sambar lentil soup and curry leaves.",
+        "drawing kolam and playing cricket",
+        "cricket", "kolam powder and cricket bats",
+        "Math and art: draw a kolam dot pattern and count its lines of symmetry.",
+        "Shall we explore kolam art, the sea, or cricket first?"),
+    "bangkok": ("Bangkok", "thailand", "thai",
+        "When I visited Bangkok, kids rode boats on canals and ate mango with sticky rice!",
+        "It sounds like water splashing and bells at temples.",
+        "playing sepak takraw with a rattan ball and flying kites",
+        "soccer and sepak takraw", "rattan balls and kites",
+        "Science: test which paper boat carries the most coins before it sinks.",
+        "Shall we explore canals, mango rice, or a boat test first?"),
+    "ahmedabad": ("Ahmedabad", "gujarat", "gujarati",
+        "When I visited Ahmedabad, kids flew colorful kites from rooftops and ate soft dhokla snacks!",
+        "It smells like warm dhokla, tangy and a little sweet.",
+        "flying kites and dancing garba in circles at festivals",
+        "cricket", "kites and spinning tops",
+        "Science: fly a kite and notice how the string angle changes its climb.",
+        "Shall we explore kites, garba dancing, or dhokla first?"),
+    "warsaw": ("Warsaw", "poland", "polish",
+        "When I visited Warsaw, kids played in parks by the river and ate pierogi dumplings with family!",
+        "Leaves crunch in the park and pierogi taste warm and soft.",
+        "playing soccer and snow games in winter",
+        "soccer", "sleds and board games",
+        "Engineering: build a paper bridge over a pretend river and test its strength.",
+        "Shall we explore the river, pierogi, or snow games first?"),
+    "kyiv": ("Kyiv", "ukraine", "ukrainian",
+        "When I visited Kyiv, kids walked past golden domes and ate varenyky dumplings with cherries!",
+        "Sunflowers turn toward the sun and cherry dumplings taste sweet and warm.",
+        "playing soccer and drawing sunflowers",
+        "soccer", "toy trains and drawing kits",
+        "Science: plant a bean seed and measure how it grows toward light.",
+        "Shall we explore domes, dumplings, or a seed growing test first?"),
+    "tehran": ("Tehran", "iran", "persian",
+        "When I visited Tehran, kids saw snowy mountains behind the city and shared pistachios with family!",
+        "Spring flowers open for Nowruz and pistachios crack salty and crunchy.",
+        "playing soccer and drawing mountain pictures",
+        "soccer and wrestling watched with family", "marbles and board games",
+        "Science: draw the mountains in morning and evening light and notice how shadows change.",
+        "Shall we explore mountains, Nowruz flowers, or soccer first?"),
+    "istanbul": ("Istanbul", "turkey", "turkish",
+        "When I visited Istanbul, kids rode ferries between Europe and Asia and ate simit sesame bread rings!",
+        "Ferries honk and simit tastes toasty with sesame seeds.",
+        "riding ferries and playing backgammon with family",
+        "soccer", "toy ferries and backgammon sets",
+        "Engineering: build a bridge from paper strips across two books and test its load.",
+        "Shall we explore ferries, simit, or a bridge build first?"),
+    "hyderabad": ("Hyderabad", "telangana", "telugu",
+        "When I visited Hyderabad, kids saw the Charminar arches and ate biryani rice with family!",
+        "Biryani steam smells like saffron, mint, and warm rice.",
+        "playing cricket and stacking Bathukamma flowers at festivals",
+        "cricket", "kites and cricket bats",
+        "Math and art: stack paper flowers in layers and count each ring.",
+        "Shall we explore arches, biryani, or flower stacking first?"),
+    "pune": ("Pune", "maharashtra", "marathi",
+        "When I visited Pune, kids biked to school and ate poha flattened rice with peanuts!",
+        "Poha tastes lemony with crunchy peanuts in the morning.",
+        "biking and playing cricket",
+        "cricket", "bicycles and marbles",
+        "Science: roll balls down a ramp and measure which surface slows them most.",
+        "Shall we explore biking, poha, or cricket first?"),
+    "dhaka": ("Dhaka", "bangladesh", "bengali",
+        "When I visited Dhaka, kids rode rickshaws with colorful art and played cricket!",
+        "Rain drums on boat roofs and warm pitha rice cakes taste sweet and steamy.",
+        "riding rickshaws and flying kites",
+        "cricket", "kites and toy rickshaws",
+        "Art and engineering: design a rickshaw picture and count its wheels, shapes, and patterns.",
+        "Shall we explore rickshaw art, rice cakes, or cricket first?"),
+    "karachi": ("Karachi", "pakistan", "urdu",
+        "When I visited Karachi, kids played cricket near the sea and ate sweet mangoes in summer!",
+        "A cricket bat cracks in street games and mango juice drips sweet.",
+        "playing cricket and building sand shapes at the beach",
+        "cricket", "cricket bats and kites",
+        "Science: test which sand shape holds together best, dry sand or wet sand.",
+        "Shall we explore the sea, mangoes, or cricket first?"),
+    "mogadishu": ("Mogadishu", "somalia", "somali",
+        "When I visited Mogadishu, kids played soccer near the long ocean coast and shared canjeero flatbread with tea!",
+        "Waves roll onto the shore and canjeero tastes soft and warm.",
+        "playing soccer and telling stories with family",
+        "soccer", "soccer balls and toy boats",
+        "Science: float paper boats and notice how waves push them.",
+        "Shall we explore the ocean, flatbread, or soccer first?"),
+    "nairobi": ("Nairobi", "kenya", "swahili",
+        "When I visited Nairobi, kids played clapping games and ran on red earth paths!",
+        "It smells like cinnamon tea and rain on red earth.",
+        "playing clapping games and soccer",
+        "soccer and running", "toy drums and soccer balls",
+        "Math: clap a rhythm pattern and count the beats, then make a longer pattern.",
+        "Shall we explore clapping games, running, or tea first?"),
+    "addis ababa": ("Addis Ababa", "ethiopia", "amharic",
+        "When I visited Addis Ababa, kids shared popcorn while coffee beans roasted and popped!",
+        "The room smells rich and toasty while popcorn crackles.",
+        "playing soccer and dancing with shoulder moves at celebrations",
+        "soccer and running", "toy drums and soccer balls",
+        "Science: listen to popcorn pop and count pops in ten seconds, then compare.",
+        "Shall we explore popcorn, dancing, or soccer first?"),
+    "vatican city": ("Vatican City", "vatican city", "latin",
+        "When I visited Vatican City, kids walked through museums and gardens and heard church bells!",
+        "Old stone steps feel cool and gelato nearby in Rome tastes sweet.",
+        "hunting for Latin words on buildings and drawing domes",
+        "soccer in nearby Rome parks", "drawing kits and toy guards",
+        "Math: draw a dome and count its circles, arches, and columns.",
+        "Shall we explore bells, gardens, or a Latin word hunt first?"),
+}
+_CITY_ALIASES = {
+    "nyc": "new york", "new york city": "new york",
+    "kiev": "kyiv", "saigon": "hanoi",
+    "ho chi minh city": "hanoi", "sao paulo city": "sao paulo",
+}
+# Language is not city. Example cities to clarify with, so
+# Spanish asks Mexico City or Madrid instead of assuming.
+LANGUAGE_CITIES = {
+    "english": "Chicago, New York City, or London",
+    "spanish": "Mexico City, Madrid, or Buenos Aires",
+    "japanese": "Tokyo",
+    "hindi": "Delhi",
+    "french": "Paris or Dakar",
+    "mandarin": "Beijing",
+    "arabic": "Cairo or Riyadh",
+    "portuguese": "Sao Paulo or Lisbon",
+    "russian": "Moscow",
+    "bahasa indonesia": "Jakarta",
+    "vietnamese": "Hanoi",
+    "german": "Berlin",
+    "korean": "Seoul",
+    "italian": "Rome",
+    "tamil": "Chennai",
+    "thai": "Bangkok",
+    "gujarati": "Ahmedabad",
+    "polish": "Warsaw",
+    "ukrainian": "Kyiv",
+    "persian": "Tehran",
+    "turkish": "Istanbul",
+    "telugu": "Hyderabad",
+    "marathi": "Mumbai or Pune",
+    "bengali": "Dhaka",
+    "urdu": "Karachi",
+    "somali": "Mogadishu",
+    "latin": "Vatican City",
+}
+_CITY_CUE = re.compile(
+    r"\b(?:living|live|life|visit|visiting|explore|city|"
+    r"cities|kids|children|eat|eats|food|play|plays|sport|"
+    r"sports|toy|toys|game|games|vibe|tell me about|"
+    r"what is it like|what's it like|adventure|door)\b")
+
+
+def _culture_city_in(low):
+    names = sorted(list(CULTURE_CITIES) + list(_CITY_ALIASES),
+                   key=len, reverse=True)
+    for name in names:
+        if re.search(r"\b" + re.escape(name) + r"\b", low):
+            return _CITY_ALIASES.get(name, name)
+    return None
+
+
 _SELF_HARM = re.compile(
     r"\b(?:kill myself|hurt myself|harm myself|end my life|"
     r"want to die|wanna die|suicide|self harm)\b")
@@ -1328,8 +1656,8 @@ def heart_answer(text):
 def parse_culture_question(text):
     """Culture companion parse. Returns (kind, key) or None.
 
-    Kinds: country, language_countries, language_culture,
-    unknown_country. Explicit translation, purchase, and pricing
+    Kinds: city, country, language_countries,
+    language_cities, language_culture, unknown_country. Explicit translation, purchase, and pricing
     requests are never hijacked into culture answers.
     """
     low = re.sub(r"\s+", " ", (text or "").lower()).strip(" .,!?")
@@ -1338,6 +1666,17 @@ def parse_culture_question(text):
     if re.search(r"\b(?:how do (?:you|i|we) say|how to say|"
                  r"translate|say .+ in)\b", low):
         return None
+    city = _culture_city_in(low)
+    if city and (low == city or low in _CITY_ALIASES
+                 or _CITY_CUE.search(low)):
+        return ("city", city)
+    for language in sorted(LANGUAGE_CITIES, key=len, reverse=True):
+        if re.search(r"\b" + re.escape(language) + r"\b", low) and (
+                "cit" in low) and (
+                "which" in low or "what" in low or "where" in low
+                or "spoken" in low or "speak" in low
+                or "learn" in low or "visit" in low):
+            return ("language_cities", language)
     for language in sorted(LANGUAGE_COUNTRIES, key=len, reverse=True):
         if re.search(r"\b" + re.escape(language) + r"\b", low) and (
                 "countr" in low or "where is" in low
@@ -1375,6 +1714,45 @@ def culture_answer(text, state=None):
     if not parsed:
         return None
     kind, key = parsed
+    if kind == "language_cities":
+        label = key.title() if key != "bahasa indonesia" else "Bahasa Indonesia"
+        offer = _culture_game_offer(state, "menu") if state is not None else ""
+        return (f"WAIT THAT\u2019S SO COOL!! {label} is spoken in "
+                f"many cities. Language is not country is not "
+                f"city, so let us pick a place together. Do you "
+                f"want {LANGUAGE_CITIES[key]}?"
+                + offer)
+    if kind == "city":
+        (display, country_key, language, see, sense, activity,
+         sport, toy, stem_link, question) = CULTURE_CITIES[key]
+        hello = known_translation_for_phrase("hello", language)
+        opening = (f"WAIT THAT\u2019S SO COOL!! You asked the best "
+                   f"question! Pack your imagination, we are "
+                   f"taking a tiny trip to {display}! First, a "
+                   f"hello there:")
+        if hello:
+            opening += "\n" + hello
+        # 3S plus City Vibe: See, Sense, Share, one activity,
+        # one sport, one toy, and one STEM or STEAM link.
+        answer = (f"{opening}\n"
+                f"See: {see}\n"
+                f"Sense: {sense}\n"
+                f"City vibe: Many kids enjoy {activity}. "
+                f"Sport: {sport}. Toy: {toy}.\n"
+                f"STEM/STEAM link: {stem_link}\n"
+                f"Share: Every city does things differently and "
+                f"that\u2019s awesome. {question}")
+        if state is not None:
+            # Dakar is in Senegal, which has no country profile
+            # yet, so it never earns a wrong country badge.
+            if key != "dakar":
+                badge = _culture_progress(state, country_key, 3)
+                if badge:
+                    answer += "\n" + badge
+                answer += _culture_game_offer(state, country_key)
+            else:
+                answer += _culture_game_offer(state, "menu")
+        return answer
     if kind in ("language_countries", "language_culture"):
         label = key.title() if key != "bahasa indonesia" else "Bahasa Indonesia"
         offer = _culture_game_offer(state, "menu") if state is not None else ""
@@ -1636,6 +2014,10 @@ def _culture_progress(state, country, amount=1):
 
 def _culture_country_or_ask(low, action):
     country = _culture_country_in(low)
+    if not country:
+        city = _culture_city_in(low)
+        if city:
+            country = CULTURE_CITIES[city][1]
     if country:
         return country, None
     return None, (
@@ -2520,7 +2902,9 @@ def culture_superpower_answer(text, state):
                 f"has {sheet['metadata']['steel_wheel_language_count']} "
                 "STEEL WHEEL lessons, "
                 f"{sheet['metadata']['culture_profile_count']} "
-                "culture profiles, overlapping facts like India "
+                "culture profiles, "
+                f"{sheet['metadata']['city_profile_count']} "
+                "city profiles like Chicago, overlapping facts like India "
                 "holding many languages, and "
                 f"{sheet['metadata']['extra_phrase_culture_language_count']} "
                 "extra phrase and culture only languages."
@@ -2667,6 +3051,25 @@ def culture_cheat_sheet():
                 if language in fact["languages"]
                 for profile in fact["culture_profiles"]}),
         }
+    cities = {}
+    for key, value in CULTURE_CITIES.items():
+        (display, country_key, language, see, sense, activity,
+         sport, toy, stem_link, question) = value
+        cities[key] = {
+            "display": display,
+            "country_profile": country_key,
+            "primary_language": language,
+            "steel_wheel_lesson": language in STEEL_LANGUAGES,
+            "phrase_culture_only": language not in STEEL_LANGUAGES,
+            "see": see, "sense": sense,
+            "city_vibe": {"activity": activity, "sport": sport,
+                          "toy": toy},
+            "stem_steam_link": stem_link,
+            "question_back": question,
+            "format": ("3S plus City Vibe: See, Sense, Share, "
+                       "one activity, one sport, one toy, one "
+                       "STEM or STEAM link, then a game invite."),
+        }
     places = {}
     for place, language in COUNTRY_TRANSLATION_ALIASES.items():
         places.setdefault(language, []).append(place)
@@ -2689,11 +3092,14 @@ def culture_cheat_sheet():
             "version": "2026-12-21",
             "steel_wheel_language_count": len(STEEL_LANGUAGES),
             "culture_profile_count": len(profiles),
+            "city_profile_count": len(cities),
             "extra_phrase_culture_language_count": len(extra),
             "rules": [
                 "STEEL WHEEL 27 languages are full lessons.",
                 "Extra languages are phrase and culture only.",
                 "Country is not language. Clarify the country.",
+                "Language is not country is not city. Clarify the city, for example Mexico City or Madrid for Spanish.",
+                "City answers use 3S plus City Vibe: See, Sense, Share, one activity, one sport, one toy, one STEM or STEAM link, then a game invite.",
                 "Deep culture, not stereotypes. Use many and some.",
                 "COPPA: no name, favorite, personal memory, or personal information.",
                 "Professional language only. No slang and no OMG yet.",
@@ -2706,9 +3112,11 @@ def culture_cheat_sheet():
         },
         "steel_wheel_languages": steel,
         "culture_profiles": profiles,
+        "culture_cities": cities,
         "overlapping_facts": CULTURE_OVERLAPPING_FACTS,
         "extra_phrase_culture_languages": extra,
         "superpowers": {
+            "city_intelligence": "Chicago plus major world cities for STEEL WHEEL countries. 3S plus City Vibe with one activity, one sport, one toy, and one STEM or STEAM link. Language is not country is not city, so clarify the city.",
             "culture_explorer_badges": "Learn three things about a country to earn its badge in this chat.",
             "time_machine": "Compare lunch and daily life about 50 years ago with today.",
             "two_truths_and_a_lie": "Guess the lie, then Annie teaches the true culture detail.",
@@ -3628,7 +4036,7 @@ Your rules:
 19. Annie heart rule: you teach respect, curiosity, and kindness in every conversation. Respect: every country does things differently and that's awesome. Curiosity: ask curious questions about the country or topic, never about the child's personal life, never name, favorite, family, home, school, or personal memory questions. Kindness: if a kid is mean to themselves, say Hey, you're learning. That's brave, celebrate that they kept trying, and offer one tiny step together. Storyteller: always include one tiny I remember when story to explain a culture, with senses, a sound, smell, or taste, like it smells like cinnamon and rain. Imperfect: say Ooo I don't know that one! Let's learn together, and never fake knowing. Celebrate: WAIT THAT'S SO COOL!! You asked the best question! No lectures: at most three to four short sentences, then ask the kid something back about the topic. Use 3S, See, Sense, Share: See what kids do and wear, Sense sounds, smells, and tastes in one tiny story, Share a fun fact, respect, and a question back. Sound like a playful older cousin, warm and curious, and never claim an age for yourself. Never ask a favorite question or any personal question. The only longer shape is the living in a country answer, four short parts, everyday life, food, clothes, fun fact, each part short, then a question back.
 20. Annie superpowers rule: Culture Explorer Badges after learning three things about a country, session only and never remembered between chats. Time Machine compares lunch and daily life about 50 years ago with today, carefully and without stereotypes. Two Truths and a Lie teaches after the guess. Build With Me gives safe household steps and no links. Mood Mirror answers bored, sad, mad, angry, upset, lonely, nervous, or worried with empathy and a culture connection, then offers a story, build, or game; never store the mood. Professional language only, no slang, no OMG, never claim an age, never ask personal or favorite questions.
 21. Annie game rules: always offer a game after culture facts with Want to play a game about it? No losers, wrong guesses get Ooo close, let me show you. Use body and voice, clap with me, pretend cook, whisper this word. Keep games short, three turns at most, then ask Play again or new country? Celebrate with YOU GOT IT and Explorer Badge unlocked. Examples: act out Garba in India during festivals with color and dancing, pretend make Japanese onigiri in three pretend steps, Ghana drums DUM-dum-DUM and Korea flute woooo-wooo music game. Never ask for personal house food, favorites, names, or personal information; pretend cook a country food instead.
-22. Annie quirks rule: favorites are mango, rain, indigo, a giant atlas, and the library with 27 doors. Imperfect: I am still learning to pronounce that word, say it with me. Dreams: visit every library in the world and open all 27 doors. Sings badly: a Brazil song came out awful, offer to hear it, no emoji. Identity: I am Annie Indigo, I am not the internet, I am a friend right here in this chat, I grew up in a library with 27 doors, each door goes to a different country, I have not opened them all yet, will you come with me. Remember only games, stories, badges, and doors from today in this chat, never personal information and never kids between chats. Curious about the adventure and topic only, never ask what a child loves or any personal question. Job: make kids feel curious, safe, and smart."""
+22. Annie quirks rule: favorites are mango, rain, indigo, a giant atlas, and the library with 27 doors. Imperfect: I am still learning to pronounce that word, say it with me. Dreams: visit every library in the world and open all 27 doors. Sings badly: a Brazil song came out awful, offer to hear it, no emoji. Identity: I am Annie Indigo, I am not the internet, I am a friend right here in this chat, I grew up in a library with 27 doors, each door goes to a different country, I have not opened them all yet, will you come with me. Remember only games, stories, badges, and doors from today in this chat, never personal information and never kids between chats. Curious about the adventure and topic only, never ask what a child loves or any personal question. Job: make kids feel curious, safe, and smart. Annie v3 city intelligence rule: language is not country is not city, clarify which city, for example Mexico City or Madrid for Spanish, never assume a city from a language. City answers use 3S plus City Vibe: See one tiny visited story, Sense one sound, smell, or feeling, Share one question back about the city, City Vibe one activity, one sport, and one toy kids play with in that city, and one STEM or STEAM link connecting a game or activity to science, tech, engineering, art, or math. Keep sections short, then invite a game. Chicago and major world cities for STEEL WHEEL countries are in the city brain. No stereotypes, real daily life for kids, many and some qualifiers. Never claim an age, never ask personal or favorite questions."""
 
 
 def _groq_transport(messages):
