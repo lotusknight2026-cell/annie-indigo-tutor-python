@@ -13,8 +13,11 @@ LLM_API_KEY, LLM_BASE_URL, LLM_MODEL, PAGE_ACCESS_TOKEN, VERIFY_TOKEN,
 APP_SECRET, DATABASE_URL, ANNIE_ACCESS_CODES, ANNIE_CORS_ORIGINS,
 ANNIE_RATE_LIMIT_PER_MINUTE.
 
-Rules enforced in code: first name first, email never asked, exactly
-STEM and Language after the name, lane caps checked before any Groq
+COPPA and FERPA safety rules enforced in code: Annie never asks for
+a name or other personal information. Greeting offers exactly STEM
+and Language directly. A volunteered name may be used only in the
+current in-memory session and is never stored in the session token,
+logs, or counters. Lane caps are checked before any Groq
 call, 10 minute session with 2 minute warning and mantra close,
 15 minute idle wipe, input capped 500 characters, logs counts only.
 """
@@ -239,7 +242,7 @@ TEST_PAGE = r"""<!doctype html>
   <main>
     <header>
       <h1>Annie Indigo</h1>
-      <p>Your STEEL WHEEL guide. First name only. No email, no student account.</p>
+      <p>Your STEEL WHEEL guide. No name or personal information asked. No email, no student account.</p>
     </header>
 
     <section class="controls" aria-label="Access">
@@ -257,15 +260,15 @@ TEST_PAGE = r"""<!doctype html>
     <section id="log" aria-label="Chat with Annie" aria-live="polite"></section>
 
     <div id="quick" aria-label="Choose STEM or Language">
-      <button type="button" data-choice="STEM" disabled>STEM</button>
-      <button type="button" data-choice="Language" disabled>Language</button>
+      <button type="button" data-choice="STEM">STEM</button>
+      <button type="button" data-choice="Language">Language</button>
     </div>
 
     <form id="chat-form">
-      <label for="message">First name or message</label>
+      <label for="message">Message</label>
       <input id="message" name="message" type="text" maxlength="500"
-             autocomplete="given-name" enterkeyhint="send"
-             placeholder="What is your first name?" required>
+             autocomplete="off" enterkeyhint="send"
+             placeholder="Choose STEM or Language, or type a message" required>
       <button id="send" type="submit">Send</button>
       <button id="voice" type="button" hidden>Voice</button>
     </form>
@@ -432,10 +435,10 @@ TEST_PAGE = r"""<!doctype html>
         sendButton.disabled = false;
         voiceButton.disabled = false;
         input.value = "";
-        input.placeholder = "What is your first name?";
+        input.placeholder = "Choose STEM or Language, or type a message";
         status.textContent = codeInput.value.trim() ? "Access code ready." : "Demo ready.";
-        showButtons([]);
-        addMessage("Hi, I am Annie Indigo, your STEEL WHEEL guide. What is your first name?", "annie");
+        showButtons(["STEM", "Language"]);
+        addMessage("Hi, I am Annie Indigo, your STEEL WHEEL guide. What shall we build today, STEM or Language?", "annie");
         input.focus({preventScroll: true});
       });
 
@@ -514,8 +517,8 @@ TEST_PAGE = r"""<!doctype html>
         });
       }
 
-      showButtons([]);
-      addMessage("Hi, I am Annie Indigo, your STEEL WHEEL guide. What is your first name?", "annie");
+      showButtons(["STEM", "Language"]);
+      addMessage("Hi, I am Annie Indigo, your STEEL WHEEL guide. What shall we build today, STEM or Language?", "annie");
     })();
   </script>
 </body>
@@ -534,11 +537,12 @@ def _state_secret():
 
 
 def encode_session_state(sess):
+    # COPPA/FERPA: a volunteered name is in-memory session state only.
+    # It is deliberately excluded from this client-carried token.
     raw = json.dumps({k: sess.get(k) for k in
-                      ("stage", "name", "path", "language", "topic",
+                      ("stage", "path", "language", "topic",
                        "started", "warned", "pending_path",
-                       "pending_language", "pending_translation",
-                       "name_asked")},
+                       "pending_language", "pending_translation")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -557,6 +561,11 @@ def decode_session_state(token):
             body + "=" * (-len(body) % 4)))
         if data.get("stage") not in ("awaiting_name", "awaiting_path", "active"):
             return None
+        if data.get("stage") == "awaiting_name":
+            # Legacy tokens migrate to the no-name-prompt flow.
+            data["stage"] = "awaiting_path"
+        data.pop("name", None)
+        data.pop("name_asked", None)
         return data
     except Exception:
         return None
@@ -596,6 +605,22 @@ PATH_REPLIES = {
 }
 
 # LANGUAGE_STARTERS imported from annie_brain: all 27, native plus pronunciation.
+
+def _format_optional_name(template, name=None):
+    """Format a starter/path reply without requiring a name.
+
+    A volunteered name is session-only. With no name, remove the
+    name placeholder and its surrounding punctuation cleanly.
+    """
+    text = template.format(name=name or "")
+    if name:
+        return text
+    text = text.replace("、さん", "").replace("-san", "")
+    text = re.sub(r"[,，、]\s*([!.?！？。])", r"\1", text)
+    text = re.sub(r"\s+([!.?])", r"\1", text)
+    text = re.sub(r",\s*\n", "\n", text)
+    text = re.sub(r" {2,}", " ", text)
+    return text
 
 _NAME_ASK_MARKERS = ("first name", "what's your name", "what is your name",
                      "whats your name", "your name?")
@@ -1002,11 +1027,12 @@ class AnnieService:
         now = self.clock()
         with self.lock:
             sess = self.sessions.get(session_id)
+            memory_name = sess.get("name") if sess else None
             restored = decode_session_state(session_state)
             if restored:
                 # Signed client state wins: Render may route each request
                 # to a different worker with empty in memory sessions.
-                sess = {"stage": restored["stage"], "name": restored.get("name"),
+                sess = {"stage": restored["stage"], "name": memory_name,
                         "path": restored.get("path"),
                         "language": restored.get("language"),
                         "topic": restored.get("topic"),
@@ -1015,17 +1041,16 @@ class AnnieService:
                         "pending_path": restored.get("pending_path"),
                         "pending_language": restored.get("pending_language"),
                         "pending_translation": (restored.get("pending_translation") if isinstance(restored.get("pending_translation"), str) and len(restored.get("pending_translation")) <= 500 else None),
-                        "name_asked": bool(restored.get("name_asked")),
                         "last": now}
             if sess and now - sess.get("last", now) > IDLE_SECONDS:
                 self.brain.clear(session_id)
                 sess = None
             if sess is None:
-                sess = {"stage": "awaiting_name", "name": None, "path": None,
+                sess = {"stage": "awaiting_path", "name": None, "path": None,
                         "language": None, "topic": None,
                         "started": None, "last": now, "warned": False,
                         "pending_path": None, "pending_language": None,
-                        "pending_translation": None, "name_asked": False}
+                        "pending_translation": None}
             sess["last"] = now
             self.sessions[session_id] = sess
 
@@ -1044,7 +1069,8 @@ class AnnieService:
 
         if is_greeting(message):
             # Hi/hello resets stale language practice and is never
-            # purchase intent. Preserve a known first name only.
+            # purchase intent. Preserve a volunteered session-only
+            # name in memory; never prompt for one.
             self.brain.clear(session_id)
             sess["path"] = None
             sess["language"] = None
@@ -1054,39 +1080,30 @@ class AnnieService:
             sess["pending_translation"] = None
             sess["started"] = None
             sess["warned"] = False
-            if sess.get("name"):
-                sess["stage"] = "awaiting_path"
-                return 200, payload(
-                    f"Hi, {sess['name']}! " + CAPABILITIES_ANSWER +
-                    " What shall we build today, STEM or Language?",
-                    buttons=["STEM", "Language"])
-            sess["stage"] = "awaiting_name"
-            sess["name_asked"] = True
+            sess["stage"] = "awaiting_path"
+            greeting = (f"Hi, {sess['name']}! " if sess.get("name")
+                        else "Hi, I'm Annie Indigo, your STEEL WHEEL guide. ")
             return 200, payload(
-                "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
-                "What's your first name?")
+                greeting + CAPABILITIES_ANSWER +
+                " What shall we build today, STEM or Language?",
+                buttons=["STEM", "Language"])
 
         if is_capability_question(message):
-            # English capabilities, never stale Russian greeting.
-            if not sess.get("name"):
-                # Answer only. Never append a name ask to capabilities;
-                # greeting flow may ask once, answers never loop it.
-                return 200, payload(CAPABILITIES_ANSWER)
+            # English capabilities, never stale Russian greeting and
+            # never a name/personal-information prompt.
             sess["path"] = None
             sess["language"] = None
             sess["topic"] = None
             sess["pending_translation"] = None
             sess["stage"] = "awaiting_path"
-            return 200, payload(
-                CAPABILITIES_ANSWER +
-                " What shall we build today, STEM or Language?",
-                buttons=["STEM", "Language"])
+            return 200, payload(CAPABILITIES_ANSWER,
+                                buttons=["STEM", "Language"])
 
         if is_direct_script_input(message) and not parse_name_correction(message):
-            # Known script phrases answer even before a name. Unknown
-            # bare script may still be an Asian name in awaiting_name;
-            # once named/active, script is a direct translation input.
-            if direct_script_answer(message) or sess.get("name"):
+            # Known script phrases answer directly. An unknown bare
+            # script before a path is chosen may be a volunteered
+            # Asian-script name; once active, it is translation input.
+            if direct_script_answer(message) or sess["stage"] == "active":
                 return 200, payload(self.brain.direct_script_reply(message))
 
         pending_phrase = sess.get("pending_translation")
@@ -1097,10 +1114,6 @@ class AnnieService:
             sess["pending_translation"] = None
             translated = self.brain.translate_sentence(
                 pending_phrase, language_answer)
-            if sess["stage"] == "awaiting_name":
-                sess["pending_path"] = "Language"
-                sess["pending_language"] = _language_label(language_answer)
-                return 200, payload(translated)
             sess["stage"] = "active"
             sess["path"] = "Language"
             sess["language"] = _language_label(language_answer)
@@ -1128,8 +1141,7 @@ class AnnieService:
         if translated:
             sess["pending_translation"] = None
             # English framing only, regardless of session language.
-            if sess["stage"] == "awaiting_name":
-                return 200, payload(translated)
+            # Never append a name or personal-information prompt.
             if sess["stage"] == "awaiting_path":
                 return 200, payload(translated, buttons=["STEM", "Language"])
             return 200, payload(translated)
@@ -1137,8 +1149,6 @@ class AnnieService:
         if is_purchase_intent(message):
             # Purchase intent wins before language, switch, name, and
             # path handling. Always English links, never translation.
-            if sess["stage"] == "awaiting_name":
-                return 200, payload(PURCHASE_ANSWER)
             if sess["stage"] == "awaiting_path":
                 return 200, payload(PURCHASE_ANSWER,
                                     buttons=["STEM", "Language"])
@@ -1147,13 +1157,7 @@ class AnnieService:
         switch_lang = parse_language_switch(message)
         if switch_lang:
             label = _language_label(switch_lang)
-            if sess["stage"] == "awaiting_name":
-                # Fresh worker: remember pending language, ask name,
-                # never capture Switch as the name.
-                sess["pending_path"] = "Language"
-                sess["pending_language"] = label
-                return 200, payload(f"{label} it is. What's your first name?")
-            # Preserve name, started timer, and session stage. From
+            # Preserve any volunteered session-only name and timer. From
             # awaiting_path this starts Language; active STEM or
             # another language switches deterministically.
             sess["stage"] = "active"
@@ -1163,19 +1167,37 @@ class AnnieService:
             if not sess.get("started"):
                 sess["started"] = now
             return 200, payload(
-                LANGUAGE_STARTERS[switch_lang].format(name=sess["name"]))
+                _format_optional_name(LANGUAGE_STARTERS[switch_lang], sess.get("name")))
 
         correction = parse_name_correction(message)
-        if correction and sess["stage"] != "awaiting_name":
+        if correction:
+            # Volunteered only: keep in this in-memory session, never
+            # store it in the token, logs, or counters.
+            had_name = bool(sess.get("name"))
             sess["name"] = correction
+            pending_path = sess.pop("pending_path", None)
+            pending_language = sess.pop("pending_language", None)
+            if pending_path and sess["stage"] != "active":
+                sess["stage"] = "active"
+                sess["path"] = pending_path
+                sess["started"] = now
+                if pending_language:
+                    sess["language"] = pending_language
+                    lang_key = pending_language.lower()
+                    sess["topic"] = f"{lang_key}_practice"
+                    return 200, payload(_format_optional_name(
+                        LANGUAGE_STARTERS[lang_key], correction))
+                return 200, payload(_format_optional_name(
+                    PATH_REPLIES[pending_path], correction))
             if (sess.get("language") or "").lower() == "japanese":
                 return 200, payload(_japanese_name_ack(correction))
             if (sess.get("language") or "").lower() == "russian":
                 return 200, payload(_russian_name_ack(correction))
             if sess["stage"] == "awaiting_path":
+                ack = (f"Got it, {correction}. Thank you for telling me. "
+                       if had_name else f"Nice to meet you, {correction}. ")
                 return 200, payload(
-                    f"Got it, {correction}. Thank you for telling me. "
-                    "What shall we build today, STEM or Language?",
+                    ack + "What shall we build today, STEM or Language?",
                     buttons=["STEM", "Language"])
             return 200, payload(
                 f"Got it, {correction}. Thank you for telling me. "
@@ -1183,24 +1205,18 @@ class AnnieService:
 
         if is_california_guard_question(message):
             # Exact locked California guard, deterministic, zero LLM.
-            # Before the name, keep the name ask. Before the path
-            # choice, keep both buttons. Active sessions fall through
-            # to caps, then the exact branch below.
-            if sess["stage"] == "awaiting_name":
-                return 200, payload(
-                    CALIFORNIA_GUARD_ANSWER + " What's your first name?")
+            # Before the path choice, keep both buttons and never
+            # append a personal-information prompt. Active sessions
+            # fall through to caps, then the exact branch below.
             if sess["stage"] == "awaiting_path":
                 return 200, payload(CALIFORNIA_GUARD_ANSWER,
                                     buttons=["STEM", "Language"])
 
         if is_steel_wheel_question(message):
             # Exact locked answer, deterministic, never truncated.
-            # Before the name, keep the name ask. Before the path
-            # choice, keep both buttons. Active sessions fall through
-            # to caps, then the exact branch below.
-            if sess["stage"] == "awaiting_name":
-                return 200, payload(
-                    STEEL_WHEEL_ANSWER + " What's your first name?")
+            # Before the path choice, keep both buttons and never
+            # append a personal-information prompt. Active sessions
+            # fall through to caps, then the exact branch below.
             if sess["stage"] == "awaiting_path":
                 return 200, payload(STEEL_WHEEL_ANSWER,
                                     buttons=["STEM", "Language"])
@@ -1214,60 +1230,36 @@ class AnnieService:
             return 200, payload(self.brain.translate_sentence(
                 message.strip(" .!?"), sess["language"].lower()))
 
-        if sess["stage"] == "awaiting_name":
+        if sess["stage"] == "awaiting_path":
             low_msg = message.lower().strip(" .,!?")
-            if not message or low_msg in ("hi", "hello", "hey", "start", "hi annie", "hello annie"):
-                return 200, payload(
-                    "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
-                    "What's your first name?")
-            if _is_reserved_non_name(message):
-                # A choice reached a worker without the name. Remember
-                # the choice, never rename the user to it, ask name.
-                if low_msg == "stem":
-                    sess["pending_path"] = "STEM"
+            if low_msg not in ("stem", "language") and low_msg not in LANGUAGE_STARTERS:
+                # A bare name is accepted only when volunteered. It is
+                # kept in memory for this session and never stored.
+                # Choice/language words are never captured as names.
+                volunteered = parse_bare_name(message)
+                if volunteered and not (
+                        len(message.split()) > 2 and message.isascii()):
+                    sess["name"] = volunteered
                     return 200, payload(
-                        "STEM it is. What's your first name?")
-                if low_msg == "language":
-                    sess["pending_path"] = "Language"
-                    return 200, payload(
-                        "Language it is. What's your first name?")
-                if low_msg in LANGUAGE_STARTERS:
-                    sess["pending_path"] = "Language"
-                    sess["pending_language"] = (
-                        "Mandarin" if low_msg == "chinese"
-                        else low_msg.title())
-                    return 200, payload(
-                        f"{sess['pending_language']} it is. "
-                        "What's your first name?")
-                return 200, payload(
-                    "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
-                    "What's your first name?")
-            # Bare answers keep the whole name in its exact script:
-            # अनन्या, স্নেহা, அருண், محمد علي, 김 민준, 李 小明,
-            # Nguyễn Văn Anh, and Siti Nurhaliza are names, not loops.
-            name = correction or parse_bare_name(message)
-            if not name or (len(message.split()) > 2 and message.isascii() and not correction):
-                return 200, payload(FALLBACK_ANSWER)
-            sess["name"] = name
-            pending_path = sess.pop("pending_path", None)
-            pending_language = sess.pop("pending_language", None)
-            if pending_path:
-                sess["stage"] = "active"
-                sess["path"] = pending_path
-                sess["started"] = now
-                if pending_language:
-                    sess["language"] = pending_language
-                    lang_key = pending_language.lower()
-                    sess["topic"] = f"{lang_key}_practice"
-                    return 200, payload(
-                        LANGUAGE_STARTERS[lang_key].format(name=name))
-                return 200, payload(
-                    PATH_REPLIES[pending_path].format(name=name))
-            sess["stage"] = "awaiting_path"
-            return 200, payload(
-                f"Nice to meet you, {name}. What shall we build today, "
-                "STEM or Language?", buttons=["STEM", "Language"])
+                        f"Nice to meet you, {volunteered}. What shall we "
+                        "build today, STEM or Language?",
+                        buttons=["STEM", "Language"])
 
+        if sess["stage"] == "awaiting_path" and message.lower().strip(" .,!?") in LANGUAGE_STARTERS:
+            lang = message.lower().strip(" .,!?")
+            sess["stage"] = "active"
+            sess["path"] = "Language"
+            sess["language"] = _language_label(lang)
+            sess["topic"] = f"{lang}_practice"
+            sess["started"] = now
+            return 200, payload(_format_optional_name(
+                LANGUAGE_STARTERS[lang], sess.get("name")))
+        if sess["stage"] == "active" and len(message.split()) == 1 and message[:1].isupper():
+            volunteered = parse_bare_name(message)
+            if volunteered:
+                sess["name"] = volunteered
+                return 200, payload(
+                    f"Nice to meet you, {volunteered}. Let us keep going.")
         if sess["stage"] == "awaiting_path":
             low = message.lower()
             if "stem" in low:
@@ -1300,7 +1292,7 @@ class AnnieService:
 
         month, day = self._periods()
         daily_cap = self.lanes[lane]["daily_name"]
-        daily_key = f"{code_key}:name:{_hash((sess['name'] or '').lower())}"
+        daily_key = f"{code_key}:session:{_hash(session_id)}"
         if identity == "messenger":
             daily_key = f"messenger:{_hash(session_id)}"
         if lane == "demo":
@@ -1324,8 +1316,7 @@ class AnnieService:
                         else deterministic_continuation(sess, message))
         if just_chose_path:
             # Deterministic: zero LLM spend, no greeting reset possible.
-            reply = {"text": PATH_REPLIES[just_chose_path].format(
-                name=sess["name"]), "quick_replies": []}
+            reply = {"text": _format_optional_name(PATH_REPLIES[just_chose_path], sess.get("name")), "quick_replies": []}
         elif low.strip(" .,!?") in ("stem", "language"):
             # Repeating the chosen path restates it deterministically.
             # Language with a chosen language restates that starter,
@@ -1334,13 +1325,11 @@ class AnnieService:
             sess["path"] = repeat_path
             if repeat_path == "Language" and sess.get("language"):
                 lang_key = sess["language"].lower()
-                reply = {"text": LANGUAGE_STARTERS[lang_key].format(
-                    name=sess["name"]), "quick_replies": []}
+                reply = {"text": _format_optional_name(LANGUAGE_STARTERS[lang_key], sess.get("name")), "quick_replies": []}
             else:
                 if repeat_path == "STEM":
                     sess["language"] = None
-                reply = {"text": PATH_REPLIES[repeat_path].format(
-                    name=sess["name"]), "quick_replies": []}
+                reply = {"text": _format_optional_name(PATH_REPLIES[repeat_path], sess.get("name")), "quick_replies": []}
         elif is_california_guard_question(message):
             reply = {"text": CALIFORNIA_GUARD_ANSWER,
                      "quick_replies": [], "exact": True}
@@ -1363,8 +1352,7 @@ class AnnieService:
             lang = low.strip(" .,!?")
             sess["language"] = _language_label(lang)
             sess["topic"] = f"{lang}_practice"
-            reply = {"text": LANGUAGE_STARTERS[lang].format(
-                name=sess["name"]), "quick_replies": []}
+            reply = {"text": _format_optional_name(LANGUAGE_STARTERS[lang], sess.get("name")), "quick_replies": []}
         elif continuation:
             # Known follow up: deterministic steps, zero LLM spend, so
             # Groq empty or error replies cannot strand the session.
@@ -1384,14 +1372,16 @@ class AnnieService:
                               "Pronunciation on every line, and the same native plus "
                               "pronunciation pairing for every other "
                               "language.")
-            context = (f"[Session context: first name is {sess.get('name')}, "
+            name_note = (f"volunteered session name is {sess['name']}, "
+                         if sess.get("name") else "no name collected, ")
+            context = (f"[Session context: {name_note}"
                        f"chosen path is {sess.get('path')}.{lang_note} "
-                       f"Never ask for the first name or path again.] "
+                       f"Never ask for a name or personal information.] "
                        f"{message}")
             reply = self.brain.respond(session_id, context)
             if _is_name_ask(reply["text"]) or _is_dead_end(reply["text"]):
                 # LLM drift, empty reply, or provider error fallback on
-                # a fresh worker: never re-ask a known name and never
+                # a fresh worker: never ask for personal information and never
                 # surface a dead end mid session. Continue Socratically.
                 log.info("chat fallback_guard lane=%s count=1", lane)
                 reply = {"text": generic_continuation(sess, message),
