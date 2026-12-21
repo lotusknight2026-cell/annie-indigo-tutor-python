@@ -554,6 +554,18 @@ PRICING_ANSWER = (
     "Teacher is $747 founding, and the Founding Pilot School is $2,997 credited "
     "toward a School License. What would you like to build next?")
 
+# Locked Dec 20, 2026. Checked before PRICING_ANSWER so an Annie Offline
+# prices question never falls into generic bundle pricing.
+ANNIE_OFFLINE_PRICING_ANSWER = (
+    "Annie Offline pricing, locked December 20, 2026: Teacher add on "
+    "$497 per year, Founding Teacher $397 per year, runs on the teacher "
+    "laptop. Building add on $2,497 per year. District add on $14,997 "
+    "per year for up to 10 schools. One time setup $997, waived for "
+    "Founding Pilot. District provides hardware. Teacher led, local "
+    "only, no cloud student data, and district approval is required "
+    "before student use. Quote conversation with Director Lotus Indigo "
+    "Knight at Indigocreationsworldwide@outlook.com.")
+
 
 
 # Deterministic starters: the path choice and first language pick never
@@ -856,6 +868,14 @@ class AnnieService:
             # Deterministic: zero LLM spend, no greeting reset possible.
             reply = {"text": PATH_REPLIES[just_chose_path].format(
                 name=sess["name"]), "quick_replies": []}
+        elif ("offline" in low
+              and any(k in low for k in ("price", "pricing", "prices",
+                                         "cost", "how much", "tier",
+                                         "tiers", "add on", "addon"))):
+            # Offline tiers first: generic bundle pricing must never
+            # answer an Annie Offline prices question.
+            reply = {"text": ANNIE_OFFLINE_PRICING_ANSWER,
+                     "quick_replies": []}
         elif any(k in low for k in ("price", "pricing", "cost", "how much")):
             reply = {"text": PRICING_ANSWER, "quick_replies": []}
         elif (sess.get("path") == "Language" and not sess.get("language")
