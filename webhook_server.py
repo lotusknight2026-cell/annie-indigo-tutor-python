@@ -33,9 +33,10 @@ from zoneinfo import ZoneInfo
 import requests
 from flask import Flask, Response, abort, jsonify, request
 
-from annie_brain import (LANGUAGE_STARTERS, MANTRA, STEEL_LANGUAGES,
-                         STEEL_WHEEL_ANSWER,
-                         AnnieBrain, is_steel_wheel_question)
+from annie_brain import (CALIFORNIA_GUARD_ANSWER, LANGUAGE_STARTERS,
+                         MANTRA, STEEL_LANGUAGES, STEEL_WHEEL_ANSWER,
+                         AnnieBrain, is_california_guard_question,
+                         is_steel_wheel_question)
 from counters import LANES, default_store, parse_access_codes
 import voice as voice_mod
 
@@ -992,6 +993,18 @@ class AnnieService:
                 f"Got it, {correction}. Thank you for telling me. "
                 "Let us keep going.")
 
+        if is_california_guard_question(message):
+            # Exact locked California guard, deterministic, zero LLM.
+            # Before the name, keep the name ask. Before the path
+            # choice, keep both buttons. Active sessions fall through
+            # to caps, then the exact branch below.
+            if sess["stage"] == "awaiting_name":
+                return 200, payload(
+                    CALIFORNIA_GUARD_ANSWER + " What's your first name?")
+            if sess["stage"] == "awaiting_path":
+                return 200, payload(CALIFORNIA_GUARD_ANSWER,
+                                    buttons=["STEM", "Language"])
+
         if is_steel_wheel_question(message):
             # Exact locked answer, deterministic, never truncated.
             # Before the name, keep the name ask. Before the path
@@ -1153,6 +1166,9 @@ class AnnieService:
                     sess["language"] = None
                 reply = {"text": PATH_REPLIES[repeat_path].format(
                     name=sess["name"]), "quick_replies": []}
+        elif is_california_guard_question(message):
+            reply = {"text": CALIFORNIA_GUARD_ANSWER,
+                     "quick_replies": [], "exact": True}
         elif is_steel_wheel_question(message):
             reply = {"text": STEEL_WHEEL_ANSWER, "quick_replies": [],
                      "exact": True}

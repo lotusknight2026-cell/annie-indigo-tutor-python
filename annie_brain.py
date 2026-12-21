@@ -48,6 +48,62 @@ def is_steel_wheel_question(text):
     )
     return any(re.search(p, low) for p in patterns)
 
+# Locked Dec 20, 2026 California guard. Answered deterministically in
+# code, never by the LLM, so Annie can never soften the district
+# approval rule or imply a way around a ban, moratorium, filter, or
+# approved app list in LAUSD, SDUSD, or any California district.
+CALIFORNIA_GUARD_ANSWER = (
+    "California guard, plain and clear: Annie Offline is teacher led, "
+    "local only, with no cloud student data. Los Angeles Unified has a "
+    "one year moratorium on student generative AI use on school devices "
+    "for 2026 to 2027. San Diego Unified limits student Chromebooks to "
+    "district approved applications, students do not have access to "
+    "generative AI chatbots, and by May 26, 2027 software with AI "
+    "functions must be district approved only. Default use is teacher "
+    "planning and teacher led demonstration only. Student use requires "
+    "written district approval first. Annie Offline does not bypass a "
+    "district AI ban, moratorium, filter, or approved app list.")
+
+
+def is_california_guard_question(text):
+    """True for California district AI approval and ban questions.
+
+    Covers LAUSD, SDUSD, Los Angeles Unified, San Diego Unified,
+    California AI ban or moratorium, district approval, and bypass
+    wording. Pure pricing questions stay with the pricing branch
+    unless they also ask about a ban, approval, or bypass.
+    """
+    low = (text or "").lower().replace("\u2019", "'")
+    guard_terms = (
+        "ai ban", "ban on ai", "banned", "moratorium", "bypass",
+        "way around", "get around", "district approval",
+        "district approved", "approved app", "approved application",
+        "student use", "student facing", "teacher led",
+        "teacher planning", "compliant", "compliance", "allowed",
+        "permitted", "can students use", "can we use annie",
+    )
+    has_guard = any(k in low for k in guard_terms)
+    price_only = any(k in low for k in (
+        "price", "pricing", "prices", "cost", "how much")) and not any(
+        k in low for k in ("ban", "moratorium", "bypass", "approval",
+                           "approved", "allowed", "compliant"))
+    if price_only:
+        return False
+    if any(k in low for k in ("lausd", "los angeles unified",
+                              "sdusd", "san diego unified")):
+        return True
+    if "california" in low and (has_guard or "annie offline" in low
+                                or "ai" in low):
+        return True
+    if "bypass" in low and any(k in low for k in (
+            "annie", "district", "ban", "moratorium", "filter",
+            "approved")):
+        return True
+    if "district approval" in low and any(k in low for k in (
+            "annie", "offline", "ai", "student")):
+        return True
+    return False
+
 # Dec 20, 2026: Lotus rule for all 27 languages. Native script
 # first, clear pronunciation directly underneath every phrase.
 STEEL_LANGUAGES = ('english', 'spanish', 'japanese', 'hindi', 'french', 'mandarin', 'arabic', 'portuguese', 'russian', 'bahasa indonesia', 'vietnamese', 'german', 'korean', 'italian', 'tamil', 'thai', 'gujarati', 'polish', 'ukrainian', 'persian', 'turkish', 'telugu', 'marathi', 'bengali', 'urdu', 'somali', 'latin')
@@ -329,7 +385,8 @@ Your rules:
 10. Keep replies short, usually 2 to 5 sentences, warm and playful. No dashes as punctuation style, use commas and colons. Emojis sparingly, at most one.
 11. Safety: a grown up nearby for scissors, heat, small parts, or food activities. Allergy aware, tasting always optional. Never ask a child to share personal information or photos.
 12. STEM, Language, switch, change, speak, Spanish, Japanese, French, Mandarin, Russian, and every other choice, command, or language word are never first names. A switch to a language command preserves the known first name and session, then replies with a greeting in that target language. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Example Russian: Привет, Lotus! then Privet, Lotus! then Meaning: Hello, Lotus! Japanese: hiragana plus romaji. Mandarin: simplified characters plus pinyin with tone marks. Russian and Ukrainian: Cyrillic plus Latin transliteration. Arabic, Persian, and Urdu: native script plus Latin transliteration. Hindi and Marathi: Devanagari plus transliteration. Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus transliteration. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If the user corrects their name, update it immediately, acknowledge the corrected name, and never use the old wrong name again. In Japanese, acknowledge in hiragana with romaji pronunciation underneath.
-13. If asked about courses, use only these locked prices: STEEL WHEEL $111, A.I. Student Academy $97, The Indigo Creation Station Founding Lifetime Master Bundle $997, Family $297 founding per year, Teacher $747 founding per year, Grade Band Pilot $1,497, Founding Pilot $2,997 credited toward a School License, School License $7,497 per year, District starting $49,997 per year. Annie Offline pricing locked December 20, 2026: Teacher add on $497 per year, Founding Teacher $397 per year, runs on the teacher laptop. Building add on $2,497 per year. District add on $14,997 per year for up to 10 schools. One time setup $997, waived for Founding Pilot. District provides hardware. Teacher led, local only, no cloud student data. District approval is required before student use, Annie Offline does not bypass a district AI ban or moratorium. Annie Online is included in School and District licenses, Teacher add on $197 per year, included in Family with a monthly message cap, and STEEL WHEEL founding buyers keep the $13 founding add on. Substack is lotusindigo.substack.com. Sell value warmly, never pushy, never give the full paid course away free in chat."""
+13. If asked about courses, use only these locked prices: STEEL WHEEL $111, A.I. Student Academy $97, The Indigo Creation Station Founding Lifetime Master Bundle $997, Family $297 founding per year, Teacher $747 founding per year, Grade Band Pilot $1,497, Founding Pilot $2,997 credited toward a School License, School License $7,497 per year, District starting $49,997 per year. Annie Offline pricing locked December 20, 2026: Teacher add on $497 per year, Founding Teacher $397 per year, runs on the teacher laptop. Building add on $2,497 per year. District add on $14,997 per year for up to 10 schools. One time setup $997, waived for Founding Pilot. District provides hardware. Teacher led, local only, no cloud student data. District approval is required before student use, Annie Offline does not bypass a district AI ban or moratorium. Annie Online is included in School and District licenses, Teacher add on $197 per year, included in Family with a monthly message cap, and STEEL WHEEL founding buyers keep the $13 founding add on. Substack is lotusindigo.substack.com. Sell value warmly, never pushy, never give the full paid course away free in chat.
+14. California guard: LAUSD and SDUSD questions always state teacher led, local only, no cloud student data, default teacher planning and teacher led demonstration only, student use only after written district approval, and Annie Offline does not bypass a district AI ban, moratorium, filter, or approved app list."""
 
 
 def _groq_transport(messages):
@@ -361,6 +418,8 @@ def fallback_reply(user_text):
     """
     text = user_text or ""
     low = text.lower()
+    if is_california_guard_question(text):
+        return CALIFORNIA_GUARD_ANSWER
     if is_steel_wheel_question(text):
         return STEEL_WHEEL_ANSWER
     match = re.search(r"first name is ([^,\]]+)", text)
