@@ -287,6 +287,57 @@ def is_door_no(text):
     return prediction_answer(text) == "no" or low in (
         "not now", "no thanks", "no thank you", "later")
 
+# Annie v1.0.5: city living story prompt after a door lesson.
+# One example city per STEEL WHEEL language door. Language is not
+# country is not city, so the prompt names the city out loud and
+# the kid chooses yes or no before any story starts.
+DOOR_STORY_CITY = {
+    "english": "chicago", "spanish": "mexico city",
+    "japanese": "tokyo", "hindi": "delhi", "french": "paris",
+    "mandarin": "beijing", "arabic": "cairo",
+    "portuguese": "sao paulo", "russian": "moscow",
+    "bahasa indonesia": "jakarta", "vietnamese": "hanoi",
+    "german": "berlin", "korean": "seoul", "italian": "rome",
+    "tamil": "chennai", "thai": "bangkok",
+    "gujarati": "ahmedabad", "polish": "warsaw",
+    "ukrainian": "kyiv", "persian": "tehran",
+    "turkish": "istanbul", "telugu": "hyderabad",
+    "marathi": "pune", "bengali": "dhaka", "urdu": "karachi",
+    "somali": "mogadishu", "latin": "vatican city",
+}
+
+def door_story_city(lang):
+    key = (lang or "").lower().replace("-", " ")
+    return DOOR_STORY_CITY.get(key)
+
+def city_story_prompt(lang):
+    """Interactive yes/no prompt ending a door lesson."""
+    city = door_story_city(lang)
+    if not city:
+        return ""
+    display = CULTURE_CITIES[city][0]
+    return ("\n\nWant to hear what it is like living in "
+            f"{display}? Say yes or no.")
+
+def city_story_buttons(lang):
+    city = door_story_city(lang)
+    if not city:
+        return ["Language", "STEM"]
+    display = CULTURE_CITIES[city][0]
+    return [f"Yes, tell me about {display}", "No thanks",
+            "\u266b Shuffle"]
+
+def is_story_yes(text):
+    low = _v103_actual(text).strip(" .,!?")
+    return is_door_yes(text) or bool(re.match(
+        r"(?:yes[, ]+)?(?:please\s+)?tell me(?:\s+about\s+"
+        r"[a-z ]+?)?(?:\s+please)?$"
+        r"|(?:yes[, ]+)?(?:i\s+)?want to hear(?:\s+it)?$"
+        r"|story(?:\s+please)?$", low))
+
+def is_story_no(text):
+    return is_door_no(text)
+
 def is_music_request_text(text):
     low = _v103_actual(text).strip(" .,!?")
     return bool(re.match(
@@ -7217,12 +7268,14 @@ class AnnieBrain:
     def __init__(self, transport=None):
         self.sessions = {}
         self.pending_door = {}
+        self.pending_story = {}
         self.transport = transport or _groq_transport
         self.calls = 0
 
     def clear(self, session_key):
         self.sessions.pop(session_key, None)
         self.pending_door.pop(session_key, None)
+        self.pending_story.pop(session_key, None)
 
     def translate_sentence(self, phrase, language):
         """Phrasebook first, then structured LLM, then fallback."""
@@ -7278,12 +7331,14 @@ class AnnieBrain:
             label = ("Bahasa Indonesia"
                      if pending_door == "bahasa indonesia"
                      else pending_door.title())
+            self.pending_story[session_key] = door_story_city(
+                pending_door)
             return {"text": ("Opening the " + label + " door at "
                              "the top of the page!\n"
                              + LANGUAGE_STARTERS[pending_door]
-                             + shuffle_reminder(pending_door)),
-                    "quick_replies": ["\u266b Shuffle", "Language",
-                                      "STEM"],
+                             + shuffle_reminder(pending_door)
+                             + city_story_prompt(pending_door)),
+                    "quick_replies": city_story_buttons(pending_door),
                     "open_door": pending_door.replace(" ", "-"),
                     "scroll_top": True}
         if pending_door in LANGUAGE_STARTERS and is_door_no(
@@ -7292,6 +7347,25 @@ class AnnieBrain:
                              "of the page, or tap Language or STEM."),
                     "quick_replies": ["Language", "STEM"],
                     "scroll_top": True}
+        pending_story = self.pending_story.pop(session_key, None)
+        if pending_story in CULTURE_CITIES and is_story_yes(
+                _actual_user_text(user_text)):
+            story = culture_answer(
+                "what is it like living in " + pending_story, {})
+            if story:
+                return {"text": story,
+                        "quick_replies": ["Play a game", "STEM",
+                                          "Language"]}
+        if pending_story in CULTURE_CITIES and is_story_no(
+                _actual_user_text(user_text)):
+            display = CULTURE_CITIES[pending_story][0]
+            return {"text": ("No problem! We can skip the "
+                             + display + " story. Press \u266b "
+                             "Shuffle for music, keep practicing "
+                             "words, or pick another door at the "
+                             "top of the page."),
+                    "quick_replies": ["\u266b Shuffle", "Language",
+                                      "STEM"]}
         heart = heart_answer(_actual_user_text(user_text))
         if heart:
             # Kindness first. The feeling is never stored in

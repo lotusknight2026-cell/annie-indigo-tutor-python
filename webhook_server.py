@@ -66,7 +66,10 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          ENGLISH_FALLBACK_ANSWER, is_stem_steam_question,
                          is_what_language_question, is_english_question,
                          romanized_thanks_answer, is_music_request_text,
-                         shuffle_reminder, is_door_yes, is_door_no)
+                         shuffle_reminder, is_door_yes, is_door_no,
+                         door_story_city, city_story_prompt,
+                         city_story_buttons, is_story_yes,
+                         is_story_no)
 from counters import LANES, default_store, parse_access_codes
 import voice as voice_mod
 
@@ -1255,7 +1258,8 @@ def encode_session_state(sess):
                        "city_badges", "city_pending", "city_last",
                        "kira_stamps", "kira_mission",
                        "kira_mission_count",
-                       "pending_door_offer")},
+                       "pending_door_offer",
+                       "pending_city_story")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -1461,6 +1465,10 @@ def decode_session_state(token):
                 data.get("pending_door_offer")
                 if data.get("pending_door_offer")
                 in STEEL_LANGUAGES else None),
+            "pending_city_story": (
+                data.get("pending_city_story")
+                if data.get("pending_city_story")
+                in CULTURE_CITIES else None),
         }
     except Exception:
         return None
@@ -2442,9 +2450,10 @@ def with_language_return(sess, reply, target_language):
 
 def _language_starter(sess, lang):
     sess["culture_language"] = None if lang == "english" else lang
+    sess["pending_city_story"] = door_story_city(lang)
     return (LANGUAGE_STARTERS[lang] + kira_award_stamp(
         sess, "language", lang, language=lang)
-        + shuffle_reminder(lang))
+        + shuffle_reminder(lang) + city_story_prompt(lang))
 
 
 def _build_stamp(sess, project):
@@ -2781,6 +2790,7 @@ class AnnieService:
                         "kira_mission": restored.get("kira_mission"),
                         "kira_mission_count": restored.get("kira_mission_count") or 0,
                         "pending_door_offer": restored.get("pending_door_offer"),
+                        "pending_city_story": restored.get("pending_city_story"),
                         "last": now}
             if (sess and now - sess.get("last", now) > IDLE_SECONDS
                     and not (sess.get("demo_mode") or sess.get("paused")
@@ -2808,7 +2818,7 @@ class AnnieService:
                         "culture_game_offer": None,
                         "culture_quirk_offer": None, "city_progress": {},
                         "city_badges": [], "city_pending": None,
-                        "city_last": None, "culture_language": None, "mystery_door": None, "kindness_quest": None, "mystery_stamps": [], "kindness_badge": False, "mystery_count": 0, "kira_stamps": [], "kira_mission": None, "kira_mission_count": 0}
+                        "city_last": None, "culture_language": None, "mystery_door": None, "kindness_quest": None, "mystery_stamps": [], "kindness_badge": False, "mystery_count": 0, "kira_stamps": [], "kira_mission": None, "kira_mission_count": 0, "pending_city_story": None}
             sess["last"] = now
             self.sessions[session_id] = sess
 
@@ -2853,7 +2863,7 @@ class AnnieService:
                 "Opening the " + _language_label(pending_door)
                 + " door at the top of the page!\n"
                 + _language_starter(sess, pending_door),
-                buttons=["\u266b Shuffle", "Language", "STEM"],
+                buttons=city_story_buttons(pending_door),
                 open_door=pending_door.replace(" ", "-"),
                 scroll_top=True)
         if pending_door in LANGUAGE_STARTERS and is_door_no(message):
@@ -2861,6 +2871,26 @@ class AnnieService:
                 "No problem! Pick any door at the top of the page, "
                 "or tap Language or STEM.",
                 buttons=["Language", "STEM"], scroll_top=True)
+        # v1.0.5: city living story prompt, answered by yes/no.
+        # Any other reply clears it, so a stale yes never starts
+        # a story the learner already moved past.
+        pending_story = sess.get("pending_city_story")
+        sess["pending_city_story"] = None
+        if pending_story in CULTURE_CITIES and is_story_yes(message):
+            story = culture_answer(
+                "what is it like living in " + pending_story, sess)
+            if story:
+                return 200, payload(
+                    story, buttons=["Play a game", "STEM",
+                                    "Language"])
+        if pending_story in CULTURE_CITIES and is_story_no(message):
+            display = CULTURE_CITIES[pending_story][0]
+            return 200, payload(
+                "No problem! We can skip the " + display
+                + " story. Press \u266b Shuffle for music, keep "
+                "practicing words, or pick another door at the "
+                "top of the page.",
+                buttons=["\u266b Shuffle", "Language", "STEM"])
 
         if is_greeting(message):
             # Hi/hello resets stale language practice and is never
@@ -3285,7 +3315,7 @@ class AnnieService:
                     message.strip().lower()):
                 starter += ("\nYour bridge is saved. Say 'back to "
                             "bridge' anytime to return to it.")
-            return 200, payload(starter)
+            return 200, payload(starter, buttons=city_story_buttons(switch_lang))
 
         if is_personal_name_statement(message):
             # Discard the statement entirely. No value is extracted,
@@ -3348,7 +3378,7 @@ class AnnieService:
             sess["language"] = _language_label(lang)
             sess["topic"] = f"{lang}_practice"
             sess["started"] = now
-            return 200, payload(_language_starter(sess, lang))
+            return 200, payload(_language_starter(sess, lang), buttons=city_story_buttons(lang))
         if sess["stage"] == "awaiting_path":
             low = message.lower().strip(" .,!?")
             if re.match(r"^(?:choose\s+)?stem(?:\s+please)?$", low):
@@ -3435,11 +3465,11 @@ class AnnieService:
                 sess["language"] = _language_label(lang_key)
                 sess["topic"] = f"{lang_key}_practice"
                 reply = {"text": _language_starter(sess, lang_key),
-                         "quick_replies": []}
+                         "quick_replies": city_story_buttons(lang_key)}
             elif repeat_path == "Language" and sess.get("language"):
                 sess["path"] = repeat_path
                 lang_key = sess["language"].lower()
-                reply = {"text": _language_starter(sess, lang_key), "quick_replies": []}
+                reply = {"text": _language_starter(sess, lang_key), "quick_replies": city_story_buttons(lang_key)}
             elif repeat_path == "STEM":
                 sess["path"] = repeat_path
                 preserve_stem_place(sess)
@@ -3508,7 +3538,7 @@ class AnnieService:
             sess["language"] = _language_label(lang)
             sess["topic"] = f"{lang}_practice"
             reply = {"text": _language_starter(sess, lang),
-                     "quick_replies": []}
+                     "quick_replies": city_story_buttons(lang)}
         elif continuation:
             # Known follow up: deterministic steps, zero LLM spend, so
             # Groq empty or error replies cannot strand the session.
