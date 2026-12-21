@@ -27,6 +27,7 @@ import os
 import re
 import threading
 import time
+import unicodedata
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -628,40 +629,132 @@ RESERVED_NON_NAMES = {
 _JAPANESE_NAME_READINGS = {"lotus": "\u308d\u30fc\u305f\u3059"}
 
 
+_NAME_JOINERS = {"'", "\u2019", "\u02bc", "-", "\u00b7", ".",
+                 "\u200c", "\u200d"}
+_NAME_SENTENCE_WORDS = {
+    "the", "a", "an", "is", "are", "am", "i", "you", "we", "what",
+    "how", "why", "when", "where", "please", "build", "bridge",
+    "paper", "tower", "airplane", "stem", "language", "switch",
+    "change", "speak", "say", "cute", "hello", "hi", "hey",
+}
+
+
 def _clean_name(raw):
-    name = (raw or "").strip(" .,!?\"'")[:30]
-    if not name or name.lower() in RESERVED_NON_NAMES:
+    """Validate a first/full name in any script, preserving it exactly.
+
+    Python's \\w excludes many combining marks, so Indic and Thai names
+    such as अनन्या, স্নেহা, அருண், and สมชาย were rejected and Annie
+    looped back to asking the first name. Unicode categories are the
+    correct test: letters (L*) plus marks (M*), with ZWNJ/ZWJ kept for
+    Urdu, Persian, and Indic conjuncts. Multi-token names are kept
+    whole. Non-ASCII spelling is never title-cased or transliterated.
+    """
+    name = re.sub(r"\s+", " ", (raw or "")).strip(
+        " \t\r\n.,!?\"'\u201c\u201d\u2018\u2019")
+    if not name or len(name) > 60:
         return None
-    # Unicode letters/marks: Latin, kanji/CJK, kana, Hangul, Cyrillic,
-    # Arabic, Devanagari and other scripts are valid first names.
-    if not re.fullmatch(r"[^\W\d_][\w'\u2019-]*", name, re.UNICODE):
+    tokens = name.split(" ")
+    if len(tokens) > 5:
         return None
-    return name[:1].upper() + name[1:]
+    for token in tokens:
+        if token.lower() in RESERVED_NON_NAMES:
+            return None
+        if not token or not unicodedata.category(token[0]).startswith("L"):
+            return None
+        for char in token[1:]:
+            category = unicodedata.category(char)
+            if not (category.startswith(("L", "M"))
+                    or char in _NAME_JOINERS):
+                return None
+    if name.isascii():
+        # Preserve the entered spelling apart from the long-standing
+        # first-letter capitalization for a lowercase Latin name.
+        return name[:1].upper() + name[1:]
+    return name
+
+
+def _name_statement_value(raw):
+    value = re.split(r"[,;]", raw or "", maxsplit=1)[0]
+    value = re.split(r"\s+not\s+", value, maxsplit=1,
+                     flags=re.I)[0]
+    value = re.sub(r"\s+please$", "", value.strip(), flags=re.I)
+    return _clean_name(value)
 
 
 def parse_name_correction(message):
-    """Explicit name statement or correction, or None.
+    """Explicit name statement or correction in English or Asian scripts.
 
-    Covers: my name is Lotus not Language; change my name to Lotus;
-    call me Lotus; my name is Lotus. Reserved choice words never
-    parse as the corrected name.
+    Covers bare English forms (my name is / call me / change my name
+    to), native-script statements for Hindi, Marathi, Bengali, Tamil,
+    Telugu, Gujarati, Urdu, Arabic, Persian, Thai, Korean, Japanese,
+    Chinese, Vietnamese, and Bahasa, plus common romanized dialect
+    forms. The captured name keeps its exact script and spacing.
+    Reserved choice/language words never parse as a name.
     """
     text = (message or "").strip()
-    token = r"([^\W\d_][\w'\u2019-]*)"
     patterns = (
-        r"(?i)\bchange\s+my\s+name\s+to\s+" + token,
-        r"(?i)\bmy\s+name\s+is\s+" + token,
-        r"(?i)\bcall\s+me\s+" + token,
-        r"(?i)\bname\s+is\s+" + token,
-        r"私の名前は([^\s、。,.!?]+?)(?:です)?$",
-        r"我的名字是([^\s，。,.!?]+)$",
-        r"내 이름은\s*([^\s,.!?]+?)(?:입니다|이에요|예요)?$",
+        r"(?i)\bchange\s+my\s+name\s+to\s+(.+)$",
+        r"(?i)\bmy\s+name(?:\s+is|'s)\s+(.+)$",
+        r"(?i)\bcall\s+me\s+(.+)$",
+        r"(?i)\bname\s+is\s+(.+)$",
+        r"(?i)^(?:i\s+am|i'm|im)\s+(.+)$",
+        # Native-script statements. Optional copulas are stripped.
+        r"私の名前は(.+?)(?:です|だ)?$",
+        r"(?:我的名字是|我叫)(.+)$",
+        r"(?:내|제)\s*이름은\s*(.+?)(?:입니다|이에요|예요|이다)?$",
+        r"मेरा\s+नाम\s+(.+?)(?:\s+है)?$",
+        r"(?:माझे|माझं)\s+नाव\s+(.+?)(?:\s+आहे)?$",
+        r"আমার\s+নাম\s+(.+)$",
+        r"(?:என்|எனது)\s+பெயர்\s+(.+)$",
+        r"నా\s+పేరు\s+(.+)$",
+        r"મારું\s+નામ\s+(.+?)(?:\s+છે)?$",
+        r"میرا\s+نام\s+(.+?)(?:\s+ہے)?$",
+        r"(?:أنا\s+)?اسمي\s+(.+)$",
+        r"اسم\s+من\s+(.+?)(?:\s+است)?$",
+        r"(?:ฉัน|ผม|ดิฉัน)ชื่อ\s*(.+)$",
+        r"ชื่อของฉันคือ\s*(.+)$",
+        r"(?i)\b(?:tên\s+tôi\s+là|tôi\s+tên\s+là)\s+(.+)$",
+        r"(?i)\bnama\s+saya\s+(.+)$",
+        # Romanized dialect statements.
+        r"(?i)\bmera\s+naam\s+(.+?)(?:\s+hai)?$",
+        r"(?i)\b(?:maza|majha|maajha)\s+(?:nav|naav)\s+(.+?)(?:\s+(?:aahe|ahe))?$",
+        r"(?i)\bamar\s+naam\s+(.+)$",
+        r"(?i)\ben\s+peyar\s+(.+)$",
+        r"(?i)\bnaa\s+peru\s+(.+)$",
+        r"(?i)\bmaru\s+naam\s+(.+?)(?:\s+chhe)?$",
+        r"(?i)\bismi\s+(.+)$",
+        r"(?i)\b(?:chan|phom|pom)\s+chue\s+(.+)$",
+        r"(?i)\bwatashi\s+no\s+namae\s+wa\s+(.+?)(?:\s+desu)?$",
+        r"(?i)\b(?:wo\s+de\s+mingzi\s+shi|wo\s+jiao)\s+(.+)$",
+        r"(?i)\bnae\s+ireumeun\s+(.+)$",
     )
     for pattern in patterns:
         match = re.search(pattern, text)
         if match:
-            return _clean_name(match.group(1))
+            return _name_statement_value(match.group(1))
     return None
+
+
+def parse_bare_name(message):
+    """A bare name answer, including multi-token Asian-script names."""
+    text = re.sub(r"\s+", " ", (message or "")).strip(
+        " \t\r\n.,!?\"'\u201c\u201d\u2018\u2019")
+    text = re.sub(r"(?i)^(?:hi|hello|hey)[, ]+", "", text)
+    if not text or text.lower() in RESERVED_NON_NAMES:
+        return None
+    tokens = text.split(" ")
+    if len(tokens) > 5:
+        return None
+    lowered = [token.lower() for token in tokens]
+    if any(token in RESERVED_NON_NAMES for token in lowered):
+        return None
+    # In the awaiting-name slot, a multi-token Latin answer is a name
+    # unless it is plainly a sentence or command. Non-Latin script is
+    # accepted whole so family/given-name order is preserved.
+    if len(tokens) > 1 and text.isascii() and any(
+            token in _NAME_SENTENCE_WORDS for token in lowered):
+        return None
+    return _clean_name(text)
 
 
 def _is_reserved_non_name(message):
@@ -1143,24 +1236,10 @@ class AnnieService:
                 return 200, payload(
                     "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
                     "What's your first name?")
-            first_word = low_msg.split()[0] if low_msg.split() else ""
-            if first_word in RESERVED_NON_NAMES and not correction:
-                return 200, payload(
-                    "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
-                    "What's your first name?")
-            if correction:
-                name = correction
-            else:
-                words = message.replace(",", " ").split()
-                lowered = [w.lower().strip(".,!?") for w in words]
-                if "name" in lowered and "is" in lowered:
-                    idx = lowered.index("is") + 1
-                    raw_name = words[idx] if idx < len(words) else words[-1]
-                elif lowered and lowered[0] in ("hi", "hello", "hey", "i'm", "im", "i"):
-                    raw_name = words[-1]
-                else:
-                    raw_name = words[0]
-                name = _clean_name(raw_name)
+            # Bare answers keep the whole name in its exact script:
+            # अनन्या, স্নেহা, அருண், محمد علي, 김 민준, 李 小明,
+            # Nguyễn Văn Anh, and Siti Nurhaliza are names, not loops.
+            name = correction or parse_bare_name(message)
             if not name:
                 return 200, payload(
                     "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
