@@ -287,7 +287,9 @@ def is_door_no(text):
     return prediction_answer(text) == "no" or low in (
         "not now", "no thanks", "no thank you", "later")
 
-# Annie v1.0.6: direct city story, language or English,
+# Annie v1.0.8: instant longer city story. No spoken
+# language choice before or inside the story. Replay
+# buttons and the three next choices live at the end only.
 # then Shuffle, 5 words, or another door. Six year old,
 # six second attention span: always direct to the next tap.
 # One example city per STEEL WHEEL language door. Language is not
@@ -323,28 +325,21 @@ def story_language_for_city(city):
     return None
 
 def city_story_prompt(lang):
-    """Two big choices only: story in the door language or English.
-
-    Think six years old, six second attention span. No long
-    question, no filler. Tap one button and the story starts.
-    """
+    """One short yes or no question. No language choice here;
+    replay buttons wait at the end of the story."""
     city = door_story_city(lang)
     if not city:
         return ""
     display = CULTURE_CITIES[city][0]
-    if lang == "english":
-        return f"\n\n{display} story time! Tap Hear it in English!"
-    return (f"\n\n{display} story time! Hear it in "
-            f"{_story_lang_label(lang)} or English?")
+    return (f"\n\nWant to hear what it is like living in "
+            f"{display}? Say yes or no.")
 
 def city_story_buttons(lang):
     city = door_story_city(lang)
     if not city:
         return ["Language", "STEM"]
-    if lang == "english":
-        return ["Hear it in English", "No thanks"]
-    return [f"Hear it in {_story_lang_label(lang)}",
-            "Hear it in English"]
+    display = CULTURE_CITIES[city][0]
+    return [f"Yes, tell me about {display}", "No thanks"]
 
 def story_next_buttons(lang):
     """Exactly three next choices after a story. Always direct
@@ -353,8 +348,17 @@ def story_next_buttons(lang):
             "Try Another Door"]
 
 def story_next_text(lang):
-    return ("\n\nPick next: \u266b Music Shuffle, Learn 5 "
-            f"{_story_lang_label(lang)} Words, or Try Another Door!")
+    return "\n\nWhat do you want to do next?"
+
+def story_end_buttons(lang):
+    """End of story only: replay in the door language or
+    English, then the three next choices. No dead ends."""
+    if lang == "english":
+        return (["\U0001f50a Hear it in English"]
+                + story_next_buttons(lang))
+    return ([f"\U0001f50a Hear it in {_story_lang_label(lang)}",
+             "\U0001f50a Hear it in English"]
+            + story_next_buttons(lang))
 
 # Annie v1.0.7: gentle timer choices. At eight minutes Annie
 # directs the kid to Music or 5 Words. At ten minutes she
@@ -433,7 +437,7 @@ def is_story_no(text):
     return is_door_no(text)
 
 def is_story_english_choice(text):
-    low = _v103_actual(text).strip(" .,!?")
+    low = re.sub(r"^[^a-z]+", "", _v103_actual(text)).strip(" .,!?")
     return bool(re.match(
         r"(?:(?:story|hear it)\s+)?(?:in\s+)?english"
         r"(?:\s+please)?$|english\s+story(?:\s+please)?$", low))
@@ -442,7 +446,7 @@ def is_story_language_choice(text, lang):
     """Yes, or Story in <door language>, starts that story now."""
     if is_story_english_choice(text):
         return False
-    low = _v103_actual(text).strip(" .,!?")
+    low = re.sub(r"^[^a-z]+", "", _v103_actual(text)).strip(" .,!?")
     label = re.escape((lang or "").lower())
     return is_story_yes(text) or bool(re.match(
         r"(?:(?:story|hear it)\s+)?(?:in\s+)?" + label
@@ -469,13 +473,105 @@ def is_try_another_door(text):
         r"(?:try\s+)?(?:another|a different|a new|other)\s+door"
         r"(?:\s+please)?$|new\s+door(?:\s+please)?$", low))
 
-def direct_city_story(city, mode="language", state=None):
-    """Cut straight to the story. No intro filler, no template
-    headings, no game or mission tail. Three short story lines,
-    one stamp line, then three choices for what to do next.
-    Language mode opens with the native hello and the native
-    See and Sense lines, pronunciation and meaning included,
-    then the city story itself."""
+# Annie v1.0.8: two extra sensory sentences for every door
+# city, so the instant story paints a picture in 5 to 6
+# sentences. Colors, sounds, smells, food, everyday life.
+CITY_STORY_EXTRA = {
+    "chicago": ("Silver trains rattle overhead while red brick "
+                "buildings glow in the late sun. At the lake, "
+                "cool spray kisses your cheeks and gulls cry "
+                "over blue water."),
+    "mexico city": ("Pink, yellow, and turquoise walls shine "
+                    "along busy streets. Bells ring, buses sigh, "
+                    "and sweet corn steams on corner carts."),
+    "tokyo": ("Red lanterns glow over tiny ramen shops, and "
+              "steam curls into the cool evening air. In spring, "
+              "pink cherry blossoms drift over paths like soft "
+              "snow."),
+    "delhi": ("Orange marigolds pile high at flower stalls, "
+              "and bells jingle as rickshaws roll past. Kites "
+              "dot the sky like tiny bright birds."),
+    "paris": ("Golden light spills across the river, and cafe "
+              "cups clink on small round tables. Chestnut trees "
+              "rustle over paths where kids sail toy boats."),
+    "beijing": ("Red lanterns sway over grey brick lanes, and "
+                "bicycles ding past steaming breakfast carts. "
+                "Kites shaped like swallows dance high over "
+                "the parks."),
+    "cairo": ("Golden sunlight warms old stone streets, and "
+              "boats with white sails glide on the wide river. "
+              "Spice shops glow red, gold, and green."),
+    "sao paulo": ("Bright murals splash color across city "
+                  "walls, and drums tap from a park circle. "
+                  "Sweet cheese bread crackles warm from bakery "
+                  "bags."),
+    "moscow": ("Colorful domes sparkle like candy over snowy "
+               "streets. Inside the metro, mosaics shine and "
+               "trains whoosh warm air past your face."),
+    "jakarta": ("Green banana leaves drip after warm rain, "
+                "and motorbikes hum past colorful food carts. "
+                "Sweet tea and fried snacks perfume the evening."),
+    "hanoi": ("Lanterns glow gold over narrow streets, and "
+              "bicycles carry baskets of flowers. By the lake, "
+              "turtles peek up and willow leaves whisper."),
+    "berlin": ("Tall trees shade wide paths, and bicycle bells "
+               "ring near colorful murals. In winter, markets "
+               "glow with lights and warm roasted nuts."),
+    "seoul": ("Bright signs sparkle over busy streets, and "
+              "mountains peek between tall buildings. Warm "
+              "rice cakes steam in market stalls."),
+    "rome": ("Golden stone glows at sunset, and fountains "
+             "splash cool drops on hot days. Scooters buzz past "
+             "cafes that smell like coffee and pastry."),
+    "chennai": ("White kolam patterns bloom on doorsteps at "
+                "sunrise, and jasmine flowers smell sweet in "
+                "hair braids. Waves roll silver along the long "
+                "beach."),
+    "bangkok": ("Golden temple roofs glitter, and long boats "
+                "splash through green canals. Mango slices "
+                "shine orange beside warm coconut rice."),
+    "ahmedabad": ("Kites of every color tug at strings over "
+                  "flat rooftops. At dusk, bells ring and "
+                  "snack carts sizzle with tangy treats."),
+    "warsaw": ("Colorful old town houses lean over cobbled "
+               "squares, and river paths shine green. In "
+               "winter, snow sparkles under warm street lamps."),
+    "kyiv": ("Golden domes shine over chestnut trees, and "
+             "blue and yellow ribbons flutter in the breeze. "
+             "River boats honk below green hills."),
+    "tehran": ("Snowy peaks watch over busy streets, and "
+               "rose gardens smell sweet in spring. Tea glasses "
+               "clink beside piles of red pomegranates."),
+    "istanbul": ("Seagulls cry over blue water between two "
+                 "continents. Spice markets glow with red "
+                 "peppers, gold saffron, and sweet Turkish "
+                 "delight."),
+    "hyderabad": ("White arches rise over busy bazaars, and "
+                  "bangles sparkle in rainbow rows. Lakes "
+                  "mirror the evening sky in pink and gold."),
+    "pune": ("Green hills ring the city after monsoon rain, "
+             "and bicycles ring past old stone gates. Hot "
+             "snacks crackle in paper cones."),
+    "dhaka": ("Rickshaw art bursts with flowers, birds, and "
+              "bright suns. Boats rock on wide rivers while "
+              "rain taps tin roofs like drums."),
+    "karachi": ("Colorful buses rumble past markets full of "
+                "mangoes and spices. Sea breezes cool the "
+                "streets and kites climb over rooftops."),
+    "mogadishu": ("White buildings shine beside turquoise "
+                  "water, and fishing boats bob at the shore. "
+                  "Sweet tea steams as stories begin at dusk."),
+    "vatican city": ("Bells roll over quiet gardens, and "
+                     "marble steps shine in the sun. Painted "
+                     "ceilings bloom with color high overhead."),
+}
+
+def direct_city_story(city, mode="english", state=None):
+    """Here we go, then straight into a 5 to 6 sentence
+    sensory city story. No intro, no headings, no spoken
+    choices between the words. English is the first telling;
+    native replay is a button at the end, and only then do
+    the native hello appears."""
     if city not in CULTURE_CITIES:
         return ""
     (display, _country, _city_lang, see, sense, activity,
@@ -486,20 +582,17 @@ def direct_city_story(city, mode="language", state=None):
         hello = known_translation_for_phrase("hello", lang)
         if hello:
             lines.append(hello)
-        for key in ("see", "sense"):
-            try:
-                lines.append(_culture_language_line(lang, key))
-            except Exception:
-                pass
-    lines.append(f"{display} story:")
-    lines.append(see)
-    lines.append(sense)
-    lines.append(f"Many kids enjoy {activity}. "
-                 f"Sport: {sport}. Toy: {toy}.")
+    story = [see, sense]
+    if CITY_STORY_EXTRA.get(city):
+        story.append(CITY_STORY_EXTRA[city])
+    story.append(f"Kids love {activity}, and {sport} "
+                 f"brings everyone together.")
+    story.append(f"Favorite toys include {toy}, ready for "
+                 f"the next adventure in {display}.")
+    lines.append(" ".join(story))
     stamp = kira_award_stamp(state, "city", city) \
         if isinstance(state, dict) else ""
     if stamp:
-        # One reward line only. The grid lives in My passport.
         lines.append("STAMP TIME!! Kira has the ink! "
                      "You earned a city stamp!")
     return "\n".join(lines) + story_next_text(lang)
@@ -7519,7 +7612,6 @@ class AnnieBrain:
             return {"text": ("Opening the " + label + " door at "
                              "the top of the page!\n"
                              + LANGUAGE_STARTERS[pending_door]
-                             + shuffle_reminder(pending_door)
                              + city_story_prompt(pending_door)),
                     "quick_replies": city_story_buttons(pending_door),
                     "open_door": pending_door.replace(" ", "-"),
@@ -7537,15 +7629,16 @@ class AnnieBrain:
         pending_next = self.pending_next.get(session_key)
         if pending_story in CULTURE_CITIES:
             story_lang = story_language_for_city(pending_story)
-            if is_story_english_choice(actual) or \
+            if is_story_yes(actual) or \
+                    is_story_english_choice(actual) or \
                     is_story_language_choice(actual, story_lang):
-                mode = ("english"
-                        if is_story_english_choice(actual)
-                        else "language")
+                mode = ("language" if (
+                    is_story_language_choice(actual, story_lang)
+                    and not is_story_yes(actual)) else "english")
                 self.pending_next[session_key] = story_lang
                 return {"text": direct_city_story(
                             pending_story, mode, {}),
-                        "quick_replies": story_next_buttons(story_lang),
+                        "quick_replies": story_end_buttons(story_lang),
                         "voice_lang": ("english" if mode == "english"
                                        else story_lang)}
             if is_story_no(actual):
@@ -7560,6 +7653,17 @@ class AnnieBrain:
                 is_try_another_door(actual):
             next_lang = (learn_five_words_language(actual)
                          or pending_next)
+            if pending_next in DOOR_STORY_CITY and (
+                    is_story_english_choice(actual) or
+                    is_story_language_choice(actual, pending_next)):
+                mode = ("english"
+                        if is_story_english_choice(actual)
+                        else "language")
+                return {"text": direct_city_story(
+                            door_story_city(pending_next), mode, {}),
+                        "quick_replies": story_end_buttons(pending_next),
+                        "voice_lang": ("english" if mode == "english"
+                                       else pending_next)}
             if is_learn_five_words(actual) and next_lang:
                 self.pending_next[session_key] = next_lang
                 return {"text": five_words_text(next_lang),

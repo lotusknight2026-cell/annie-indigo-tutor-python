@@ -72,7 +72,7 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          is_story_no, story_language_for_city,
                          is_story_english_choice,
                          is_story_language_choice, direct_city_story,
-                         story_next_buttons, story_next_text,
+                         story_next_buttons, story_next_text, story_end_buttons,
                          is_learn_five_words,
                          learn_five_words_language, five_words_text,
                          is_try_another_door, DOOR_STORY_CITY,
@@ -407,7 +407,7 @@ let annieMuted=false;try{annieMuted=sessionStorage.getItem('annie-muted')==='1'}
 const PIPER_READY=false;let voiceLang='english', userInteracted=false, currentAudio=null, suppressAutoSpeak=false;
 function kiraSpeaking(on){const m=document.querySelector('.mascots');if(m)m.classList.toggle('speaking',!!on)}
 function kiraChirp(){if(annieMuted)return;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C();[880,1318].forEach((hz,i)=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=hz;const t=c.currentTime+i*.13;g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g).connect(c.destination);o.start(t);o.stop(t+.17)})}catch(e){}}
-function cleanSpoken(t){return String(t||'').replace(/https?:\/\/\S+/g,'the link on screen').replace(/Now playing:[^\n]*/g,' ').replace(/\u266b\s*Shuffle/g,' ').replace(/Hear Annie/g,' ').replace(/[\u2605\u25cf\u25b2\u2665\u25a1*|]/g,' ').replace(/\s+/g,' ').trim().slice(0,600)}
+function cleanSpoken(t){return String(t||'').replace(/https?:\/\/\S+/g,'the link on screen').replace(/Now playing:[^\n]*/g,' ').replace(/\u266b\s*Shuffle/g,' ').replace(/Hear Annie/g,' ').replace(/[\u2605\u25cf\u25b2\u2665\u25a1*|]/g,' ').replace(/\s+/g,' ').trim().slice(0,900)}
 function detectVoiceLang(t){const s=String(t||'');
  if(/Meaning:/.test(s))return'english';
  if(/[\u3040-\u30ff]/.test(s))return'japanese';if(/[\uac00-\ud7af]/.test(s))return'korean';
@@ -968,106 +968,249 @@ if(doorsEl)renderDoors();
   new MutationObserver(dedupeNav).observe(quickEl,{childList:true});
  dedupeNav();
  const MUSIC={
-  english:['USA','Folk Guitar',[262,330,392,494]],spanish:['Mexico','Mariachi',[294,370,440,587]],
-  french:['France','Accordion',[262,330,392,523]],german:['Germany','Xylophone',[523,587,659,784]],
-  italian:['Italy','Mandolin',[440,523,659,880]],japanese:['Japan','Koto',[262,294,349,392,523]],
-  mandarin:['China','Guzheng',[262,294,330,392,440]],hindi:['India','Sitar',[262,277,330,392,466]],
-  korean:['Korea','Gayageum',[262,294,330,392,440]],portuguese:['Brazil','Bossa Guitar',[233,294,349,440]],
-  arabic:['Egypt','Oud',[262,311,349,392,466]],russian:['Russia','Balalaika',[294,370,440,587]],
-  turkish:['Turkey','Oud',[262,294,349,415,466]],'bahasa-indonesia':['Indonesia','Gamelan',[262,294,330,392,494]],
-  thai:['Thailand','Ranat',[330,392,440,523,659]],vietnamese:['Vietnam','Dan Bau',[262,330,392,494,587]],
-  tamil:['India','Veena',[262,294,349,392,466]],gujarati:['India','Harmonium',[262,330,392,523]],
-  polish:['Poland','Folk Fiddle',[294,370,440,554]],ukrainian:['Ukraine','Bandura',[262,330,392,494]],
-  persian:['Iran','Santur',[262,311,392,466,587]],telugu:['India','Veena',[262,294,349,392,466]],
-  marathi:['India','Harmonium',[262,330,392,523]],bengali:['Bangladesh','Ektara',[262,392,523,659]],
-  urdu:['Pakistan','Rubab',[262,311,392,466]],somali:['Somalia','Kaban',[262,330,392,494]],
-  latin:['Italy','Mandolin',[440,523,659,880]]};
- let selectedKey='english',musicNodes=[],musicTimer=null,lastVariant=-1;
- function stopMusic(){musicNodes.forEach(n=>{try{n.stop()}catch(e){}});musicNodes=[];
-  if(musicTimer)clearTimeout(musicTimer);musicTimer=null}
- window.annieStopMusic=stopMusic;
+ english:['USA','Blues Guitar + Harmonica',[196,233,262,294,349,392],'blues',92],
+ spanish:['Mexico','Mariachi Trumpet + Guitar',[294,370,440,494,587,740],'mariachi',132],
+ japanese:['Japan','Koto + Shakuhachi',[262,294,349,392,523,587],'koto',76],
+ hindi:['India','Sitar + Tabla',[262,277,330,392,466,523],'sitar',104],
+ french:['France','Accordion',[262,330,392,440,523,659],'accordion',112],
+ mandarin:['China','Guzheng',[262,294,330,392,440,523],'guzheng',88],
+ arabic:['Egypt','Oud',[220,262,311,349,392,466],'oud',96],
+ portuguese:['Brazil','Berimbau + Samba Drums',[196,262,330,392,494,587],'berimbau',128],
+ russian:['Russia','Balalaika',[294,370,440,554,587,740],'balalaika',144],
+ 'bahasa-indonesia':['Indonesia','Gamelan',[262,294,330,392,494,587],'gamelan',84],
+ vietnamese:['Vietnam','Dan Bau',[262,330,392,494,587,659],'danbau',72],
+ german:['Germany','Xylophone',[523,587,659,784,880,1047],'xylophone',120],
+ korean:['Korea','Gayageum',[196,262,294,330,392,440],'gayageum',80],
+ italian:['Italy','Mandolin',[440,523,659,784,880,1047],'mandolin',138],
+ tamil:['India','Veena',[262,294,349,392,466,523],'veena',92],
+ thai:['Thailand','Ranat',[330,392,440,523,659,784],'ranat',132],
+ gujarati:['India','Harmonium',[262,330,392,440,523,587],'harmonium',96],
+ polish:['Poland','Folk Fiddle',[294,370,440,554,659,740],'fiddle',126],
+ ukrainian:['Ukraine','Bandura',[262,330,392,494,587,659],'bandura',108],
+ persian:['Iran','Santur',[262,311,392,466,587,698],'santur',116],
+ turkish:['Turkey','Oud',[220,262,294,349,415,466],'oud',100],
+ telugu:['India','Veena',[247,294,349,392,440,523],'veena',88],
+ marathi:['India','Harmonium',[247,330,392,440,494,587],'harmonium',100],
+ bengali:['Bangladesh','Ektara',[262,392,523,659,784,1047],'ektara',104],
+ urdu:['Pakistan','Rubab',[220,262,311,392,466,523],'rubab',98],
+ somali:['Somalia','Kaban',[262,330,392,494,587,659],'kaban',110],
+ latin:['Italy','Mandolin',[392,494,587,740,784,988],'mandolin',124]};
+let selectedKey='english',musicNodes=[],musicTimer=null,lastVariant=-1;
+function stopMusic(){musicNodes.forEach(n=>{try{n.stop()}catch(e){}});musicNodes=[];
+ if(musicTimer)clearTimeout(musicTimer);musicTimer=null}
+window.annieStopMusic=stopMusic;
 
-  /* Original generated instrumental arrangement, royalty-free,
-     bundled as note data only. Layered melody, harmony, bass,
-     pad and soft percussion. No third-party recordings. */
-  function playMusic(){
-   const label=document.getElementById('now-playing');
-   const muted=window.annieIsMuted?window.annieIsMuted():
-    (typeof annieMuted!=='undefined'&&annieMuted);
-   if(muted){stopMusic();
-    if(label)label.textContent='Music is muted. Turn Voice on to listen.';
-    return}
-   const key=window.__annieSelectedKey||selectedKey;
-   const spec=MUSIC[key];
-   if(!spec){if(label)label.textContent='Music coming soon!';return}
-   stopMusic();
-   let variant=Math.floor(Math.random()*3);
-   if(variant===lastVariant)variant=(variant+1)%3;
-   lastVariant=variant;
-   const AC=window.AudioContext||window.webkitAudioContext;
-   if(!AC){if(label)label.textContent='Music coming soon!';return}
-   const ctx=window.__annieMusicCtx||(window.__annieMusicCtx=new AC());
-   if(ctx.state==='suspended')ctx.resume();
-   const master=ctx.createGain();master.gain.value=.16;
-   const comp=ctx.createDynamicsCompressor();
-   master.connect(comp);comp.connect(ctx.destination);
-   musicNodes.push(master);
-   const delay=ctx.createDelay(1);delay.delayTime.value=.28;
-   const fb=ctx.createGain();fb.gain.value=.25;
-   const wet=ctx.createGain();wet.gain.value=.18;
-   delay.connect(fb);fb.connect(delay);delay.connect(wet);
-   wet.connect(master);musicNodes.push(delay);
-   const scales=spec[2];
-   const root=scales[0]/2;
-   const phrases=[[0,2,4,3,2,1,2,0],[4,3,2,4,1,2,0,2],
-                  [2,4,3,1,2,0,1,2]];
-   const phrase=phrases[variant];
-   const step=.38,totalSteps=32,t0=ctx.currentTime+.05;
-   const tone=(freq,start,dur,type,vol,attack)=>{
-    const o=ctx.createOscillator(),g=ctx.createGain(),
-     f=ctx.createBiquadFilter();
-    o.type=type;o.frequency.value=freq;
-    f.type='lowpass';f.frequency.value=type==='sawtooth'?1400:3200;
-    g.gain.setValueAtTime(0,start);
-    g.gain.linearRampToValueAtTime(vol,start+(attack||.04));
-    g.gain.exponentialRampToValueAtTime(.001,start+dur);
-    o.connect(f);f.connect(g);g.connect(master);g.connect(delay);
-    o.start(start);o.stop(start+dur+.05);musicNodes.push(o)};
-   const noiseBuf=ctx.createBuffer(1,ctx.sampleRate*.12,ctx.sampleRate);
-   const nd=noiseBuf.getChannelData(0);
-   for(let i=0;i<nd.length;i++)nd[i]=(Math.random()*2-1)*(1-i/nd.length);
-   const perc=(start,vol,hp)=>{
-    const src=ctx.createBufferSource();src.buffer=noiseBuf;
-    const f=ctx.createBiquadFilter();f.type='highpass';
-    f.frequency.value=hp||5000;
-    const g=ctx.createGain();g.gain.setValueAtTime(vol,start);
-    g.gain.exponentialRampToValueAtTime(.001,start+.1);
-    src.connect(f);f.connect(g);g.connect(master);
-    src.start(start);musicNodes.push(src)};
-   for(let i=0;i<totalSteps;i++){
-    const start=t0+i*step;
-    const idx=phrase[i%phrase.length]%scales.length;
-    const mel=scales[idx]*(i>=24?1:1);
-    tone(mel,start,step*1.7,'triangle',.5,.03);
-    tone(mel*2,start,step*1.2,'sine',.12,.02);
-    if(i%2===0)tone(scales[(idx+2)%scales.length]/1,start,
-      step*1.9,'sine',.16,.06);
-    if(i%4===0){
-     tone(root,start,step*3.8,'sine',.42,.05);
-     tone(root*1.5,start,step*3.8,'triangle',.14,.08);
-     perc(start,.10,900);
-    }
-    if(i%4===2)perc(start,.16,6000);
-    if(i%2===1)perc(start,.05,8000);
-   }
-   tone(scales[0],t0+totalSteps*step,1.4,'triangle',.45,.04);
-   tone(scales[0]*1.5,t0+totalSteps*step,1.4,'sine',.18,.06);
-   if(label)label.textContent=
-    'Now playing: '+spec[0]+' - '+spec[1]+
-    ' (original royalty-free instrumental)';
-   musicTimer=setTimeout(()=>{stopMusic();
-    if(label)label.textContent=''},13500);
-  }
+/* Annie v1.0.8: original royalty-free instrument-style
+   synthesis. Every door has its own timbre, rhythm, scale,
+   and playing technique. No recordings, no generic piano. */
+function playMusic(){
+ const label=document.getElementById('now-playing');
+ const muted=window.annieIsMuted?window.annieIsMuted():
+  (typeof annieMuted!=='undefined'&&annieMuted);
+ if(muted){stopMusic();
+  if(label)label.textContent='Music is muted. Turn Voice on to listen.';
+  return}
+ const key=window.__annieSelectedKey||selectedKey;
+ const spec=MUSIC[key];
+ if(!spec){if(label)label.textContent='Music coming soon!';return}
+ stopMusic();
+ let variant=Math.floor(Math.random()*3);
+ if(variant===lastVariant)variant=(variant+1)%3;
+ lastVariant=variant;
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC){if(label)label.textContent='Music coming soon!';return}
+ const ctx=window.__annieMusicCtx||(window.__annieMusicCtx=new AC());
+ if(ctx.state==='suspended')ctx.resume();
+ const master=ctx.createGain();master.gain.value=.17;
+ const comp=ctx.createDynamicsCompressor();
+ master.connect(comp);comp.connect(ctx.destination);
+ const delay=ctx.createDelay(1);delay.delayTime.value=.24;
+ const fb=ctx.createGain();fb.gain.value=.18;
+ const wet=ctx.createGain();wet.gain.value=.12;
+ delay.connect(fb);fb.connect(delay);delay.connect(wet);
+ wet.connect(master);
+ const scale=spec[2],profile=spec[3],tempo=spec[4];
+ const step=30/tempo,steps=Math.floor(13.2/step),t0=ctx.currentTime+.06;
+ const noiseBuf=ctx.createBuffer(1,ctx.sampleRate*.25,ctx.sampleRate);
+ const nd=noiseBuf.getChannelData(0);
+ for(let i=0;i<nd.length;i++)nd[i]=(Math.random()*2-1)*(1-i/nd.length);
+ const tone=(freq,start,dur,o)=>{
+  o=o||{};const out=ctx.createGain();
+  const filt=ctx.createBiquadFilter();
+  filt.type=o.filter||'lowpass';filt.frequency.value=o.cutoff||3200;
+  filt.Q.value=o.q||.7;filt.connect(out);out.connect(master);
+  if(o.echo)out.connect(delay);
+  const peak=o.vol||.3,attack=o.attack||.015;
+  out.gain.setValueAtTime(0,start);
+  out.gain.linearRampToValueAtTime(peak,start+attack);
+  if(o.sustain)out.gain.setValueAtTime(peak*.82,start+dur*.62);
+  out.gain.exponentialRampToValueAtTime(.001,start+dur);
+  (o.harmonics||[[1,1,o.type||'sine']]).forEach(h=>{
+   const osc=ctx.createOscillator();osc.type=h[2];
+   osc.frequency.setValueAtTime(freq*h[0],start);
+   if(o.bend)osc.frequency.exponentialRampToValueAtTime(
+    freq*h[0]*o.bend,start+Math.min(dur,o.bendTime||dur*.7));
+   const hg=ctx.createGain();hg.gain.value=h[1];
+   osc.connect(hg);hg.connect(filt);
+   if(o.vibrato){const lfo=ctx.createOscillator(),lg=ctx.createGain();
+    lfo.frequency.value=o.vibrato;lg.gain.value=freq*.012;
+    lfo.connect(lg);lg.connect(osc.frequency);
+    lfo.start(start);lfo.stop(start+dur+.05);musicNodes.push(lfo)}
+   osc.start(start);osc.stop(start+dur+.06);musicNodes.push(osc)});
+  if(o.tremolo){const lfo=ctx.createOscillator(),lg=ctx.createGain();
+   lfo.frequency.value=o.tremolo;lg.gain.value=peak*.38;
+   lfo.connect(lg);lg.connect(out.gain);
+   lfo.start(start);lfo.stop(start+dur+.05);musicNodes.push(lfo)}};
+ const noise=(start,dur,vol,type,freq,q)=>{
+  const src=ctx.createBufferSource();src.buffer=noiseBuf;
+  const f=ctx.createBiquadFilter();f.type=type||'highpass';
+  f.frequency.value=freq||6000;f.Q.value=q||.8;
+  const g=ctx.createGain();g.gain.setValueAtTime(vol,start);
+  g.gain.exponentialRampToValueAtTime(.001,start+dur);
+  src.connect(f);f.connect(g);g.connect(master);
+  src.start(start);src.stop(start+dur+.03);musicNodes.push(src)};
+ const drum=(start,kind,vol)=>{
+  vol=vol||.18;
+  if(kind==='kick'||kind==='surdo')
+   tone(kind==='surdo'?82:105,start,.28,{vol:vol,bend:.52,
+    harmonics:[[1,1,'sine']]});
+  else if(kind==='tabla'){
+   tone(185,start,.22,{vol:vol,bend:1.28,
+    harmonics:[[1,1,'sine'],[2.76,.28,'sine']]});
+   noise(start,.06,vol*.35,'bandpass',2600,2)}
+  else if(kind==='frame'){
+   tone(130,start,.2,{vol:vol,bend:.72,
+    harmonics:[[1,1,'sine'],[1.9,.2,'triangle']]});
+   noise(start,.08,vol*.3,'bandpass',900,1)}
+  else if(kind==='agogo')
+   tone(880,start,.18,{vol:vol,cutoff:6500,
+    harmonics:[[1,1,'square'],[1.48,.45,'sine']]});
+  else noise(start,kind==='shaker'?.09:.13,vol,
+   kind==='shaker'?'highpass':'bandpass',
+   kind==='shaker'?7600:1900,1.2)};
+ const pluck=(freq,start,vol,bright,decay,bend)=>{
+  tone(freq,start,decay||.65,{vol:vol||.34,cutoff:bright||3600,
+   bend:bend,echo:true,harmonics:[[1,1,'triangle'],
+   [2,.42,'sine'],[3,.18,'sawtooth'],[4.2,.07,'sine']]});
+  noise(start,.035,.045,'highpass',5200)};
+ const strum=(root,start,vol,bright)=>{
+  [1,1.25,1.5,2].forEach((m,j)=>
+   pluck(root*m,start+j*.035,vol||.2,bright||3000,.8))};
+ const patterns={
+  blues:[0,2,3,2,4,3,2,1],dance:[0,2,4,2,5,4,2,3],
+  pluck:[0,4,3,5,4,2,3,1],run:[0,1,2,3,4,5,4,3],
+  folk:[0,2,4,5,4,2,1,2],slow:[0,3,2,4,3,1,2,0],
+  metal:[4,2,5,3,4,1,3,2],bounce:[0,0,3,0,4,3,2,0]};
+ const family={blues:'blues',mariachi:'dance',koto:'slow',
+  sitar:'pluck',accordion:'folk',guzheng:'run',oud:'slow',
+  berimbau:'bounce',balalaika:'dance',gamelan:'metal',
+  danbau:'slow',xylophone:'run',gayageum:'slow',
+  mandolin:'dance',veena:'pluck',ranat:'run',
+  harmonium:'folk',fiddle:'folk',bandura:'run',
+  santur:'metal',ektara:'bounce',rubab:'pluck',kaban:'folk'};
+ let phrase=patterns[family[profile]||'folk'].slice();
+ if(variant===1)phrase=phrase.slice(3).concat(phrase.slice(0,3));
+ if(variant===2)phrase=phrase.slice().reverse();
+ const noteAt=i=>scale[phrase[i%phrase.length]%scale.length]*
+  (i>=steps*.72&&variant===2?2:1);
+ const root=scale[0]/2;
+ for(let i=0;i<steps;i++){
+  const start=t0+i*step,freq=noteAt(i),beat=i%4===0,off=i%2===1;
+  if(profile==='blues'){
+   pluck(freq,start,.34,2400,.72,i%8===6?1.12:1);
+   if(off)tone(freq*1.5,start,step*.9,{vol:.13,cutoff:2600,
+    vibrato:5.5,harmonics:[[1,1,'square'],[2,.25,'sine']]});
+   if(beat)drum(start,'kick',.2);if(i%4===2)drum(start,'snap',.13);
+   if(off)drum(start,'shaker',.035)}
+  else if(profile==='mariachi'){
+   if(i%2===0)tone(freq*2,start,step*1.7,{vol:.24,cutoff:3400,
+    filter:'bandpass',q:1.1,vibrato:5.8,attack:.035,sustain:true,
+    harmonics:[[1,1,'sawtooth'],[2,.38,'sawtooth'],[3,.14,'sine']]});
+   if(beat)strum(root*2,start,.17,2800);
+   if(i%4===2)strum(root*2.25,start,.13,2800);
+   if(beat)drum(start,'frame',.12)}
+  else if(profile==='koto'){
+   pluck(freq,start,.32,4200,1.15,1.025);
+   if(i%8===7)[0,1,2,3,4].forEach((j,k)=>
+    pluck(scale[j%scale.length]*2,start+k*.055,.16,4600,.8));
+   if(i%16===0){tone(freq/2,start,step*9,{vol:.12,cutoff:1800,
+    vibrato:4.6,attack:.28,sustain:true,
+    harmonics:[[1,1,'sine'],[2,.18,'sine']]});
+    noise(start,step*7,.025,'bandpass',1400,1.4)}}
+  else if(profile==='sitar'||profile==='veena'){
+   tone(freq,start,.78,{vol:.3,cutoff:3900,bend:profile==='veena'?1.06:1.015,
+    echo:true,harmonics:[[1,1,'sawtooth'],[2,.36,'triangle'],
+    [3.01,.2,'sine'],[4.16,.1,'sine']]});
+   if(beat)tone(root,start,step*3.8,{vol:.16,
+    harmonics:[[1,1,'triangle'],[2,.3,'sine']]});
+   if(profile==='sitar')drum(start,i%4===2?'tabla':'frame',
+    i%2?.07:.14)}
+  else if(profile==='accordion'||profile==='harmonium'){
+   tone(freq,start,step*1.85,{vol:.24,cutoff:2700,attack:.09,
+    sustain:true,tremolo:profile==='accordion'?6.2:0,
+    harmonics:[[1,1,'sawtooth'],[1.003,.55,'square'],[2,.22,'sine']]});
+   if(beat)[1,1.25,1.5].forEach(m=>tone(root*2*m,start,step*3.7,
+    {vol:.09,cutoff:2200,attack:.14,sustain:true,
+     harmonics:[[1,1,'sawtooth'],[2,.2,'sine']]}))}
+  else if(profile==='guzheng'||profile==='bandura'){
+   pluck(freq,start,.3,4800,1.05);
+   if(i%8===6)[0,1,2,3,4,5].forEach((j,k)=>
+    pluck(scale[j%scale.length]*(profile==='guzheng'?2:1),
+     start+k*.045,.14,5000,.75))}
+  else if(profile==='oud'||profile==='rubab'||profile==='kaban'){
+   pluck(freq,start,profile==='rubab'?.36:.32,
+    profile==='oud'?2500:3400,profile==='rubab'?.5:.85);
+   if(i%8===4)pluck(freq*1.059,start+step*.45,.16,3000,.45);
+   if(beat)drum(start,'frame',.09)}
+  else if(profile==='berimbau'){
+   tone(freq/2,start,.62,{vol:.34,cutoff:1900,
+    bend:i%4===2?1.18:.94,harmonics:[[1,1,'triangle'],
+    [2.7,.34,'sine'],[5.1,.1,'sine']]});
+   if(beat)drum(start,'surdo',.24);
+   if(i%4===2)drum(start,'agogo',.1);
+   drum(start,'shaker',off?.07:.04)}
+  else if(profile==='balalaika'||profile==='mandolin'){
+   [0,.055,.11].forEach(d=>pluck(freq*2,start+d,.2,5200,.42));
+   if(beat)strum(root*2,start,.12,4600)}
+  else if(profile==='gamelan'||profile==='santur'){
+   tone(freq*(profile==='gamelan'?1:2),start,
+    profile==='gamelan'?1.5:.72,{vol:.27,cutoff:6800,echo:true,
+     tremolo:profile==='santur'?17:0,
+     harmonics:[[1,1,'sine'],[2.76,.42,'sine'],
+     [5.4,.18,'sine'],[8.9,.06,'sine']]});
+   if(i%16===0)tone(root/2,start,2.6,{vol:.28,cutoff:1600,
+    harmonics:[[1,1,'sine'],[1.48,.4,'sine'],[2.09,.2,'sine']]})}
+  else if(profile==='danbau'){
+   tone(freq,start,step*2.4,{vol:.3,cutoff:2400,vibrato:5.2,
+    bend:i%4===2?1.12:.97,attack:.06,sustain:true,
+    harmonics:[[1,1,'sine'],[2,.22,'triangle'],[3,.07,'sine']]});
+   if(beat)pluck(root*2,start,.13,2600,.7)}
+  else if(profile==='xylophone'||profile==='ranat'){
+   tone(freq,start,profile==='ranat'?.34:.5,{vol:.32,cutoff:5600,
+    harmonics:[[1,1,'sine'],[3.9,.34,'sine'],[9.2,.08,'sine']]});
+   noise(start,.025,.06,'highpass',7000)}
+  else if(profile==='gayageum'){
+   pluck(freq,start,.36,3300,1.25,1.035);
+   if(beat)pluck(root,start,.18,2600,1.4)}
+  else if(profile==='fiddle'){
+   tone(freq,start,step*1.9,{vol:.27,cutoff:3300,vibrato:5.6,
+    attack:.07,sustain:true,harmonics:[[1,1,'sawtooth'],
+    [2,.34,'sawtooth'],[3,.12,'sine']]});
+   if(beat)tone(root*2,start,step*3.8,{vol:.1,cutoff:2200,
+    harmonics:[[1,1,'sawtooth'],[2,.2,'sine']]})}
+  else if(profile==='ektara'){
+   pluck(scale[0]*(i%4===2?1.5:1),start,.36,3000,.55);
+   drum(start,'shaker',off?.06:.035);
+   if(beat)drum(start,'frame',.1)}
+  else pluck(freq,start,.32,3600,.8);
+ }
+ if(label)label.textContent=
+  'Now playing: '+spec[0]+' - '+spec[1]+
+  ' (original royalty-free instrumental)';
+ musicTimer=setTimeout(()=>{stopMusic();
+  if(label)label.textContent=''},14000);
+}
+
  const musicBtn=document.getElementById('music-shuffle');
  if(musicBtn)musicBtn.onclick=playMusic;
  document.addEventListener('click',e=>{
@@ -1235,6 +1378,72 @@ if(doorsEl)renderDoors();
  const marker=document.createElement('span');
  marker.dataset.version='annie-v104';marker.id='annie-v104';
  marker.hidden=true;if(document.body&&document.body.appendChild)document.body.appendChild(marker);
+})();
+
+/* Annie v1.0.8: ten minute reward, full screen. Gentle,
+   never a hard shutoff. Stamp collection stays on device. */
+(function annieV108Reward(){
+ if(!document.body||document.getElementById('annie-v108'))return;
+ const style=document.createElement('style');
+ style.textContent=
+  '#annie-break-reward{position:fixed;inset:0;z-index:9999;display:none;'+
+  'align-items:center;justify-content:center;padding:20px;box-sizing:border-box;'+
+  'background:radial-gradient(circle at 50% 20%,#ffe9a8,#7b5cff 55%,#241b4d);color:#fff;text-align:center}'+
+  '#annie-break-reward.show{display:flex}'+
+  '#annie-break-reward .card{max-width:680px;width:100%}'+
+  '#annie-break-reward h2{font-size:clamp(2rem,7vw,4rem);margin:.1em 0}'+
+  '#annie-break-reward p{font-size:clamp(1.1rem,3.5vw,1.6rem);line-height:1.45}'+
+  '#annie-break-stamps{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:18px 0}'+
+  '#annie-break-stamps span{background:#fff;color:#241b4d;border:3px solid #f2b705;'+
+  'border-radius:999px;padding:10px 16px;font-weight:900}'+
+  '#annie-break-reward .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}'+
+  '#annie-break-reward button{font:inherit;font-weight:900;border:0;border-radius:999px;'+
+  'padding:15px 22px;background:#ffd95e;color:#241b4d;cursor:pointer;min-height:56px}';
+ if(document.head)document.head.appendChild(style);
+ const box=document.createElement('div');
+ box.id='annie-break-reward';box.setAttribute('role','dialog');
+ box.setAttribute('aria-label','Break badge reward');
+ box.innerHTML='<div class="card"><div style="font-size:4rem">★</div>'+
+  '<h2>STAMP TIME!</h2><p>You earned a break badge! 💛</p>'+
+  '<p id="annie-break-next">Come back and visit later.</p>'+
+  '<p>Kira will be waiting!</p><div id="annie-break-stamps"></div>'+
+  '<div class="row"><button type="button">Keep going</button>'+
+  '<button type="button">Save and pause</button>'+
+  '<button type="button">Wrap up</button></div></div>';
+ document.body.appendChild(box);
+ const marker=document.createElement('span');
+ marker.id='annie-v108';marker.dataset.version='annie-v108';
+ marker.hidden=true;document.body.appendChild(marker);
+ let shownFor='';
+ const pretty=k=>k==='break'?'★ Break Badge':
+  '★ '+String(k).replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+ const show=text=>{
+  const m=String(text||'').match(/Come back and visit (.+?) later/);
+  const next=m?m[1]:'another country';
+  const key=next+'|'+String(text).length;
+  if(shownFor===key&&box.classList.contains('show'))return;
+  shownFor=key;
+  document.getElementById('annie-break-next').textContent=
+   'Come back and visit '+next+' later.';
+  let badges=[];try{badges=JSON.parse(
+   localStorage.getItem('kira-badges-v1')||'[]')}catch(e){}
+  if(!badges.includes('break'))badges.push('break');
+  document.getElementById('annie-break-stamps').innerHTML=
+   badges.map(k=>'<span>'+pretty(k)+'</span>').join('');
+  box.classList.add('show')};
+ box.querySelectorAll('button').forEach(b=>{b.onclick=()=>{
+  box.classList.remove('show');shownFor='';
+  const label=b.textContent.trim();
+  if(window.annieSendMessage)window.annieSendMessage(label);
+  else if(typeof sendMessage==='function')sendMessage(label);
+  else if(typeof send==='function')send(label)}});
+ if(window.MutationObserver){
+  new MutationObserver(muts=>{muts.forEach(m=>{
+   m.addedNodes&&m.addedNodes.forEach(n=>{
+    const t=n.textContent||'';
+    if(/earned a break badge/i.test(t))show(t)})})})
+   .observe(document.body,{childList:true,subtree:true})}
+ window.annieBreakReward=show;
 })();
 </script>
 </body>
@@ -2478,7 +2687,7 @@ def _language_starter(sess, lang):
     sess["pending_city_story"] = door_story_city(lang)
     return (LANGUAGE_STARTERS[lang] + kira_award_stamp(
         sess, "language", lang, language=lang)
-        + shuffle_reminder(lang) + city_story_prompt(lang))
+        + city_story_prompt(lang))
 
 
 def _build_stamp(sess, project):
@@ -2906,15 +3115,16 @@ class AnnieService:
         pending_next = sess.get("pending_story_next")
         if pending_story in CULTURE_CITIES:
             story_lang = story_language_for_city(pending_story)
-            if is_story_english_choice(message) or \
+            if is_story_yes(message) or \
+                    is_story_english_choice(message) or \
                     is_story_language_choice(message, story_lang):
-                mode = ("english"
-                        if is_story_english_choice(message)
-                        else "language")
+                mode = ("language" if (
+                    is_story_language_choice(message, story_lang)
+                    and not is_story_yes(message)) else "english")
                 sess["pending_story_next"] = story_lang
                 return 200, payload(
                     direct_city_story(pending_story, mode, sess),
-                    buttons=story_next_buttons(story_lang),
+                    buttons=story_end_buttons(story_lang),
                     voice_lang=("english" if mode == "english"
                                 else story_lang))
             if is_story_no(message):
@@ -2929,6 +3139,18 @@ class AnnieService:
                 is_try_another_door(message):
             next_lang = (learn_five_words_language(message)
                          or pending_next)
+            if pending_next in DOOR_STORY_CITY and (
+                    is_story_english_choice(message) or
+                    is_story_language_choice(message, pending_next)):
+                mode = ("english"
+                        if is_story_english_choice(message)
+                        else "language")
+                return 200, payload(
+                    direct_city_story(
+                        door_story_city(pending_next), mode, sess),
+                    buttons=story_end_buttons(pending_next),
+                    voice_lang=("english" if mode == "english"
+                                else pending_next))
             if is_learn_five_words(message) and next_lang:
                 sess["pending_story_next"] = next_lang
                 return 200, payload(
