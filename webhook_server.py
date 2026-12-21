@@ -42,6 +42,7 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          PERSONAL_INFO_ANSWER, is_personal_name_statement,
                          prediction_answer, random_word_answer,
                          LANGUAGE_STARTERS, MANTRA, PURCHASE_ANSWER,
+                         COURSE_PRICING_ANSWER, is_course_pricing_question,
                          STEEL_LANGUAGES, STEEL_SINGLE_ANSWER, STEEL_WHEEL_ANSWER,
                          is_capability_question, is_greeting,
                          is_active_sentence_translation_candidate,
@@ -1451,6 +1452,8 @@ class AnnieService:
             # answer an Annie Offline prices question.
             reply = {"text": ANNIE_OFFLINE_PRICING_ANSWER,
                      "quick_replies": []}
+        elif is_course_pricing_question(message):
+            reply = {"text": COURSE_PRICING_ANSWER, "quick_replies": []}
         elif any(k in low for k in ("price", "pricing", "cost", "how much")):
             reply = {"text": PRICING_ANSWER, "quick_replies": []}
         elif language_answer:

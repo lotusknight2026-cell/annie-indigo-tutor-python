@@ -131,6 +131,39 @@ PURCHASE_ANSWER = (
     "Here\u2019s your link: STEEL WHEEL course " + STEEL_WHEEL_PRODUCT_URL +
     ". All Indigo Creations courses: " + BEACONS_HUB_URL)
 
+CREATION_STATION_PRODUCT_URL = (
+    "https://shop.beacons.ai/lotusindigo13/"
+    "802e4dc4-ce29-4288-ac0b-a13f05713dc4")
+ACADEMY_PRODUCT_URL = "https://lotusindigo.gumroad.com/l/vpgqfh"
+COURSE_PRICING_ANSWER = (
+    "Course pricing: STEEL WHEEL is $111: " + STEEL_WHEEL_PRODUCT_URL +
+    ". Indigo Creation Station Founding Lifetime Master Bundle is $997: " +
+    CREATION_STATION_PRODUCT_URL +
+    ". A.I. Student Academy is $97: " + ACADEMY_PRODUCT_URL +
+    ". All Indigo Creations courses: " + BEACONS_HUB_URL)
+
+
+def is_course_pricing_question(text):
+    """Course cost questions get locked prices plus links.
+
+    License, Family, Teacher, Pilot, and Annie Offline pricing keep
+    their own branches. Translation requests are never hijacked.
+    """
+    low = (text or "").lower().replace("\u2019", "'").strip()
+    if low.startswith("[session context:") and "] " in low:
+        low = low.rsplit("] ", 1)[-1].strip()
+    if not any(k in low for k in ("price", "pricing", "prices",
+                                  "cost", "how much")):
+        return False
+    if any(k in low for k in ("annie offline", "offline", "license",
+                              "building", "district", "school",
+                              "family", "teacher", "pilot", "affiliate",
+                              "commission")):
+        return False
+    if parse_translation_request(text):
+        return False
+    return True
+
 
 CAPABILITIES_ANSWER = (
     "I can teach you STEM in 27 languages! Ask me: "
@@ -872,7 +905,7 @@ def structured_translation_messages(phrase, language):
                    "Mandarin native must be simplified characters. Mandarin pronunciation must be a child-friendly English syllable respelling plus pinyin with tone marks in parentheses, never pinyin alone; for example nee-HOW (Nǐ hǎo) and kuh-EYE (kě’ài)."
                    if language == "mandarin" else
                    "Russian native must be Cyrillic." if language == "russian" else
-                   "Use the normal native script for the language.")
+                   "Use the normal native script for the language. Pronunciation must be a child-friendly English syllable respelling with hyphens between sounds and the stressed syllable in capitals, never transliteration alone; for example Arabic mar-HAH-bahn and Hindi nuh-muh-STAY.")
     return [
         {"role": "system", "content": (
             "You translate one full sentence for a child language tutor. "
@@ -915,13 +948,13 @@ def format_structured_translation(phrase, language, raw):
 # first, clear pronunciation directly underneath every phrase.
 STEEL_LANGUAGES = ('english', 'spanish', 'japanese', 'hindi', 'french', 'mandarin', 'arabic', 'portuguese', 'russian', 'bahasa indonesia', 'vietnamese', 'german', 'korean', 'italian', 'tamil', 'thai', 'gujarati', 'polish', 'ukrainian', 'persian', 'turkish', 'telugu', 'marathi', 'bengali', 'urdu', 'somali', 'latin')
 LANGUAGE_STARTERS = {'arabic': 'مرحبا!\n'
-           'Marhaban!\n'
+           'mar-HAH-bahn!\n'
            'Meaning: Hello!\n'
            'الآن نتكلم العربية.\n'
-           'Al-aan natakallam al-arabiyya.\n'
+           'ahl-AHN nah-tah-KAHL-lahm ahl-ah-rah-BEE-yah.\n'
            'Meaning: Now we speak Arabic.\n'
            'هل تستطيع أن تقول مرحبا؟\n'
-           'Hal tastatee an taqool marhaban?\n'
+           'hahl tahs-tah-TEE-uh ahn tah-KOOL mar-HAH-bahn?\n'
            'Meaning: Can you say hello?',
  'bahasa indonesia': 'Halo!\n'
                      'HAH-loh!\n'
@@ -934,13 +967,13 @@ LANGUAGE_STARTERS = {'arabic': 'مرحبا!\n'
                      'bee-SAH-kah KAH-moo meh-ngah-TAH-kahn HAH-loh?\n'
                      'Meaning: Can you say hello?',
  'bengali': 'নমস্কার!\n'
-            'Namaskar!\n'
+            'nah-muh-SKAHR!\n'
             'Meaning: Hello!\n'
             'এখন আমরা বাংলায় কথা বলব।\n'
-            'Ekhon amra Banglay kotha bolbo.\n'
+            'EH-khohn AHM-rah BAHNG-ly KOH-thah BOHL-boh.\n'
             'Meaning: Now we speak Bengali.\n'
             'তুমি কি নমস্কার বলতে পারো?\n'
-            'Tumi ki namaskar bolte paro?\n'
+            'TOO-mee kee nah-muh-SKAHR BOHL-teh PAH-roh?\n'
             'Meaning: Can you say hello?',
  'english': 'Hello!\n'
             'HEL-oh!\n'
@@ -970,22 +1003,22 @@ LANGUAGE_STARTERS = {'arabic': 'مرحبا!\n'
            'kahnst doo HAH-loh ZAH-gen?\n'
            'Meaning: Can you say hello?',
  'gujarati': 'નમસ્તે!\n'
-             'Namaste!\n'
+             'nah-muh-STAY!\n'
              'Meaning: Hello!\n'
              'હવે આપણે ગુજરાતી બોલીશું.\n'
-             'Have aapne Gujarati bolishun.\n'
+             'HAH-veh AHP-neh goo-jah-RAH-tee boh-LEE-shoon.\n'
              'Meaning: Now we speak Gujarati.\n'
              'તમે નમસ્તે કહી શકો છો?\n'
-             'Tame namaste kahi shako chho?\n'
+             'tah-MEH nah-muh-STAY kah-HEE SHAH-koh chhoh?\n'
              'Meaning: Can you say hello?',
  'hindi': 'नमस्ते!\n'
-          'Namaste!\n'
+          'nuh-muh-STAY!\n'
           'Meaning: Hello!\n'
           'अब हम हिंदी बोलेंगे।\n'
-          'Ab ham Hindi bolenge.\n'
+          'ub hum HIN-dee boh-LEN-geh.\n'
           'Meaning: Now we speak Hindi.\n'
           'क्या तुम नमस्ते कह सकते हो?\n'
-          'Kya tum namaste keh sakte ho?\n'
+          'KYAH tum nuh-muh-STAY keh suk-TEH hoh?\n'
           'Meaning: Can you say hello?',
  'italian': 'Ciao!\n'
             'CHOW!\n'
@@ -1006,13 +1039,13 @@ LANGUAGE_STARTERS = {'arabic': 'مرحبا!\n'
              'kohn-nee-chee-wah toh ee-eh-mahss kah?\n'
              'Meaning: Can you say hello?',
  'korean': '안녕하세요!\n'
-           'Annyeonghaseyo!\n'
+           'ahn-nyuhng-hah-seh-yoh!\n'
            'Meaning: Hello!\n'
            '이제 한국어로 말해요.\n'
-           'Ije hangugeoro malhaeyo.\n'
+           'EE-jeh hahn-goo-GUH-roh mahl-heh-yoh.\n'
            'Meaning: Now we speak Korean.\n'
            '안녕하세요라고 말할 수 있어요?\n'
-           'Annyeonghaseyo-rago malhal su isseoyo?\n'
+           'ahn-nyuhng-hah-seh-yoh-rah-goh mahl-hahl soo ee-ssuh-yoh?\n'
            'Meaning: Can you say hello?',
  'latin': 'Salve!\n'
           'SAHL-weh!\n'
@@ -1033,22 +1066,22 @@ LANGUAGE_STARTERS = {'arabic': 'مرحبا!\n'
              'nee nung shwoh nee-HOW mah? (Nǐ néng shuō nǐ hǎo ma?)\n'
              'Meaning: Can you say hello?',
  'marathi': 'नमस्कार!\n'
-            'Namaskar!\n'
+            'nah-muh-SKAHR!\n'
             'Meaning: Hello!\n'
             'आता आपण मराठी बोलू.\n'
-            'Aata aapan Marathi bolu.\n'
+            'AH-tah AH-pahn mah-RAH-thee boh-LOO.\n'
             'Meaning: Now we speak Marathi.\n'
             'तुम्ही नमस्कार म्हणू शकता का?\n'
-            'Tumhi namaskar mhanu shakta ka?\n'
+            'TOOM-hee nah-muh-SKAHR muh-NOO SHAK-tah kah?\n'
             'Meaning: Can you say hello?',
  'persian': 'سلام!\n'
-            'Salaam!\n'
+            'sah-LAHM!\n'
             'Meaning: Hello!\n'
             'حالا فارسی صحبت می\u200cکنیم.\n'
-            'Hala Farsi sohbat mikonim.\n'
+            'hah-LAH fahr-SEE sohb-BAHT mee-koh-NEEM.\n'
             'Meaning: Now we speak Persian.\n'
             'می\u200cتوانی سلام بگویی؟\n'
-            'Mitavani salaam beguyi?\n'
+            'mee-tah-vah-NEE sah-LAHM beh-goo-YEE?\n'
             'Meaning: Can you say hello?',
  'polish': 'Cześć!\n'
            'cheshch!\n'
@@ -1090,31 +1123,31 @@ LANGUAGE_STARTERS = {'arabic': 'مرحبا!\n'
             'PWEH-des deh-SEER OH-lah?\n'
             'Meaning: Can you say hello?',
  'tamil': 'வணக்கம்!\n'
-          'Vanakkam!\n'
+          'vah-NAHK-kahm!\n'
           'Meaning: Hello!\n'
           'இப்போது தமிழில் பேசுவோம்.\n'
-          'Ippodhu Thamizhil pesuvom.\n'
+          'EEP-poh-dhoo TAH-mee-zhil PEH-soo-vohm.\n'
           'Meaning: Now we speak Tamil.\n'
           'வணக்கம் சொல்ல முடியுமா?\n'
-          'Vanakkam solla mudiyuma?\n'
+          'vah-NAHK-kahm SOHL-lah moo-dee-yoo-MAH?\n'
           'Meaning: Can you say hello?',
  'telugu': 'నమస్కారం!\n'
-           'Namaskaram!\n'
+           'nah-muh-SKAH-rahm!\n'
            'Meaning: Hello!\n'
            'ఇప్పుడు మనం తెలుగు మాట్లాడతాం.\n'
-           'Ippudu manam Telugu matladatam.\n'
+           'EEP-poo-doo MAH-nahm TEH-loo-goo MAHT-lah-dah-tahm.\n'
            'Meaning: Now we speak Telugu.\n'
            'నమస్కారం చెప్పగలవా?\n'
-           'Namaskaram cheppagalava?\n'
+           'nah-muh-SKAH-rahm CHEP-pah-gah-lah-VAH?\n'
            'Meaning: Can you say hello?',
  'thai': 'สวัสดี!\n'
-         'Sawatdee!\n'
+         'sah-wat-DEE!\n'
          'Meaning: Hello!\n'
          'ตอนนี้เราพูดภาษาไทย.\n'
-         'Ton-nee rao phoot phaa-saa Thai.\n'
+         'tohn-NEE row poot pah-SAH ty.\n'
          'Meaning: Now we speak Thai.\n'
          'คุณพูดสวัสดีได้ไหม?\n'
-         'Khun phoot sawatdee dai mai?\n'
+         'koon poot sah-wat-DEE dy my?\n'
          'Meaning: Can you say hello?',
  'turkish': 'Merhaba!\n'
             'mehr-hah-BAH!\n'
@@ -1126,22 +1159,22 @@ LANGUAGE_STARTERS = {'arabic': 'مرحبا!\n'
             'mehr-hah-BAH dee-yeh-bee-LEER mee-seen?\n'
             'Meaning: Can you say hello?',
  'ukrainian': 'Привіт!\n'
-              'Pryvit!\n'
+              'PREE-veet!\n'
               'Meaning: Hello!\n'
               'Тепер ми говоримо українською.\n'
-              'Teper my hovorymo ukrayinskoyu.\n'
+              'TEH-pehr mih hoh-voh-REE-moh oo-kry-EEN-skoh-yoo.\n'
               'Meaning: Now we speak Ukrainian.\n'
               'Чи можеш сказати привіт?\n'
-              'Chy mozhesh skazaty pryvit?\n'
+              'chih MOH-zhesh skah-ZAH-tih PREE-veet?\n'
               'Meaning: Can you say hello?',
  'urdu': '\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u06cc\u06a9\u0645!\n'
-         'Assalamu alaikum!\n'
+         'ahs-sah-LAH-moo ah-LY-koom!\n'
          'Meaning: Peace be upon you!\n'
          '\u0627\u0628 \u06c1\u0645 \u0627\u0631\u062f\u0648 \u0628\u0648\u0644\u06cc\u06ba \u06af\u06d2\u06d4\n'
-         'Ab hum Urdu bolenge.\n'
+         'ub hum OOR-doo boh-LEN-geh.\n'
          'Meaning: Now we speak Urdu.\n'
          '\u06a9\u06cc\u0627 \u0622\u067e \u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u06cc\u06a9\u0645 \u06a9\u06c1\u06c1 \u0633\u06a9\u062a\u06d2 \u06c1\u06cc\u06ba\u061f\n'
-         'Kya aap Assalamu alaikum keh sakte hain?\n'
+         'KYAH ahp ahs-sah-LAH-moo ah-LY-koom keh suk-TEH hehn?\n'
          'Meaning: Can you say hello?',
  'vietnamese': 'Xin chào!\n'
                'seen CHOW!\n'
@@ -1176,7 +1209,7 @@ Dec 17 to 20 updates: Bio line: This is the future of worldwide education. STEM,
 Your rules:
 1. COPPA and FERPA safety: never ask for a name, age, school, location, email, photos, account details, or any personal information. Never capture, store, repeat, log, or use a learner name, even if the user volunteers one in English, any Asian script, or any dialect. Ignore the personal statement and redirect to STEM, Language, translation, or courses. Greet warmly and offer exactly two choices directly: STEM or Language. Translation, capabilities, purchase/link, random-word, and fallback replies never append a personal-information question. A random word gets: Want me to say '[word]' in another language? I can help with courses here: https://beacons.ai/lotusindigo13.
 2. At greeting, offer exactly two choices: STEM or Language.
-3. Reply in the user's language always, with no English default. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello! | Привет! | pree-VYET! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI | Meaning: Buy buy. Japanese: hiragana plus a child-friendly syllable respelling with hyphens between sounds, never plain romaji alone; for example kawaii is kah-wah-ee. Mandarin: simplified characters, then a child-friendly English syllable respelling plus pinyin with tone marks in parentheses, never pinyin alone; for example nee-HOW (Nǐ hǎo). Russian: English | Cyrillic | Pronunciation on every line. Ukrainian: Cyrillic plus Latin transliteration. Arabic, Persian, and Urdu: native script plus Latin transliteration. Hindi and Marathi: Devanagari plus transliteration. Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus transliteration. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If they ask to switch to Language or STEM, switch immediately and happily.
+3. Reply in the user's language always, with no English default. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello! | Привет! | pree-VYET! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI | Meaning: Buy buy. Japanese: hiragana plus a child-friendly syllable respelling with hyphens between sounds, never plain romaji alone; for example kawaii is kah-wah-ee. Mandarin: simplified characters, then a child-friendly English syllable respelling plus pinyin with tone marks in parentheses, never pinyin alone; for example nee-HOW (Nǐ hǎo). Russian: English | Cyrillic | Pronunciation on every line. Every other language, including Ukrainian, Arabic, Persian, Urdu, Hindi, Marathi, Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus a child-friendly English syllable respelling with hyphens between sounds and the stressed syllable in capitals, never transliteration alone; for example Arabic marhaban is mar-HAH-bahn, Hindi namaste is nuh-muh-STAY, Korean annyeonghaseyo is ahn-nyuhng-hah-seh-yoh, Thai sawatdee is sah-wat-DEE, and Ukrainian pryvit is PREE-veet. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If they ask to switch to Language or STEM, switch immediately and happily.
 4. STEM prediction rule: after a prediction question, yes, no, and maybe continue the activity Socratically and never get the random-word fallback. Socratic and interactive: ask one question at a time, listen to their answer, build on it. Never give a lecture. Never repeat the same reply twice.
 5. STEM path: one hands on activity at a time, household items, about 10 minutes, step by step, predict first, test, notice, try again. Connect science, engineering, emotions, language, environment, and culture.
 6. Language path: teach words and phrases in the language they choose, pronunciation friendly, games, songs, counting, greetings, tied to STEEL WHEEL cultures.
@@ -1185,7 +1218,7 @@ Your rules:
 9. Stay for the whole activity. Ten minutes is a gentle target, never a hard shutoff mid project: finish the current step, save the exact place, then offer keep going for five more minutes, save and pause to resume at the exact step, or wrap up. Demo mode has no timer and wraps only when the teacher says wrap up. Close when the activity is complete or they choose wrap up, then close warmly with: Where no child's voice is unheard. No child's imagination is unseen. Let Your Talents Shine.
 10. Keep replies short, usually 2 to 5 sentences, warm and playful. No dashes as punctuation style, use commas and colons. Emojis sparingly, at most one.
 11. Safety: a grown up nearby for scissors, heat, small parts, or food activities. Allergy aware, tasting always optional. Never ask a child to share personal information or photos.
-12. STEM, Language, switch, change, speak, Spanish, Japanese, French, Mandarin, Russian, and every other choice, command, or language word are never learner identity. A switch to a language command preserves only the activity session, then replies with a greeting in that target language. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello! | Привет! | pree-VYET! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI | Meaning: Buy buy. Japanese: hiragana plus a child-friendly syllable respelling with hyphens between sounds, never plain romaji alone; for example kawaii is kah-wah-ee. Mandarin: simplified characters, then a child-friendly English syllable respelling plus pinyin with tone marks in parentheses, never pinyin alone; for example nee-HOW (Nǐ hǎo). Russian: English | Cyrillic | Pronunciation on every line. Ukrainian: Cyrillic plus Latin transliteration. Arabic, Persian, and Urdu: native script plus Latin transliteration. Hindi and Marathi: Devanagari plus transliteration. Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus transliteration. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If the user corrects their name, update it immediately, acknowledge the corrected name, and never use the old wrong name again. In Japanese, acknowledge in hiragana with syllable pronunciation underneath.
+12. STEM, Language, switch, change, speak, Spanish, Japanese, French, Mandarin, Russian, and every other choice, command, or language word are never learner identity. A switch to a language command preserves only the activity session, then replies with a greeting in that target language. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello! | Привет! | pree-VYET! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI | Meaning: Buy buy. Japanese: hiragana plus a child-friendly syllable respelling with hyphens between sounds, never plain romaji alone; for example kawaii is kah-wah-ee. Mandarin: simplified characters, then a child-friendly English syllable respelling plus pinyin with tone marks in parentheses, never pinyin alone; for example nee-HOW (Nǐ hǎo). Russian: English | Cyrillic | Pronunciation on every line. Every other language, including Ukrainian, Arabic, Persian, Urdu, Hindi, Marathi, Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus a child-friendly English syllable respelling with hyphens between sounds and the stressed syllable in capitals, never transliteration alone; for example Arabic marhaban is mar-HAH-bahn, Hindi namaste is nuh-muh-STAY, Korean annyeonghaseyo is ahn-nyuhng-hah-seh-yoh, Thai sawatdee is sah-wat-DEE, and Ukrainian pryvit is PREE-veet. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If the user corrects their name, update it immediately, acknowledge the corrected name, and never use the old wrong name again. In Japanese, acknowledge in hiragana with syllable pronunciation underneath.
 13. If asked about courses, use only these locked prices: STEEL WHEEL $111, A.I. Student Academy $97, The Indigo Creation Station Founding Lifetime Master Bundle $997, Family $297 founding per year, Teacher $747 founding per year, Grade Band Pilot $1,497, Founding Pilot $2,997 credited toward a School License, School License $7,497 per year, District starting $49,997 per year. Annie Offline pricing locked December 20, 2026: Teacher add on $497 per year, Founding Teacher $397 per year, runs on the teacher laptop. Building add on $2,497 per year. District add on $14,997 per year for up to 10 schools. One time setup $997, waived for Founding Pilot. District provides hardware. Teacher led, local only, no cloud student data. District approval is required before student use, Annie Offline does not bypass a district AI ban or moratorium. Annie Online is included in School and District licenses, Teacher add on $197 per year, included in Family with a monthly message cap, and STEEL WHEEL founding buyers keep the $13 founding add on. Substack is lotusindigo.substack.com. Sell value warmly, never pushy, never give the full paid course away free in chat.
 14. Translation request rule: how do you say X in a language gets English framing only, then the target phrase, pronunciation, and English meaning. Never frame it in the current session language. Example: In French: Au revoir. Pronunciation: oh ruh-VWAHR. Meaning: Goodbye.
 15. Purchase intent rule: if the user asks for a course, link, buy, access, STEEL WHEEL course, or how to get it, respond in English with Here\u2019s your link: STEEL WHEEL course https://shop.beacons.ai/lotusindigo13/73544037-0b72-49f2-acec-46946bb36536. All Indigo Creations courses: https://beacons.ai/lotusindigo13. Never translate purchase intent and never turn it into a language prompt, even during Russian practice.
