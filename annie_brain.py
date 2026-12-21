@@ -279,6 +279,7 @@ TRANSLATION_PHRASES = {
     ("goodbye", "russian"): "Goodbye | \u0414\u043e \u0441\u0432\u0438\u0434\u0430\u043d\u0438\u044f | da svee-DAH-nee-ya",
     ("hello", "russian"): "Hello | \u041f\u0440\u0438\u0432\u0435\u0442 | pree-VYET",
     ("thank you", "russian"): "Thank you | \u0421\u043f\u0430\u0441\u0438\u0431\u043e | spa-SEE-ba",
+    ("cute", "russian"): "CUTE | \u043c\u0438\u043b\u044b\u0439 | MEE-lee",
     ("buy buy", "russian"): "BUY BUY | \u041f\u041e\u041a\u0423\u041f\u0410\u0419 \u041f\u041e\u041a\u0423\u041f\u0410\u0419 | pa-koo-PAI pa-koo-PAI",
     ("we build together", "japanese"): "In Japanese: \u308f\u305f\u3057\u305f\u3061\u306f\u3044\u3063\u3057\u3087\u306b\u3064\u304f\u308a\u307e\u3059\u3002\nPronunciation: wah-tah-shee-tah-chee wah ees-shoh nee tsoo-koo-ree-mahss.\nMeaning: We build together.",
     ("we build together", "spanish"): "In Spanish: Construimos juntos.\nPronunciation: kohn-stroo-EE-mohs HOON-tohs.\nMeaning: We build together.",
@@ -338,6 +339,35 @@ def parse_translation_request(text):
         phrase = _clean_sentence(phrase)
         phrase = re.sub(r"^(?:the\s+)?word\s+for\s+", "", phrase, flags=re.I)
         phrase = re.sub(r"^(?:please\s+)", "", phrase, flags=re.I)
+        language = _TRANSLATION_ALIASES.get(
+            language_raw.lower(), language_raw.lower())
+        if phrase and phrase.lower() not in STEEL_LANGUAGES and phrase.lower() not in ("it", "that", "this"):
+            return phrase, language
+    # Language-for-phrase variants, no trigger word needed:
+    # "russian for cute", "what is the russian word for cute",
+    # "cute in russian", "in russian, cute". Purchase wording is
+    # never hijacked into a translation.
+    variant_patterns = (
+        (rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?(?:what(?:'s|\s+is)\s+)?(?:the\s+)?({langs})(?:\s+word)?\s+for\s+(.+?)(?:\s+with\s+pronunciation)?(?:\s+please)?[.!?]*$", True),
+        (rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?in\s+({langs})\s*[:,]\s*(.+?)(?:\s+please)?[.!?]*$", True),
+        (rf"^(.+?)\s+in\s+({langs})(?:\s+with\s+pronunciation)?(?:\s+please)?[.!?]*$", False),
+    )
+    for pattern, lang_first in variant_patterns:
+        match = re.match(pattern, raw, flags=re.I)
+        if not match:
+            continue
+        if lang_first:
+            language_raw, phrase = match.group(1), match.group(2)
+        else:
+            phrase, language_raw = match.group(1), match.group(2)
+        phrase = _clean_sentence(phrase)
+        phrase = re.sub(r"^(?:the\s+)?word\s+for\s+", "", phrase, flags=re.I)
+        if re.match(r"^(?:what|how|why|when|where|who|can|could|would|do|does|is|are)\b",
+                    phrase, flags=re.I):
+            continue
+        if re.search(r"\b(?:course|link|buy|access|steel wheel|sign up|enroll|register|join)\b",
+                     phrase, flags=re.I):
+            continue
         language = _TRANSLATION_ALIASES.get(
             language_raw.lower(), language_raw.lower())
         if phrase and phrase.lower() not in STEEL_LANGUAGES and phrase.lower() not in ("it", "that", "this"):

@@ -541,7 +541,7 @@ def encode_session_state(sess):
     # COPPA/FERPA: only activity state rides the token. No learner
     # identity or personal information exists in session state.
     raw = json.dumps({k: sess.get(k) for k in
-                      ("stage", "path", "language", "topic",
+                      ("stage", "path", "language", "topic", "stem_topic",
                        "started", "warned", "pending_translation")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
@@ -569,6 +569,9 @@ def decode_session_state(token):
             "path": data.get("path"),
             "language": data.get("language"),
             "topic": data.get("topic"),
+            "stem_topic": (data.get("stem_topic")
+                           if isinstance(data.get("stem_topic"), str)
+                           and len(data.get("stem_topic")) <= 64 else None),
             "started": data.get("started"),
             "warned": bool(data.get("warned")),
             "pending_translation": data.get("pending_translation"),
@@ -647,6 +650,8 @@ def parse_language_switch(message):
         rf"^(?:please\s+)?(?:speak|talk|say it|use)\s+(?:in\s+)?({langs})(?:\s+please)?$",
         rf"^(?:let'?s|lets)\s+(?:speak|talk|use)\s+(?:in\s+)?({langs})(?:\s+please)?$",
         rf"^(?:in\s+)?({langs})\s+please$",
+        rf"^(?:please\s+)?(?:can\s+you\s+)?teach\s+(?:me|us)\s+(?:in\s+)?({langs})(?:\s+please)?$",
+        rf"^(?:i\s+want\s+to\s+learn|let'?s\s+learn|learn)\s+(?:in\s+)?({langs})(?:\s+please)?$",
     )
     for pattern in patterns:
         match = re.match(pattern, low)
@@ -673,6 +678,50 @@ def _language_label(lang_key):
     labels = {"chinese": "Mandarin", "indonesian": "Bahasa Indonesia",
               "bahasa indonesia": "Bahasa Indonesia", "farsi": "Persian"}
     return labels.get(lang_key, lang_key.title())
+
+
+def stem_return_prompt(sess):
+    """Current activity prompt for a translation interrupt during
+    STEM: answer the word, then return to the exact bridge step
+    with path, topic, and timer preserved."""
+    topic = sess.get("topic") or ""
+    prompts = {
+        "paper_bridge_predict": (
+            "Predict first: will it hold a coin? "
+            "Answer yes, no, or maybe."),
+        "paper_bridge": (
+            "Predict first: will it hold a coin? "
+            "Answer yes, no, or maybe."),
+        "paper_bridge_test": (
+            "Test it gently: place the coin in the middle of the "
+            "paper bridge. What did you notice when the coin landed?"),
+        "paper_bridge_retest": (
+            "Fold both long edges up like a tray, test the coin "
+            "again, and tell me: did it hold longer this time?"),
+        "paper_bridge_reflect": (
+            "What small change made the biggest difference, and how "
+            "did your feelings change when it worked?"),
+        "paper_airplane": (
+            "Predict: far or loopy? Throw gently and tell me what "
+            "you noticed."),
+        "paper_airplane_test": (
+            "Did it fly far, loop, or dive? What did you notice first?"),
+        "tower": (
+            "Predict how tall before it wobbles. Test it, count the "
+            "layers, and tell me your number."),
+        "tower_test": (
+            "Build one layer at a time, count as you go, and tell "
+            "me your number when it first wobbles."),
+    }
+    if topic in prompts:
+        return prompts[topic]
+    return PATH_REPLIES["STEM"]
+
+
+def with_stem_return(sess, reply):
+    if sess.get("path") == "STEM" and sess.get("stage") == "active":
+        return reply + "\nBack to our bridge: " + stem_return_prompt(sess)
+    return reply
 
 
 def deterministic_continuation(sess, message):
@@ -915,6 +964,7 @@ class AnnieService:
                         "path": restored.get("path"),
                         "language": restored.get("language"),
                         "topic": restored.get("topic"),
+                        "stem_topic": restored.get("stem_topic"),
                         "started": restored.get("started"),
                         "warned": bool(restored.get("warned")),
                         "pending_translation": (restored.get("pending_translation") if isinstance(restored.get("pending_translation"), str) and len(restored.get("pending_translation")) <= 500 else None),
@@ -925,6 +975,7 @@ class AnnieService:
             if sess is None:
                 sess = {"stage": "awaiting_path", "path": None,
                         "language": None, "topic": None,
+                        "stem_topic": None,
                         "started": None, "last": now, "warned": False,
                         "pending_translation": None}
             sess["last"] = now
@@ -974,7 +1025,26 @@ class AnnieService:
         if (is_direct_script_input(message)
                 and not is_personal_name_statement(message)):
             # Bare script is translation input, never learner identity.
-            return 200, payload(self.brain.direct_script_reply(message))
+            return 200, payload(with_stem_return(
+                sess, self.brain.direct_script_reply(message)))
+
+        if re.match(r"^(?:back|return|go\s+back)\s+to\s+(?:the\s+)?"
+                    r"(?:bridge|stem|building)(?:\s+please)?$",
+                    message.strip().lower().strip(" .,!?")):
+            # Restore the saved bridge step after a language detour.
+            saved_topic = sess.get("stem_topic") or sess.get("topic")
+            if saved_topic or sess.get("path") == "STEM":
+                sess["stage"] = "active"
+                sess["path"] = "STEM"
+                sess["language"] = None
+                sess["topic"] = saved_topic
+                if not sess.get("started"):
+                    sess["started"] = now
+                return 200, payload(
+                    "Back to our bridge: " + stem_return_prompt(sess))
+            return 200, payload(
+                "No bridge is saved yet. What shall we build today, "
+                "STEM or Language?", buttons=["STEM", "Language"])
 
         pending_phrase = sess.get("pending_translation")
         language_answer = parse_language_answer(message)
@@ -984,6 +1054,10 @@ class AnnieService:
             sess["pending_translation"] = None
             translated = self.brain.translate_sentence(
                 pending_phrase, language_answer)
+            if sess.get("path") == "STEM" and sess.get("stage") == "active":
+                # Translation interrupt: answer, return to the
+                # bridge step, never switch path or topic.
+                return 200, payload(with_stem_return(sess, translated))
             sess["stage"] = "active"
             sess["path"] = "Language"
             sess["language"] = _language_label(language_answer)
@@ -1002,8 +1076,9 @@ class AnnieService:
                 return 200, payload(self.brain.translate_sentence(
                     bare_phrase, active_language))
             sess["pending_translation"] = bare_phrase
-            return 200, payload(
-                f'Which language should I say "{bare_phrase}" in?')
+            return 200, payload(with_stem_return(
+                sess,
+                f'Which language should I say "{bare_phrase}" in?'))
 
         parsed_translation = parse_translation_request(message)
         translated = (self.brain.translate_sentence(*parsed_translation)
@@ -1014,7 +1089,7 @@ class AnnieService:
             # Never append a name or personal-information prompt.
             if sess["stage"] == "awaiting_path":
                 return 200, payload(translated, buttons=["STEM", "Language"])
-            return 200, payload(translated)
+            return 200, payload(with_stem_return(sess, translated))
 
         if is_steel_single_word(message):
             # Single word steel or wheel: locked STEEL WHEEL info plus link.
@@ -1037,14 +1112,24 @@ class AnnieService:
             # Preserve only activity state and timer. From
             # awaiting_path this starts Language; active STEM or
             # another language switches deterministically.
+            saved_bridge = (sess.get("topic")
+                            if sess.get("path") == "STEM" else None)
+            if saved_bridge:
+                sess["stem_topic"] = saved_bridge
             sess["stage"] = "active"
             sess["path"] = "Language"
             sess["language"] = label
             sess["topic"] = f"{switch_lang}_practice"
             if not sess.get("started"):
                 sess["started"] = now
-            return 200, payload(
-                LANGUAGE_STARTERS[switch_lang])
+            starter = LANGUAGE_STARTERS[switch_lang]
+            if saved_bridge and re.match(
+                    r"(?:please\s+)?(?:can\s+you\s+)?teach\s+(?:me|us)\b"
+                    r"|(?:i\s+want\s+to\s+learn|let'?s\s+learn|learn)\b",
+                    message.strip().lower()):
+                starter += ("\nYour bridge is saved. Say 'back to "
+                            "bridge' anytime to return to it.")
+            return 200, payload(starter)
 
         if is_personal_name_statement(message):
             # Discard the statement entirely. No value is extracted,
@@ -1182,10 +1267,15 @@ class AnnieService:
             # A bare language name starts or switches language from
             # any path, including Spanish right after STEM.
             lang = language_answer
+            saved_bridge = (sess.get("topic")
+                            if sess.get("path") == "STEM" else None)
+            if saved_bridge:
+                sess["stem_topic"] = saved_bridge
             sess["path"] = "Language"
             sess["language"] = _language_label(lang)
             sess["topic"] = f"{lang}_practice"
-            reply = {"text": LANGUAGE_STARTERS[lang], "quick_replies": []}
+            reply = {"text": LANGUAGE_STARTERS[lang],
+                     "quick_replies": []}
         elif continuation:
             # Known follow up: deterministic steps, zero LLM spend, so
             # Groq empty or error replies cannot strand the session.
