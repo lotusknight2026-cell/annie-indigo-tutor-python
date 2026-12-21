@@ -589,7 +589,146 @@ mountMute();if(window.speechSynthesis)speechSynthesis.getVoices();
         input.value = "";
         input.placeholder = "Choose STEM or Language, or type a message";
         status.textContent = codeInput.value.trim() ? "Access code ready." : "Demo ready.";
-        showButtons(["STEM", "Language"]);
+  
+/* Kira virtual pet + cultural dress-up. Offline, cosmetic badges in localStorage only. */
+const KIRA_OUTFITS = [{"language_key": "spanish", "city": "Mexico City", "place": "Mexico", "outfit": "a Talavera tile bandana", "color1": "#1565c0", "color2": "#ff8f00", "pattern": "tiles", "accessory": "bandana", "badge": "Mexico City Explorer"}, {"language_key": "japanese", "city": "Tokyo", "place": "Japan", "outfit": "a kimono sash with cherry blossoms", "color1": "#c62828", "color2": "#f8bbd0", "pattern": "flowers", "accessory": "sash", "badge": "Tokyo Explorer"}, {"language_key": "hindi", "city": "Delhi", "place": "India", "outfit": "a kurta vest with gold trim", "color1": "#7b1fa2", "color2": "#ffd54f", "pattern": "dots", "accessory": "vest", "badge": "Delhi Explorer"}, {"language_key": "french", "city": "Paris", "place": "France", "outfit": "a beret and a striped scarf", "color1": "#3949ab", "color2": "#ffffff", "pattern": "stripes", "accessory": "beret", "badge": "Paris Explorer"}, {"language_key": "mandarin", "city": "Beijing", "place": "China", "outfit": "a lantern red vest with gold trim", "color1": "#b71c1c", "color2": "#ffd54f", "pattern": "diamonds", "accessory": "vest", "badge": "Beijing Explorer"}, {"language_key": "arabic", "city": "Cairo", "place": "Egypt", "outfit": "a geometric tile bandana", "color1": "#00897b", "color2": "#ffe082", "pattern": "tiles", "accessory": "bandana", "badge": "Cairo Explorer"}, {"language_key": "portuguese", "city": "Sao Paulo", "place": "Brazil", "outfit": "a carnival feather collar", "color1": "#0277bd", "color2": "#26c6da", "pattern": "waves", "accessory": "collar", "badge": "Sao Paulo Explorer"}, {"language_key": "russian", "city": "Moscow", "place": "Russia", "outfit": "a warm winter scarf with folk flowers", "color1": "#78909c", "color2": "#ef5350", "pattern": "flowers", "accessory": "scarf", "badge": "Moscow Explorer"}, {"language_key": "bahasa-indonesia", "city": "Jakarta", "place": "Indonesia", "outfit": "a batik wave bandana", "color1": "#00695c", "color2": "#a1887f", "pattern": "waves", "accessory": "bandana", "badge": "Jakarta Explorer"}, {"language_key": "vietnamese", "city": "Hanoi", "place": "Vietnam", "outfit": "a lotus pink sash", "color1": "#2e7d32", "color2": "#f48fb1", "pattern": "flowers", "accessory": "sash", "badge": "Hanoi Explorer"}, {"language_key": "german", "city": "Berlin", "place": "Germany", "outfit": "a castle green scarf", "color1": "#1b5e20", "color2": "#c5e1a5", "pattern": "checks", "accessory": "scarf", "badge": "Berlin Explorer"}, {"language_key": "korean", "city": "Seoul", "place": "South Korea", "outfit": "a hanbok inspired ribbon sash", "color1": "#ad1457", "color2": "#80cbc4", "pattern": "stripes", "accessory": "sash", "badge": "Seoul Explorer"}, {"language_key": "italian", "city": "Rome", "place": "Italy", "outfit": "a coral scarf with a laurel pin", "color1": "#e64a19", "color2": "#aed581", "pattern": "dots", "accessory": "scarf", "badge": "Rome Explorer"}, {"language_key": "tamil", "city": "Chennai", "place": "India", "outfit": "a kolam dot bandana", "color1": "#880e4f", "color2": "#ffffff", "pattern": "dots", "accessory": "bandana", "badge": "Chennai Explorer"}, {"language_key": "thai", "city": "Bangkok", "place": "Thailand", "outfit": "a golden temple sash", "color1": "#2e7d32", "color2": "#ffd54f", "pattern": "diamonds", "accessory": "sash", "badge": "Bangkok Explorer"}, {"language_key": "gujarati", "city": "Ahmedabad", "place": "India", "outfit": "a kite diamond bandana", "color1": "#ef6c00", "color2": "#fff59d", "pattern": "diamonds", "accessory": "bandana", "badge": "Ahmedabad Explorer"}, {"language_key": "polish", "city": "Warsaw", "place": "Poland", "outfit": "a folk flower vest", "color1": "#c62828", "color2": "#ffffff", "pattern": "flowers", "accessory": "vest", "badge": "Warsaw Explorer"}, {"language_key": "ukrainian", "city": "Kyiv", "place": "Ukraine", "outfit": "an embroidered folk vest", "color1": "#1565c0", "color2": "#ef5350", "pattern": "checks", "accessory": "vest", "badge": "Kyiv Explorer"}, {"language_key": "persian", "city": "Tehran", "place": "Iran", "outfit": "a garden teal vest with paisley", "color1": "#006064", "color2": "#ba68c8", "pattern": "waves", "accessory": "vest", "badge": "Tehran Explorer"}, {"language_key": "turkish", "city": "Istanbul", "place": "Turkey", "outfit": "a turquoise tile vest", "color1": "#00838f", "color2": "#80deea", "pattern": "tiles", "accessory": "vest", "badge": "Istanbul Explorer"}, {"language_key": "telugu", "city": "Hyderabad", "place": "India", "outfit": "a purple vest with gold arches", "color1": "#4527a0", "color2": "#ffd54f", "pattern": "diamonds", "accessory": "vest", "badge": "Hyderabad Explorer"}, {"language_key": "marathi", "city": "Pune", "place": "India", "outfit": "a Warli art bandana", "color1": "#e65100", "color2": "#ffffff", "pattern": "dots", "accessory": "bandana", "badge": "Pune Explorer"}, {"language_key": "bengali", "city": "Dhaka", "place": "Bangladesh", "outfit": "a river wave scarf", "color1": "#00695c", "color2": "#80cbc4", "pattern": "waves", "accessory": "scarf", "badge": "Dhaka Explorer"}, {"language_key": "urdu", "city": "Karachi", "place": "Pakistan", "outfit": "a green vest with gold arches", "color1": "#1b5e20", "color2": "#ffd54f", "pattern": "tiles", "accessory": "vest", "badge": "Karachi Explorer"}, {"language_key": "english", "city": "Chicago", "place": "the United States", "outfit": "a skyline raincoat", "color1": "#0d47a1", "color2": "#90caf9", "pattern": "stripes", "accessory": "raincoat", "badge": "Chicago Explorer"}, {"language_key": "somali", "city": "Mogadishu", "place": "Somalia", "outfit": "a woven colorful shawl bandana", "color1": "#0097a7", "color2": "#ff8f00", "pattern": "stripes", "accessory": "bandana", "badge": "Mogadishu Explorer"}, {"language_key": "latin", "city": "Vatican City", "place": "ancient Rome", "outfit": "a laurel wreath and marble sash", "color1": "#311b92", "color2": "#a5d6a7", "pattern": "dots", "accessory": "wreath", "badge": "Vatican City Explorer"}];
+let kiraKey='english', kiraCelebrateAt=0;
+function kiraOutfit(k){return KIRA_OUTFITS.find(o=>o.language_key===k)||KIRA_OUTFITS[24]}
+function kiraSVG(o){const pid='kp-'+o.language_key;
+ const pats={stripes:'<rect width="8" height="8" fill="'+o.color1+'"/><rect width="4" height="8" fill="'+o.color2+'"/>',
+ dots:'<rect width="10" height="10" fill="'+o.color1+'"/><circle cx="3" cy="3" r="1.8" fill="'+o.color2+'"/><circle cx="8" cy="8" r="1.8" fill="'+o.color2+'"/>',
+ diamonds:'<rect width="12" height="12" fill="'+o.color1+'"/><path d="M6 1 11 6 6 11 1 6Z" fill="'+o.color2+'"/>',
+ tiles:'<rect width="12" height="12" fill="'+o.color2+'"/><rect x="1" y="1" width="10" height="10" fill="none" stroke="'+o.color1+'" stroke-width="2"/><circle cx="6" cy="6" r="2" fill="'+o.color1+'"/>',
+ waves:'<rect width="14" height="10" fill="'+o.color1+'"/><path d="M0 5 Q3 1 7 5 T14 5" fill="none" stroke="'+o.color2+'" stroke-width="2"/>',
+ flowers:'<rect width="12" height="12" fill="'+o.color1+'"/><circle cx="6" cy="6" r="2" fill="'+o.color2+'"/><circle cx="6" cy="2.5" r="1.6" fill="'+o.color2+'"/><circle cx="6" cy="9.5" r="1.6" fill="'+o.color2+'"/><circle cx="2.5" cy="6" r="1.6" fill="'+o.color2+'"/><circle cx="9.5" cy="6" r="1.6" fill="'+o.color2+'"/>',
+ checks:'<rect width="10" height="10" fill="'+o.color1+'"/><rect width="5" height="5" fill="'+o.color2+'"/><rect x="5" y="5" width="5" height="5" fill="'+o.color2+'"/>'};
+ const acc={bandana:'<path d="M22 30 Q50 8 78 30 L72 40 Q50 26 28 40Z" fill="'+o.color1+'"/><circle cx="72" cy="38" r="5" fill="'+o.color2+'"/>',
+ beret:'<ellipse cx="50" cy="24" rx="24" ry="9" fill="'+o.color1+'"/><rect x="47" y="12" width="6" height="7" rx="3" fill="'+o.color1+'"/><path d="M30 78 Q50 88 70 78 L70 90 Q50 99 30 90Z" fill="'+o.color2+'"/>',
+ sash:'<path d="M28 74 L72 96 L66 108 L24 86Z" fill="'+o.color2+'"/><circle cx="68" cy="96" r="6" fill="'+o.color1+'"/>',
+ vest:'<path d="M30 72 Q50 82 70 72 L74 104 Q50 112 26 104Z" fill="'+o.color1+'"/><path d="M50 78 L50 106" stroke="'+o.color2+'" stroke-width="4"/>',
+ scarf:'<path d="M28 70 Q50 82 72 70 L72 82 Q50 94 28 82Z" fill="'+o.color1+'"/><rect x="60" y="80" width="11" height="24" rx="5" fill="'+o.color2+'"/>',
+ collar:'<path d="M24 72 Q50 92 76 72 L70 88 Q50 102 30 88Z" fill="'+o.color2+'"/><path d="M30 76 L22 62 M50 84 L50 66 M70 76 L78 62" stroke="'+o.color1+'" stroke-width="6" stroke-linecap="round"/>',
+ raincoat:'<path d="M28 70 Q50 80 72 70 L76 106 Q50 114 24 106Z" fill="'+o.color1+'"/><path d="M50 76 L50 108" stroke="'+o.color2+'" stroke-width="4"/><circle cx="50" cy="88" r="3" fill="'+o.color2+'"/>',
+ wreath:'<path d="M26 34 Q50 12 74 34" fill="none" stroke="#558b2f" stroke-width="6" stroke-linecap="round"/><path d="M28 74 L72 96 L66 108 L24 86Z" fill="'+o.color2+'"/>'};
+ return '<svg viewBox="0 0 100 118" aria-hidden="true"><defs><pattern id="'+pid+'" width="12" height="12" patternUnits="userSpaceOnUse">'+pats[o.pattern]+'</pattern></defs>'
+ +'<path class="kira-tail" d="M76 92 Q98 86 92 62 Q104 88 84 104Z" fill="#b0bec5"/>'
+ +'<path d="M28 34 L18 8 L42 22 M72 34 L82 8 L58 22" fill="#cfd8dc"/><path d="M30 30 L24 16 L38 24 M70 30 L76 16 L62 24" fill="#f8bbd0"/>'
+ +'<circle cx="50" cy="48" r="30" fill="#eceff1"/><ellipse cx="50" cy="92" rx="27" ry="24" fill="url(#'+pid+')"/>'
+ +acc[o.accessory]
+ +'<g class="kira-pupils"><circle cx="39" cy="46" r="4" fill="#1565c0"/><circle cx="61" cy="46" r="4" fill="#1565c0"/></g>'
+ +'<ellipse cx="50" cy="57" rx="7" ry="5" fill="#78909c"/><path class="kira-mouth" d="M43 65 Q50 70 57 65" stroke="#455a64" fill="none" stroke-width="3" stroke-linecap="round"/>'
+ +'<g class="kira-earpaws"><circle cx="20" cy="42" r="9" fill="#cfd8dc"/><circle cx="80" cy="42" r="9" fill="#cfd8dc"/></g>'
+ +'<rect x="68" y="88" width="20" height="16" rx="4" fill="#8d5a3b"/><text x="78" y="100" text-anchor="middle" fill="#ffd95e" font-size="11">★</text></svg>'}
+function kiraTone(f0,f1,delay,dur,type,vol){if(annieMuted)return;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+ const c=kiraTone.ctx||(kiraTone.ctx=new C());if(c.state==='suspended')c.resume();
+ const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+delay;o.type=type||'sine';
+ o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(40,f1),t+dur);
+ g.gain.setValueAtTime(vol||.07,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+ o.connect(g).connect(c.destination);o.start(t);o.stop(t+dur+.02)}catch(e){}}
+function kiraBark(){kiraTone(320,140,0,.16,'triangle',.12);kiraTone(360,160,.2,.16,'triangle',.1)}
+function kiraPurr(){[0,.15,.3].forEach(d=>kiraTone(95,72,d,.16,'sine',.09))}
+function kiraBadges(){try{return JSON.parse(localStorage.getItem('kira-badges-v1')||'[]')}catch(e){return[]}}
+function kiraSaveBadge(k){const b=kiraBadges();if(!b.includes(k)){b.push(k);
+ try{localStorage.setItem('kira-badges-v1',JSON.stringify(b))}catch(e){}return true}return false}
+function kiraClearBadges(){try{localStorage.removeItem('kira-badges-v1')}catch(e){}
+ const s=document.getElementById('kira-badge-shelf');if(s)s.textContent='Badges cleared. Cosmetic only, nothing was ever sent anywhere.';
+ const p=document.getElementById('kira-badge-popup');if(p)p.remove()}
+function kiraPaint(){const o=kiraOutfit(kiraKey);
+ document.querySelectorAll('.kira-pet-art').forEach(el=>{el.innerHTML=kiraSVG(o)});
+ const cap=document.getElementById('kira-pet-caption');if(cap)cap.textContent='Kira · '+o.city;
+ const pet=document.getElementById('kira-pet');if(pet)pet.setAttribute('aria-label','Pet Kira. She is wearing '+o.outfit+' from '+o.place+'.')}
+function kiraHearts(n){const pet=document.getElementById('kira-pet');if(!pet)return;
+ for(let i=0;i<(n||5);i++){const h=document.createElement('span');h.className='kira-heart';h.textContent=i%2?'★':'♥';
+  h.style.left=(18+Math.random()*55)+'%';h.style.animationDelay=(i*.09)+'s';pet.appendChild(h);
+  setTimeout(()=>h.remove(),1600)}}
+function kiraCelebrate(){const now=Date.now();if(now-kiraCelebrateAt<4000)return;kiraCelebrateAt=now;
+ const pet=document.getElementById('kira-pet');if(!pet)return;pet.classList.remove('kira-jump');void pet.offsetWidth;
+ pet.classList.add('kira-jump');kiraHearts(7);kiraBark()}
+function kiraBadgePopup(o){const old=document.getElementById('kira-badge-popup');if(old)old.remove();
+ const p=document.createElement('div');p.id='kira-badge-popup';p.setAttribute('role','dialog');
+ p.setAttribute('aria-label','Badge earned, '+o.badge);
+ p.innerHTML='<div class="kira-badge-art"></div><strong>Badge Earned!</strong><span></span>'
+  +'<small>Cosmetic only. Saved on this device only. Clear anytime in Teacher Mode.</small>'
+  +'<button type="button">Keep exploring</button>';
+ p.querySelector('.kira-badge-art').innerHTML=kiraSVG(o);
+ p.querySelector('span').textContent=o.badge+' · Kira is wearing '+o.outfit;
+ p.querySelector('button').onclick=()=>p.remove();document.body.appendChild(p);
+ setTimeout(()=>{if(p.parentNode)p.remove()},9000)}
+function kiraShelf(){const s=document.getElementById('kira-badge-shelf');if(!s)return;const b=kiraBadges();
+ s.textContent=b.length?('My badges on this device: '+b.map(k=>kiraOutfit(k).badge).join(', ')+'.')
+  :'No badges yet on this device. Finish a door adventure to earn one.'}
+function kiraAnnieLine(o){const line='Look! Kira is wearing clothes from '+o.place+' today! She has '+o.outfit+'.';
+ const kl=document.getElementById('kira-line');if(kl)kl.textContent='Kira: '+line;
+ const prev=suppressAutoSpeak;suppressAutoSpeak=true;
+ try{if(typeof addMessage==='function')addMessage(line,'annie');else if(typeof add==='function')add(line,'a')}catch(e){}
+ suppressAutoSpeak=prev;
+ let tries=0;const speakLater=()=>{if(annieMuted)return;
+  if(window.speechSynthesis&&speechSynthesis.speaking&&tries++<24){setTimeout(speakLater,900);return}
+  speakAnnie(line,'english')};setTimeout(speakLater,5200)}
+function kiraDress(key,announce){kiraKey=key;kiraPaint();
+ const pet=document.getElementById('kira-pet');
+ if(pet){pet.classList.remove('kira-run');void pet.offsetWidth;pet.classList.add('kira-run')}
+ if(announce)kiraAnnieLine(kiraOutfit(key))}
+(function mountKira(){
+ if(!document.head||!document.body||!document.createElement)return;
+ const style=document.createElement('style');style.textContent=
+ '#kira-pet{position:fixed;right:12px;bottom:12px;z-index:60;width:104px;min-height:0;padding:6px 6px 2px;border:3px solid #f2b705;border-radius:22px;background:#241b4dee;color:#fff;cursor:pointer;box-shadow:0 8px 22px #0007;font:inherit}'
+ +'#kira-pet svg{width:76px;height:90px;display:block;margin:auto}'
+ +'#kira-pet-caption{display:block;font-size:.68rem;font-weight:800;line-height:1.15;padding:2px}'
+ +'.kira-tail{transform-origin:78px 96px;animation:kira-tailwag .7s ease-in-out infinite alternate}'
+ +'@keyframes kira-tailwag{from{transform:rotate(-7deg)}to{transform:rotate(9deg)}}'
+ +'#kira-pet.kira-jump{animation:kira-jump .65s ease-in-out 2}'
+ +'@keyframes kira-jump{0%,100%{transform:translateY(0)}45%{transform:translateY(-26px) rotate(-3deg)}}'
+ +'#kira-pet.kira-run{animation:kira-run 1s ease-in-out}'
+ +'@keyframes kira-run{0%{transform:translateX(0)}35%{transform:translateX(-46px) translateY(-8px)}70%{transform:translateX(-18px)}100%{transform:translateX(0)}}'
+ +'.kira-earpaws{opacity:0;transition:opacity .25s}#kira-pet.kira-pout .kira-earpaws{opacity:1}'
+ +'#kira-pet.kira-pout .kira-mouth{d:path("M43 69 Q50 64 57 69")}'
+ +'.kira-heart{position:absolute;bottom:78px;color:#ff80ab;font-size:18px;pointer-events:none;animation:kira-float 1.5s ease-out forwards}'
+ +'@keyframes kira-float{to{transform:translateY(-56px) rotate(14deg);opacity:0}}'
+ +'#kira-icon-btn{min-height:44px}'
+ +'#kira-badge-popup{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:80;width:min(320px,90vw);background:#fff;color:#241b4d;border:4px solid #f2b705;border-radius:24px;padding:16px;text-align:center;box-shadow:0 18px 44px #0008;display:flex;flex-direction:column;gap:7px;align-items:center}'
+ +'#kira-badge-popup svg{width:110px;height:130px}#kira-badge-popup strong{font-size:1.35rem}'
+ +'#kira-badge-popup button{min-height:46px;border:0;border-radius:999px;padding:0 20px;background:#5b3df5;color:#fff;font:inherit;font-weight:900;cursor:pointer}'
+ +'@media(max-width:640px){#kira-pet{width:84px;right:8px;bottom:76px}#kira-pet svg{width:60px;height:71px}}'
+ +'@media(prefers-reduced-motion:reduce){.kira-tail,#kira-pet.kira-jump,#kira-pet.kira-run,.kira-heart{animation:none}}';
+ document.head.appendChild(style);
+ const pet=document.createElement('button');pet.type='button';pet.id='kira-pet';
+ pet.innerHTML='<span class="kira-pet-art"></span><span id="kira-pet-caption">Kira</span>';
+ pet.onclick=()=>{userInteracted=true;kiraHearts(6);kiraPurr();
+  pet.classList.remove('kira-jump');void pet.offsetWidth;pet.classList.add('kira-jump')};
+ document.body.appendChild(pet);
+ const header=document.querySelector('header');
+ if(header&&!document.getElementById('kira-icon-btn')){const b=document.createElement('button');
+  b.type='button';b.id='kira-icon-btn';b.textContent='🐺 Kira';
+  b.setAttribute('aria-label','Pet Kira');b.onclick=()=>pet.click();header.appendChild(b)}
+ const teacher=document.getElementById('teacher-panel');
+ if(teacher&&!document.getElementById('kira-badge-shelf')){
+  const shelf=document.createElement('p');shelf.id='kira-badge-shelf';teacher.appendChild(shelf);
+  const show=document.createElement('button');show.type='button';show.textContent='My badges';
+  show.onclick=kiraShelf;teacher.appendChild(show);
+  const clear=document.createElement('button');clear.type='button';clear.textContent='Clear badges';
+  clear.onclick=()=>{kiraClearBadges()};teacher.appendChild(clear);kiraShelf()}
+ kiraPaint();
+ document.addEventListener('mousemove',e=>{const dx=(e.clientX/innerWidth-.5)*5,dy=(e.clientY/innerHeight-.5)*4;
+  document.querySelectorAll('.kira-pupils').forEach(g=>g.setAttribute('transform','translate('+dx+' '+dy+')'))});
+ document.addEventListener('click',e=>{
+  const door=e.target.closest?e.target.closest('.door'):null;
+  if(door){const label=door.getAttribute('aria-label')||'';
+   const d=(typeof LOBBY_DOORS!=='undefined'?LOBBY_DOORS:[]).find(x=>label.startsWith(x.language+' door'));
+   if(d)setTimeout(()=>kiraDress(d.language_key,true),60)}
+  if(e.target.id==='mute-btn')setTimeout(()=>{pet.classList.toggle('kira-pout',!!annieMuted);
+   if(annieMuted)kiraHearts(2)},60)},true);
+ const logEl=document.getElementById('log');
+ if(logEl&&window.MutationObserver){new MutationObserver(muts=>{
+  muts.forEach(m=>m.addedNodes.forEach(n=>{const t=(n.textContent||'');
+   if(/you got it|correct|great job|well done|badge unlocked|stamp time/i.test(t))kiraCelebrate();
+   if(/badge unlocked|explorer badge|stamp time/i.test(t)){
+    const o=kiraOutfit(kiraKey);if(kiraSaveBadge(kiraKey))kiraBadgePopup(o);kiraShelf()}}))})
+  .observe(logEl,{childList:true})}
+ setInterval(()=>{if(userInteracted&&!annieMuted&&!document.hidden)kiraChirp()},50000);
+})();
+
+      showButtons(["STEM", "Language"]);
         addMessage("Hi, I am Annie Indigo, your STEEL WHEEL guide. What shall we build today, STEM or Language?", "annie");
         input.focus({preventScroll: true});
       });
