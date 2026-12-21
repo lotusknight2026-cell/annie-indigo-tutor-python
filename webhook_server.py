@@ -78,7 +78,10 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          is_try_another_door, DOOR_STORY_CITY,
                          TIMER_EIGHT_CHOICES, timer_language,
                          timer_next_country, timer_warn_text,
-                         timer_break_text, DOOR_MUSIC_COUNTRY)
+                         timer_break_text, DOOR_MUSIC_COUNTRY, SAFETY_QA_ANSWER,
+                         is_safety_question, kira_feed_answer,
+                         kira_feed_button, stem_activity_intro,
+                         stem_step_text, stem_choices)
 from counters import LANES, default_store, parse_access_codes
 import voice as voice_mod
 
@@ -1003,7 +1006,7 @@ window.annieStopMusic=stopMusic;
 /* Annie v1.0.8: original royalty-free instrument-style
    synthesis. Every door has its own timbre, rhythm, scale,
    and playing technique. No recordings, no generic piano. */
-function playMusic(){
+function playMusic(seconds){
  const label=document.getElementById('now-playing');
  const muted=window.annieIsMuted?window.annieIsMuted():
   (typeof annieMuted!=='undefined'&&annieMuted);
@@ -1030,7 +1033,7 @@ function playMusic(){
  delay.connect(fb);fb.connect(delay);delay.connect(wet);
  wet.connect(master);
  const scale=spec[2],profile=spec[3],tempo=spec[4];
- const step=30/tempo,steps=Math.floor(13.2/step),t0=ctx.currentTime+.06;
+ const step=30/tempo,steps=Math.floor((seconds||13.2)/step),t0=ctx.currentTime+.06;
  const noiseBuf=ctx.createBuffer(1,ctx.sampleRate*.25,ctx.sampleRate);
  const nd=noiseBuf.getChannelData(0);
  for(let i=0;i<nd.length;i++)nd[i]=(Math.random()*2-1)*(1-i/nd.length);
@@ -1118,8 +1121,11 @@ function playMusic(){
   const start=t0+i*step,freq=noteAt(i),beat=i%4===0,off=i%2===1;
   if(profile==='blues'){
    pluck(freq,start,.34,2400,.72,i%8===6?1.12:1);
-   if(off)tone(freq*1.5,start,step*.9,{vol:.13,cutoff:2600,
-    vibrato:5.5,harmonics:[[1,1,'square'],[2,.25,'sine']]});
+   if(off){[1,1.5,2].forEach(m=>tone(freq*m,start,step*1.15,
+    {vol:.16,cutoff:3100,filter:'bandpass',q:1.6,vibrato:6.2,
+     bend:i%8===3?.94:1.03,attack:.03,sustain:true,
+     harmonics:[[1,1,'square'],[2,.42,'sawtooth'],[3,.16,'sine']]}));
+    noise(start,step*.8,.05,'bandpass',1800,1.2)}
    if(beat)drum(start,'kick',.2);if(i%4===2)drum(start,'snap',.13);
    if(off)drum(start,'shaker',.035)}
   else if(profile==='mariachi'){
@@ -1208,9 +1214,10 @@ function playMusic(){
   'Now playing: '+spec[0]+' - '+spec[1]+
   ' (original royalty-free instrumental)';
  musicTimer=setTimeout(()=>{stopMusic();
-  if(label)label.textContent=''},14000);
+  if(label)label.textContent=''},((seconds||13.2)+.8)*1000);
 }
 
+ window.anniePlayMusic=playMusic;
  const musicBtn=document.getElementById('music-shuffle');
  if(musicBtn)musicBtn.onclick=playMusic;
  document.addEventListener('click',e=>{
@@ -1296,6 +1303,8 @@ function playMusic(){
    '#chat-toggle button[aria-pressed="true"]{background:#241b4d;color:#ffd95e}';
   document.head.appendChild(qaStyle);
   const QA=[
+   ['Is Annie safe to use?',
+    'Yes. Annie does not ask for a name or personal information, does not remember students between chats, and works offline. Badges and food stickers stay on this device only and can be cleared in Teacher Mode.'],
    ['Is Annie Indigo 100% offline?',
     'Yes! Annie Indigo works with no internet. All lessons, voices, music, and Kira are inside the app. Perfect for school, travel, or anywhere.'],
    ['Where can I find more courses and activities?',
@@ -1445,6 +1454,155 @@ function playMusic(){
    .observe(document.body,{childList:true,subtree:true})}
  window.annieBreakReward=show;
 })();
+
+/* Annie v1.0.9: Feed Kira, sticker book, stamp cutoff fix. */
+(function annieV109(){
+ if(!document.body||document.getElementById('annie-v109'))return;
+ const FOODS={
+ english:['the USA','Chicago deep dish pizza','🍕'],spanish:['Mexico','taco','🌮'],
+ japanese:['Japan','onigiri rice ball','🍙'],hindi:['India','samosa','🥟'],
+ french:['France','croissant','🥐'],mandarin:['China','rice bowl','🍚'],
+ arabic:['Egypt','falafel','🧆'],portuguese:['Brazil','pão de queijo cheese bread','🧀'],
+ russian:['Russia','blini pancakes','🥞'],'bahasa-indonesia':['Indonesia','satay skewers','🍢'],
+ vietnamese:['Vietnam','phở noodle soup','🍜'],german:['Germany','pretzel','🥨'],
+ korean:['Korea','bibimbap rice bowl','🍲'],italian:['Italy','pasta','🍝'],
+ tamil:['India','dosa','🫓'],thai:['Thailand','mango sticky rice','🥭'],
+ gujarati:['India','dhokla','🍰'],polish:['Poland','pierogi dumplings','🥟'],
+ ukrainian:['Ukraine','varenyky dumplings','🥟'],persian:['Iran','pomegranate','🍎'],
+ turkish:['Turkey','Turkish delight','🍬'],telugu:['India','biryani','🍛'],
+ marathi:['India','vada pav','🍔'],bengali:['Bangladesh','mishti doi sweet yogurt','🍮'],
+ urdu:['Pakistan','kebab','🍢'],somali:['Somalia','canjeero pancake','🥞'],
+ latin:['Italy','focaccia bread','🍞']};
+ const style=document.createElement('style');style.textContent=
+ '#annie-break-reward{overflow-y:auto!important;align-items:flex-start!important;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))!important}'+
+ '#annie-break-reward .card{margin:auto;max-height:calc(100dvh - 40px);overflow-y:auto;padding-bottom:18px}'+
+ '#kira-badge-popup{top:max(12px,env(safe-area-inset-top))!important;max-height:calc(100dvh - 32px);overflow-y:auto}'+
+ '#log{padding-bottom:190px!important}'+
+ '#kira-feed-panel{display:none;margin:12px 0;padding:14px;border-radius:20px;background:#fff;color:#241b4d;border:3px solid #ffd95e}'+
+ '#kira-feed-panel.open{display:block}.food-doors{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}'+
+ '.food-door{flex:1;min-width:130px;min-height:118px;border-radius:52px 52px 16px 16px;border:3px solid #f2b705;background:linear-gradient(#7b5cff,#241b4d);color:#fff;font:inherit;font-weight:900;cursor:pointer;box-shadow:0 0 18px #ffd95e,0 8px 18px #0006;padding:12px}'+
+ '.food-door .food-emoji{display:block;font-size:2.6rem}.food-door:hover{transform:translateY(-3px)}'+
+ '#kira-feed-actions{display:none;gap:10px;flex-wrap:wrap;margin-top:10px}#kira-feed-actions.show{display:flex}'+
+ '#kira-feed-actions button,#feed-kira-btn,#dance-kira-btn{font:inherit;font-weight:900;border:0;border-radius:999px;padding:12px 18px;background:#f2b705;color:#241b4d;cursor:pointer;min-height:50px}'+
+ '#kira-color{display:none;margin-top:12px}#kira-color.show{display:block}#kira-color canvas{background:#fff;border:3px solid #7b5cff;border-radius:16px;max-width:100%;touch-action:none}'+
+ '.kira-palette button{width:42px;height:42px;border-radius:50%;border:3px solid #241b4d;margin:4px;cursor:pointer}'+
+ '#kira-sticker-book{font-weight:800;line-height:1.5}.kira-yum{animation:kira-jump .55s ease-in-out 3}';
+ document.head.appendChild(style);
+ const reveal=document.getElementById('kira-reveal');
+ const panel=document.createElement('section');panel.id='kira-feed-panel';
+ panel.setAttribute('aria-live','polite');
+ panel.innerHTML='<h3>Kira is hungry! Pick a glowing food door.</h3>'+
+  '<p id="kira-feed-text">What country food can we feed Kira today?</p>'+
+  '<div class="food-doors" id="food-doors"></div>'+
+  '<div id="kira-feed-actions"><button type="button" id="hear-food-music">Hear Food Music</button>'+
+  '<button type="button" id="color-food">Color the Food</button>'+
+  '<button type="button" id="get-sticker">Get Sticker</button></div>'+
+  '<div id="kira-color"><p>Color the food plate!</p><canvas id="kira-canvas" width="300" height="200"></canvas>'+
+  '<div class="kira-palette"></div></div><p id="kira-sticker-book"></p>';
+ if(reveal)reveal.after(panel);else document.body.appendChild(panel);
+ let currentFood=null,currentKey='english';
+ const stickers=()=>{try{return JSON.parse(localStorage.getItem('kira-food-stickers-v1')||'[]')}catch(e){return[]}};
+ const paintBook=()=>{const el=document.getElementById('kira-sticker-book');
+  const s=stickers();el.textContent=s.length?
+   'Sticker book: '+s.join(' · '):'Sticker book: no food stickers yet. Feed Kira to earn one!'};
+ const petJump=()=>{const pet=document.getElementById('kira-pet');
+  if(pet){pet.classList.remove('kira-jump','kira-yum');void pet.offsetWidth;
+   pet.classList.add('kira-jump','kira-yum')}};
+ const playFood=()=>{if(!currentFood)return;
+  window.__annieSelectedKey=currentKey;
+  if(window.anniePlayMusic)window.anniePlayMusic(5);
+  const np=document.getElementById('now-playing');
+  if(np)np.textContent='Now playing: '+currentFood[0]+' food music for 5 seconds'};
+ const showActions=()=>document.getElementById('kira-feed-actions').classList.add('show');
+ const choose=(key)=>{
+  currentKey=key;currentFood=FOODS[key];
+  document.getElementById('kira-feed-text').textContent=
+   'Yum yum yum! Kira ate the '+currentFood[2]+' '+currentFood[1]+
+   ' from '+currentFood[0]+'. Her tail is wagging! Listen to the '+
+   currentFood[0]+' sound for 5 seconds.';
+  petJump();playFood();
+  document.getElementById('kira-feed-actions').classList.remove('show');
+  setTimeout(showActions,5200)};
+ const openFeed=()=>{
+  panel.classList.add('open');paintBook();
+  const selected=(window.__annieSelectedKey||'english');
+  const keys=Object.keys(FOODS).filter(k=>k!==selected);
+  const picks=[selected];
+  while(picks.length<3)picks.push(keys.splice(Math.floor(Math.random()*keys.length),1)[0]);
+  const box=document.getElementById('food-doors');box.innerHTML='';
+  picks.forEach(key=>{const f=FOODS[key];const b=document.createElement('button');
+   b.type='button';b.className='food-door';
+   b.innerHTML='<span class="food-emoji"></span><span></span>';
+   b.children[0].textContent=f[2];
+   b.children[1].textContent=f[1]+' · '+f[0];
+   b.onclick=()=>choose(key);box.appendChild(b)});
+  panel.scrollIntoView({behavior:'smooth',block:'nearest'})};
+ window.annieFeedKira=openFeed;
+ if(reveal&&!document.getElementById('feed-kira-btn')){
+  const feed=document.createElement('button');feed.type='button';
+  feed.id='feed-kira-btn';feed.textContent='Feed Kira';
+  feed.onclick=openFeed;reveal.appendChild(feed);
+  const dance=document.createElement('button');dance.type='button';
+  dance.id='dance-kira-btn';dance.textContent='Dance with Kira';
+  dance.onclick=()=>{petJump();
+   const kl=document.getElementById('kira-line');
+   if(kl)kl.textContent='Kira: Dance time! Wiggle, clap, spin!';
+   if(window.anniePlayMusic)window.anniePlayMusic()};
+  reveal.appendChild(dance)}
+ document.getElementById('hear-food-music').onclick=playFood;
+ document.getElementById('get-sticker').onclick=()=>{
+  if(!currentFood)return;
+  const label=currentFood[2]+' '+currentFood[0]+' '+currentFood[1]+' sticker';
+  const s=stickers();if(!s.includes(label)){s.push(label);
+   try{localStorage.setItem('kira-food-stickers-v1',JSON.stringify(s))}catch(e){}}
+  document.getElementById('kira-feed-text').textContent=
+   'Sticker earned! '+label+' is in your sticker book on this device. Let your Talents Shine!';
+  paintBook();petJump()};
+ const canvas=document.getElementById('kira-canvas');
+ const ctx=canvas.getContext('2d');let paintColor='#ff80ab',drawing=false;
+ const drawPlate=()=>{ctx.clearRect(0,0,300,200);ctx.fillStyle='#fff3bf';
+  ctx.beginPath();ctx.arc(150,100,78,0,7);ctx.fill();
+  ctx.strokeStyle='#7b5cff';ctx.lineWidth=6;ctx.stroke();
+  ctx.font='64px serif';ctx.textAlign='center';
+  ctx.fillText(currentFood?currentFood[2]:'🍽️',150,122)};
+ document.getElementById('color-food').onclick=()=>{
+  document.getElementById('kira-color').classList.add('show');drawPlate()};
+ const palette=panel.querySelector('.kira-palette');
+ ['#ff80ab','#ffd95e','#7ee08a','#64b5f6','#ba68c8','#ff7043'].forEach(c=>{
+  const b=document.createElement('button');b.type='button';
+  b.style.background=c;b.setAttribute('aria-label','Paint '+c);
+  b.onclick=()=>paintColor=c;palette.appendChild(b)});
+ const pos=e=>{const r=canvas.getBoundingClientRect();
+  return [(e.clientX-r.left)*300/r.width,(e.clientY-r.top)*200/r.height]};
+ canvas.addEventListener('pointerdown',e=>{drawing=true;
+  const p=pos(e);ctx.fillStyle=paintColor;ctx.beginPath();
+  ctx.arc(p[0],p[1],10,0,7);ctx.fill()});
+ canvas.addEventListener('pointermove',e=>{if(!drawing)return;
+  const p=pos(e);ctx.fillStyle=paintColor;ctx.beginPath();
+  ctx.arc(p[0],p[1],10,0,7);ctx.fill()});
+ canvas.addEventListener('pointerup',()=>drawing=false);
+ const teacher=document.getElementById('teacher-panel');
+ if(teacher&&!document.getElementById('clear-stickers')){
+  const clear=document.createElement('button');clear.type='button';
+  clear.id='clear-stickers';clear.textContent='Clear food stickers';
+  clear.onclick=()=>{try{localStorage.removeItem('kira-food-stickers-v1')}catch(e){}
+   paintBook()};teacher.appendChild(clear)}
+ document.addEventListener('click',e=>{
+  const b=e.target.closest?e.target.closest('button'):null;if(!b)return;
+  const label=(b.textContent||'').trim();
+  if(label.startsWith('Feed Kira')&&b.id!=='feed-kira-btn'){
+   e.preventDefault();e.stopImmediatePropagation();openFeed()}
+  if(label==='For Parents Q&A'&&b.id!=='qa-btn'){
+   e.preventDefault();e.stopImmediatePropagation();
+   const qa=document.getElementById('qa-btn');if(qa)qa.click();
+   const p=document.getElementById('annie-qa');
+   if(p)p.scrollIntoView({behavior:'smooth'})}},true);
+ paintBook();
+ const marker=document.createElement('span');marker.id='annie-v109';
+ marker.dataset.version='annie-v109';marker.hidden=true;
+ document.body.appendChild(marker);
+})();
+
 </script>
 </body>
 </html>
@@ -2450,41 +2608,31 @@ def parse_stem_activity_choice(message, options=None):
     return None
 
 
+
 def start_stem_activity(sess, activity_id):
     label, _aliases, materials, start, _test, _reflect = (
         STEM_ACTIVITIES[activity_id])
-    sess["path"] = "STEM"
-    sess["language"] = None
+    sess["path"] = "STEM"; sess["language"] = None
     sess["stem_menu_options"] = []
     if activity_id == "paper_bridge":
         topic = "paper_bridge_predict"
-        text = ("Let us build a paper bridge. Step one, put two books "
-                "a hand apart. Step two, lay one sheet of paper across. "
-                "Step three, predict first: will it hold a coin? "
-                "Answer yes, no, or maybe.")
+        text = ("Paper Bridge time. You need two books, one sheet of "
+                "paper, and a coin.\nStep 1: Put two books a hand "
+                "apart. Step 2: Lay the paper across like a bridge.\n"
+                "Socratic choice: Will it hold a coin? Tap Yes, No, "
+                "or Maybe.")
         buttons = ["Yes", "No", "Maybe", "More choices"]
-    elif activity_id == "paper_airplane":
-        topic = "paper_airplane"
-        text = "Paper Airplane time. You need " + materials + ". " + start
-        buttons = ["More choices"]
-    elif activity_id == "tower":
-        topic = "tower"
-        text = "Tower time. You need " + materials + ". " + start
-        buttons = ["More choices"]
     else:
         topic = activity_id
-        text = (label + " time. You need " + materials + ". " + start)
-        buttons = ["More choices"]
+        text = stem_activity_intro(STEM_ACTIVITIES[activity_id], activity_id)
+        buttons = stem_choices(0) + ["More choices"]
     sess["topic"] = topic
     if sess.get("stem_language"):
-        text = localized_project_text(
-            sess["stem_language"], text, "predict")
+        text = localized_project_text(sess["stem_language"], text, "predict")
     back = _saved_back_label(sess)
     if back and _activity_id_from_topic(sess.get("stem_topic")) != activity_id:
         buttons.append(back)
     return text, topic, buttons
-
-
 
 def is_stem_project_menu_request(message):
     """Ask for STEM projects/activities without advancing the bridge.
@@ -2747,11 +2895,13 @@ def deterministic_continuation(sess, message):
         if activity_id not in (None, "paper_bridge", "paper_airplane", "tower"):
             spec = STEM_ACTIVITIES[activity_id]
             if topic == activity_id:
-                return ("Great prediction. " + spec[4],
-                        activity_id + "_test", ["More choices"])
+                return (stem_step_text(spec, 1, activity_id),
+                        activity_id + "_test",
+                        stem_choices(1) + ["More choices"])
             if topic == activity_id + "_test":
-                return ("Good noticing. " + spec[5],
-                        activity_id + "_reflect", ["More choices"])
+                return (stem_step_text(spec, 2, activity_id),
+                        activity_id + "_reflect",
+                        stem_choices(2) + ["More choices"])
             if topic == activity_id + "_reflect":
                 stamp = _build_stamp(sess, activity_id)
                 preserve_stem_place(sess)
@@ -2762,7 +2912,7 @@ def deterministic_continuation(sess, message):
             return ("Good prediction. Throw it gently once, then "
                     "tell me: did it fly far, loop, or dive? What "
                     "did you notice first?", "paper_airplane_test",
-                    ["More choices"])
+                    stem_choices(1) + ["More choices"])
         if topic == "paper_airplane_test":
             stamp = _build_stamp(sess, "paper_airplane")
             preserve_stem_place(sess)
@@ -2773,7 +2923,7 @@ def deterministic_continuation(sess, message):
                                  or len(low.split()) <= 4):
             return ("Good prediction. Build one layer at a time, "
                     "count as you go, and tell me your number when "
-                    "it first wobbles.", "tower_test", ["More choices"])
+                    "it first wobbles.", "tower_test", stem_choices(1) + ["More choices"])
         if topic == "tower_test":
             stamp = _build_stamp(sess, "tower")
             preserve_stem_place(sess)
@@ -3169,6 +3319,14 @@ class AnnieService:
                     buttons=story_next_buttons(pending_next))
             sess["pending_story_next"] = None
 
+        if is_safety_question(message):
+            return 200, payload(SAFETY_QA_ANSWER,
+                                buttons=["For Parents Q&A", "STEM", "Language"])
+        _feed = kira_feed_answer(message, pending_next)
+        if _feed:
+            return 200, payload(_feed[0],
+                                buttons=[kira_feed_button(_feed[1])]
+                                + story_next_buttons(_feed[1]))
         if is_greeting(message):
             # Hi/hello resets stale language practice and is never
             # purchase intent or a personal-information prompt.

@@ -253,13 +253,13 @@ DOOR_MUSIC_COUNTRY = {
     "english": "the USA", "spanish": "Mexico", "japanese": "Japan",
     "hindi": "India", "french": "France", "mandarin": "China",
     "arabic": "Egypt", "portuguese": "Brazil", "russian": "Russia",
-    "bahasa indonesia": "Indonesia", "vietnamese": "Vietnam",
-    "german": "Germany", "korean": "Korea", "italian": "Italy",
-    "tamil": "India", "thai": "Thailand", "gujarati": "India",
-    "polish": "Poland", "ukrainian": "Ukraine", "persian": "Iran",
-    "turkish": "Turkey", "telugu": "India", "marathi": "India",
-    "bengali": "Bangladesh", "urdu": "Pakistan", "somali": "Somalia",
-    "latin": "Italy",
+    "bahasa indonesia": "Indonesia", "vietnamese": 'Buổi tối ở Hà Nội, những chiếc đèn lồng đỏ và vàng sáng lung linh trên phố. Xe đạp kêu leng keng và lướt qua những chiếc lá xanh. Bên hồ, mặt nước lặng như tấm gương và phản chiếu ánh đèn. Những cành liễu dài rủ xuống, khẽ chạm vào làn gió mát. Em nghe tiếng cười, ngửi mùi bánh thơm và cảm thấy thành phố thật ấm áp.',
+    "german": 'In Berlin rascheln große grüne Bäume über den breiten Straßen. Viele Fahrräder klingeln und rollen schnell an dir vorbei. An den Wänden leuchten bunte Bilder mit Tieren, Sternen und großen Gesichtern. Auf dem Markt riecht es nach warmem Brot, süßen Erdbeeren und Blumen. Du hörst Musik, fühlst die Sonne auf deiner Haut und lächelst.', "korean": '서울에서는 반짝이는 간판들이 거리마다 색깔을 바꿔요. 멀리 푸른 산이 도시를 조용히 지켜봐요. 따뜻한 떡을 한 입 먹으면 쫀득하고 달콤해요. 버스 소리와 사람들의 웃음소리가 함께 들려요. 차가운 바람이 볼을 스치고, 마음이 신나게 뛰어요.', "italian": "A Roma le pietre dorate brillano sotto il sole caldo. Le fontane spruzzano acqua fresca e fanno un suono allegro. Piccoli scooter ronzano nelle strade strette, tra le case color crema. Da una pasticceria arriva il profumo dolce di una torta appena sfornata. Senti l'acqua sulle dita, guardi il cielo azzurro e sorridi.",
+    "tamil": 'சென்னையில் காலையில் வீட்டு வாசலில் வெள்ளைக் கோலம் பூ போல மலர்கிறது. மல்லிகைப் பூவின் மணம் காற்றில் மெதுவாகப் பரவுகிறது. கடற்கரையில் அலைகள் மணலைத் தொட்டு மெல்லச் சிரிக்கின்றன. சூடான மணல் கால்களுக்கு இடையில் மென்மையாக இருக்கிறது. நீ கடல் காற்றை முகர்ந்து, வானத்தைப் பார்த்து மகிழ்கிறாய்.', "thai": 'ในกรุงเทพฯ วัดสีทองส่องแสงระยิบระยับใต้ท้องฟ้าสีฟ้า. เรือลำเล็กแล่นบนแม่น้ำและทำให้น้ำกระเพื่อมเป็นวง. มะม่วงสุกมีกลิ่นหอมหวานและเนื้อนุ่มละมุน. น้ำมะพร้าวเย็นชื่นใจเมื่อดื่มในวันที่อากาศร้อน. เสียงระฆังเบา ๆ ดังขึ้น และเธอยิ้มอย่างมีความสุข.', "gujarati": 'અમદાવાદમાં રંગબેરંગી પતંગો આકાશમાં નાચે છે. ઘરોની છત પર બાળકો હસે છે અને પતંગની દોરી પકડે છે. મંદિરની ઘંટડીઓ મીઠો અવાજ કરે છે. ગરમ નાસ્તાની સુગંધ હવામાં ફેલાય છે અને મોંમાં પાણી આવે છે. ઠંડો પવન ગાલને સ્પર્શે છે અને મન ખુશ થઈ જાય છે.',
+    "polish": 'W Warszawie kolorowe domy stoją przy rynku jak cukierki. Twoje buty stukają cicho na gładkich kamieniach ulicy. Szeroka rzeka płynie powoli pod jasnym niebem. Zimą miękki śnieg pada na dachy i robi białe czapki. Czujesz zimne powietrze na policzkach i słyszysz śmiech dzieci.', "ukrainian": 'У Києві золоті куполи сяють над старими вулицями. Великі каштани дають прохолодну тінь і шелестять листям. Яскраві стрічки майорять на вітрі біля святкових яток. Широка річка повільно тече і блищить на сонці. Ти чуєш тихі дзвони, відчуваєш теплий вітер і усміхаєшся.', "persian": 'در تهران، کوه\u200cهای برفی مثل کلاه\u200cهای سفید بزرگ در آسمان می\u200cدرخشند. گل\u200cهای رز صورتی و قرمز در باغ\u200cها بوی شیرینی دارند. مامان برایم چای داغ می\u200cریزد و بخار آن روی صورتم می\u200cنشیند. انارهای سرخ را باز می\u200cکنیم و دانه\u200cهای براق آن\u200cها در دستم می\u200cجهند. مزه\u200cی انار ترش و شیرین است و زبانم را قلقلک می\u200cدهد. با چای و انار، شهر مثل یک قصه\u200cی گرم و رنگی می\u200cشود.',
+    "turkish": "İstanbul'da martılar denizin üstünde uçup neşeyle bağırıyor. Mavi su güneşte parlıyor ve serin rüzgâr yüzümü okşuyor. Pazarda kırmızı, sarı ve turuncu baharatlar küçük tepeler gibi duruyor. Baharatların kokusu burnumu gıdıklıyor ve beni gülümsetiyor. Yumuşak lokumu ısırıyorum, ağzım tatlı pudra ile doluyor. Bu şehir bana deniz, renk ve şeker tadı veriyor.", "telugu": 'హైదరాబాద్\u200cలో పెద్ద వంపు ద్వారాలు ఆకాశాన్ని తాకినట్లు నిలబడతాయి. బజార్లలో రంగురంగుల దుకాణాలు, గాజులు మెరుస్తూ కనిపిస్తాయి. నా చేతిలోని గాజులు చిన్న గంటల్లా శబ్దం చేస్తాయి. సరస్సు నీరు నీలంగా మెరిసి, చల్లని గాలి వీస్తుంది. పడవలు నెమ్మదిగా నీటిపై ఊగుతూ వెళతాయి. ఈ నగరం నాకు రంగులు, శబ్దాలు, నీటి వాసనతో నిండిన కథలా అనిపిస్తుంది.', "marathi": 'पुण्याभोवती हिरव्या टेकड्या मऊ उशांसारख्या दिसतात. पाऊस पडतो तेव्हा थेंब माझ्या हातावर थंडगार वाटतात. रस्त्यावर सायकली घंटा वाजवत धावतात. गरम वडापाव आणि भजी यांचा सुगंध हवेत पसरतो. मी चटणी लावलेला घास खातो आणि तोंडाला झणझणीत चव लागते. पावसातले हे शहर मला खेळायला आणि हसायला बोलावते.',
+    "bengali": 'ঢাকায় রঙিন রিকশা রাস্তায় টুংটাং করে চলে। রিকশার গায়ে ফুল, পাখি আর নদীর ছবি আঁকা থাকে। নদীতে ছোট নৌকা ঢেউয়ের সঙ্গে দুলতে থাকে। হঠাৎ বৃষ্টি নামে আর ঠান্ডা ফোঁটা আমার মুখে পড়ে। ভেজা মাটির গন্ধে বাতাস মিষ্টি হয়ে ওঠে। এই শহর যেন রং, গান আর বৃষ্টির এক বড় গল্প।', "urdu": 'کراچی میں رنگین بسیں سڑکوں پر دوڑتی اور ہارن بجاتی ہیں۔ بازار میں پکے آموں کی میٹھی خوشبو پھیلتی ہے۔ مصالحوں کی تیز مہک میری ناک کو گدگداتی ہے۔ سمندر کی لہریں ریت پر آ کر جھاگ بناتی ہیں۔ آسمان میں رنگ برنگی پتنگیں ہوا کے ساتھ ناچتی ہیں۔ یہ شہر مجھے ذائقے، ہوا اور سمندر کی آواز سناتا ہے۔', "somali": 'Muqdisho guryaha cadcad waxay u ifayaan qorraxda hoosteeda. Biyaha badda waa cagaar buluug ah oo aad u qurux badan. Doonyo yaryar ayaa mowjadaha dul sabeynaya. Shaaha kulul wuxuu leeyahay caraf macaan oo sanka i galaysa. Dabeysha badda ayaa wejigayga si jilicsan u taabanaysa. Magaaladani waxay ii tahay sheeko iftiin, biyo, iyo shaah leh.',
+    "latin": 'In urbe Vaticana campanae mane suaviter sonant. Horti virides flores et arbores altas habent. Marmor album in sole lucet et manu frigidum sentitur. In tectis pictis angeli et stellae colores vivos ostendunt. Ego capita tollo et picturas quasi caelum miror. Haec urbs parva sonos, flores, et lucem mihi dat.',
 }
 
 def shuffle_reminder(lang):
@@ -354,11 +354,168 @@ def story_end_buttons(lang):
     """End of story only: replay in the door language or
     English, then the three next choices. No dead ends."""
     if lang == "english":
-        return (["\U0001f50a Hear it in English"]
+        return (["\U0001f50a Hear it in English",
+                 kira_feed_button(lang)]
                 + story_next_buttons(lang))
     return ([f"\U0001f50a Hear it in {_story_lang_label(lang)}",
-             "\U0001f50a Hear it in English"]
+             "\U0001f50a Hear it in English",
+             kira_feed_button(lang)]
             + story_next_buttons(lang))
+
+# Annie v1.0.9: full native stories, safety Q&A, Feed Kira.
+NATIVE_CITY_STORIES = {
+ "spanish": "¡Allá vamos! Estamos en la Ciudad de México. Las paredes de colores brillan bajo el sol. El maíz caliente huele dulce y rico. Las campanas suenan despacio en el aire. Tus mejillas se sienten calientitas y felices.",
+ "japanese": "いくよ。とうきょうに いるよ。でんしゃが かたん かたんと はしるよ。らあめんの ゆげが ほっぺを あたためるよ。ちょうちんの あかりが まるく ひかるよ。さくらのはなびらが ひらひら おちるよ。",
+ "hindi": "चलो चलें! हम दिल्ली में हैं। नारंगी गेंदे के फूल नरम और चमकीले हैं। रिक्शा की छोटी घंटी टन टन बजती है। रंगीन पतंगें नीले आसमान में नाचती हैं। गरम हवा तुम्हारे गालों को छूती है।",
+ "french": "Allons-y ! Nous sommes à Paris. La rivière brille doucement sous le soleil. Les cafés sentent bon et les chaises sont toutes colorées. Les châtaignes chaudes réchauffent tes petites mains. De petits bateaux en bois flottent et tournent lentement.",
+ "mandarin": "我们出发啦！我们在北京。红红的灯笼在风里轻轻摇。自行车的铃铛叮铃铃地响。热包子冒着香香的白气。风筝飞得高高的，毽子在脚边跳来跳去。",
+ "arabic": "هيا بنا! نحن في القاهرة. نهر النيل يلمع تحت الشمس. الشراع الأبيض يتحرك بهدوء فوق الماء. رائحة التوابل دافئة وحلوة في الهواء. الحجر القديم دافئ تحت يدك.",
+ "portuguese": "Vamos lá! Estamos em São Paulo. Os muros coloridos brilham na rua. Os tambores fazem tum tum tum. O pão de queijo quente cheira muito bem. O sol esquenta suas bochechas e você sorri.",
+ "russian": "Поехали! Мы в Москве. Цветные купола блестят на солнце. Белый снег хрустит под ногами. В метро тепло, и поезда гудят тихо. Твои варежки мягкие, а щёки розовые от холода.",
+ "bahasa indonesia": "Ayo berangkat! Kita di Jakarta. Hujan turun pelan dan berbunyi tik tik tik. Daun pisang hijau besar basah dan berkilau. Gerobak makanan mengeluarkan bau yang enak. Teh hangat membuat tanganmu terasa nyaman.",
+ "vietnamese": "Đi thôi! Chúng ta đang ở Hà Nội. Đèn lồng đỏ và vàng sáng trên phố hẹp. Xe đạp leng keng chở giỏ hoa. Bên hồ, liễu xanh rủ xuống mặt nước lặng. Mùi phở ấm và bánh mì giòn bay trong gió. Trẻ em cười và đá cầu lông vũ.",
+ "german": "Los geht's! Wir sind in Berlin. Hohe Bäume geben Schatten auf breiten Wegen. Fahrradklingeln klingen neben bunten Bildern an Wänden. Im Winter leuchten Märkte und warme Nüsse duften süß. Kinder spielen Fußball und fahren Roller. Die Luft fühlt sich frisch auf deinen Wangen an.",
+ "korean": "출발해요! 우리는 서울에 있어요. 밝은 간판이 거리 위에서 반짝여요. 산이 높은 건물 사이로 보여요. 시장에서 따뜻한 떡에서 김이 올라와요. 아이들은 제기차기를 하고 줄넘기를 해요. 바람이 볼을 시원하게 스쳐요.",
+ "italian": "Andiamo! Siamo a Roma. La pietra dorata brilla al tramonto. Le fontane spruzzano gocce fresche nelle giornate calde. Gli scooter ronzano vicino ai caffè profumati di pasta dolce. I bambini giocano a calcio nelle piazze. Il sole scalda le tue guance.",
+ "tamil": "போகலாம்! நாம் சென்னையில் இருக்கிறோம். விடியலில் வாசலில் வெள்ளை கோலம் மலர்கிறது. மல்லிகைப் பூக்கள் இனிய மணம் தருகின்றன. நீண்ட கடற்கரையில் அலைகள் வெள்ளியாக உருளுகின்றன. குழந்தைகள் கபடி விளையாடுகிறார்கள். கடல் காற்று கன்னங்களை குளிர்விக்கிறது.",
+ "thai": "ไปกันเลย! เราอยู่ที่กรุงเทพฯ หลังคาวัดสีทองเปล่งประกาย เรือยาวสาดน้ำในคลองสีเขียว มะม่วงสีส้มวางข้างข้าวเหนียวอุ่น ๆ เด็ก ๆ เล่นตะกร้อและหัวเราะ เสียงระนาดดังกังวานในอากาศอุ่น",
+ "gujarati": "ચાલો જઈએ! આપણે અમદાવાદમાં છીએ. રંગબેરંગી પતંગો છત ઉપર દોરી ખેંચે છે. સાંજે ઘંટ વાગે છે અને નાસ્તાની લારીઓ તડતડે છે. ગરમ હવામાં તીખી સુગંધ આવે છે. બાળકો ક્રિકેટ રમે છે અને હસે છે. આકાશ ગુલાબી અને સોનેરી થાય છે.",
+ "polish": "Ruszamy! Jesteśmy w Warszawie. Kolorowe kamienice stoją przy brukowanych placach. Zielone ścieżki błyszczą nad rzeką. Zimą śnieg iskrzy pod ciepłymi latarniami. Dzieci grają w piłkę i jeżdżą na hulajnogach. Powietrze pachnie deszczem i liśćmi.",
+ "ukrainian": "Рушаймо! Ми в Києві. Золоті бані сяють над каштанами. Синьо-жовті стрічки тріпочуть на вітрі. Човни гудять під зеленими пагорбами. Діти грають у футбол і сміються. Річкове повітря прохолоджує щоки.",
+ "persian": "برویم! ما در تهران هستیم. قله‌های برفی بر فراز خیابان‌های شلوغ دیده می‌شوند. باغ‌های گل رز در بهار بوی شیرین دارند. استکان‌های چای کنار انارهای سرخ صدا می‌دهند. بچه‌ها فوتبال بازی می‌کنند. نسیم کوه گونه‌هایت را خنک می‌کند.",
+ "turkish": "Hadi gidelim! İstanbul'dayız. Martılar iki kıta arasındaki mavi suyun üstünde bağırıyor. Baharat pazarları kırmızı biberler ve altın safranla parlıyor. Tatlı lokumlar yumuşak ve şekerli kokuyor. Çocuklar sokakta top oynuyor. Deniz rüzgarı yanaklarını serinletiyor.",
+ "telugu": "వెళదాం! మనం హైదరాబాద్‌లో ఉన్నాం. తెల్లని వంపులు రద్దీ బజార్లపై లేస్తాయి. గాజులు ఇంద్రధనుస్సు వరుసల్లో మెరుస్తాయి. సరస్సులు సాయంత్రం ఆకాశాన్ని గులాబీ బంగారంగా చూపుతాయి. పిల్లలు కబడ్డీ ఆడుతారు. వెచ్చని బిర్యానీ వాసన గాలిలో ఉంటుంది.",
+ "marathi": "चला जाऊया! आपण पुण्यात आहोत. पावसानंतर हिरव्या टेकड्या शहराभोवती दिसतात. सायकली जुन्या दगडी दरवाज्यांजवळ घंटा वाजवतात. गरम नाश्ता कागदी शंकूत कुरकुरीत वाजतो. मुले कबड्डी खेळतात आणि हसतात. ओल्या मातीचा सुगंध हवेत असतो.",
+ "bengali": "চলো যাই! আমরা ঢাকায় আছি। রিকশার শিল্পে ফুল, পাখি আর উজ্জ্বল সূর্য ফুটে ওঠে। বড় নদীতে নৌকা দোলে। বৃষ্টি টিনের ছাদে ঢোলের মতো বাজে। শিশুরা কাবাডি খেলে আর হাসে। ভেজা মাটির গন্ধ বাতাসে ভাসে।",
+ "urdu": "چلو چلیں! ہم کراچی میں ہیں۔ رنگین بسیں آموں اور مصالحوں سے بھرے بازاروں کے پاس سے گزرتی ہیں۔ سمندری ہوا گلیوں کو ٹھنڈا کرتی ہے۔ پتنگیں چھتوں کے اوپر چڑھتی ہیں۔ بچے کرکٹ کھیلتے اور ہنستے ہیں۔ گرم چائے کی خوشبو ہوا میں ہوتی ہے۔",
+ "somali": "Aan tagno! Waxaan joognaa Muqdisho. Dhismayaal cadcad ayaa ka ifaya biyo turquoise ah agtooda. Doomaha kalluumeysigu waxay ku boodboodaan xeebta. Shaah macaan ayaa uumi baxa marka sheekooyinku bilowdaan fiidkii. Carruurtu kubadda cagta ayay ciyaaraan. Neecawda badda ayaa dhabannadaada qaboojisa.",
+ "latin": "Eamus! In Civitate Vaticana sumus. Campanae super hortos quietos sonant. Gradus marmorei in sole nitent. Tecta picta coloribus altis florent. Pueri in viis lapideis ludunt. Aura calida genas tuas tangit.",
+}
+# Door language -> (example country, food, emoji). Honest mapping:
+# language is not country, so each food names its example country.
+KIRA_FOODS = {
+ "english": ("the USA", "Chicago deep dish pizza", "🍕"),
+ "spanish": ("Mexico", "taco", "🌮"),
+ "japanese": ("Japan", "onigiri rice ball", "🍙"),
+ "hindi": ("India", "samosa", "🥟"),
+ "french": ("France", "croissant", "🥐"),
+ "mandarin": ("China", "rice bowl", "🍚"),
+ "arabic": ("Egypt", "falafel", "🧆"),
+ "portuguese": ("Brazil", "pão de queijo cheese bread", "🧀"),
+ "russian": ("Russia", "blini pancakes", "🥞"),
+ "bahasa indonesia": ("Indonesia", "satay skewers", "🍢"),
+ "vietnamese": ("Vietnam", "phở noodle soup", "🍜"),
+ "german": ("Germany", "pretzel", "🥨"),
+ "korean": ("Korea", "bibimbap rice bowl", "🍲"),
+ "italian": ("Italy", "pasta", "🍝"),
+ "tamil": ("India", "dosa", "🫓"),
+ "thai": ("Thailand", "mango sticky rice", "🥭"),
+ "gujarati": ("India", "dhokla", "🍰"),
+ "polish": ("Poland", "pierogi dumplings", "🥟"),
+ "ukrainian": ("Ukraine", "varenyky dumplings", "🥟"),
+ "persian": ("Iran", "pomegranate", "🍎"),
+ "turkish": ("Turkey", "Turkish delight", "🍬"),
+ "telugu": ("India", "biryani", "🍛"),
+ "marathi": ("India", "vada pav", "🍔"),
+ "bengali": ("Bangladesh", "mishti doi sweet yogurt", "🍮"),
+ "urdu": ("Pakistan", "kebab", "🍢"),
+ "somali": ("Somalia", "canjeero pancake", "🥞"),
+ "latin": ("Italy", "focaccia bread", "🍞"),
+}
+SAFETY_QA_ANSWER = (
+ "Yes, Annie is made to be safe for kids. Annie does not ask for "
+ "a name or personal information, does not remember students "
+ "between chats, and works offline with lessons, voices, music, "
+ "and Kira inside the app. A grown-up can read more in the "
+ "For Parents Q&A section at the top of this page. Tap "
+ "For Parents Q&A to open it.")
+def is_safety_question(text):
+    low = _v103_actual(text).strip(" .,!?")
+    return bool(re.search(
+        r"\b(?:is|are)\b.*\b(?:safe|safety|secure|private|privacy)\b"
+        r"|\bsafe to use\b|\bis annie safe\b|\bchild safe\b"
+        r"|\bdata (?:safe|private|collected)\b"
+        r"|\bcollect.*(?:data|information)\b", low))
+def kira_food(lang):
+    key = (lang or "english").lower().replace("-", " ")
+    return KIRA_FOODS.get(key, KIRA_FOODS["english"])
+def kira_feed_button(lang):
+    _country, food, emoji = kira_food(lang)
+    return f"Feed Kira {emoji} {food}"
+def kira_feed_prompt(lang="english"):
+    country, food, emoji = kira_food(lang)
+    return (f"\nLet your Talents Shine! Kira is hungry! "
+            f"What country food can we feed Kira today? "
+            f"Tap Feed Kira for 3 glowing food doors. "
+            f"One door has {emoji} {food} from {country}.")
+def kira_feed_answer(text, lang_hint=None):
+    """Feed Kira typed/button flow. Returns (text, lang) or None."""
+    low = _v103_actual(text).strip(" .,!?")
+    if "feed kira" not in low and "hungry" not in low:
+        # A bare food name from the prompt also feeds her.
+        found = None
+        for lang, (_c, food, _e) in KIRA_FOODS.items():
+            if food.lower() in low and len(low) <= len(food) + 12:
+                found = lang; break
+        if not found:
+            return None
+        lang = found
+    else:
+        lang = lang_hint if lang_hint in KIRA_FOODS else None
+        for key in sorted(KIRA_FOODS, key=len, reverse=True):
+            if key in low:
+                lang = key; break
+        if not lang:
+            for key, (_c, food, _e) in KIRA_FOODS.items():
+                if food.lower() in low:
+                    lang = key; break
+        lang = lang or "english"
+    country, food, emoji = kira_food(lang)
+    return (f"Yum yum yum! Kira ate the {emoji} {food} from "
+            f"{country}. Her tail is wagging! You earned a "
+            f"{country} food sticker for your sticker book. "
+            f"Let your Talents Shine!", lang)
+def stem_choices(step):
+    if step <= 0:
+        return ["It will work!", "It might wobble", "Not sure, test it"]
+    if step == 1:
+        return ["It worked!", "It changed", "Not yet, try again"]
+    return ["Make it stronger", "Change one thing", "Try again"]
+def stem_activity_intro(spec, activity_id=None):
+    label, _aliases, materials, start, _test, _reflect = spec
+    if activity_id == "float_boat":
+        return ("Float a Boat time. You need foil or a clean "
+                "container, a bowl of water, and coins or small toys.\n"
+                "Step 1: Put the bowl on a towel. Step 2: Shape the "
+                "foil into a small boat with walls all around, like a "
+                "tiny tray. Step 3: Float it gently with nothing inside.\n"
+                "Socratic choice: How many coins do you predict it can "
+                "carry before it sinks? Tap a choice, or say a number.")
+    return (f"{label} time. You need {materials}.\n"
+            f"Step 1: Put everything where you can reach it safely. "
+            f"Step 2: {start}\n"
+            "Socratic choice: What do you think will happen? "
+            "Tap a choice, or tell me your idea.")
+def stem_step_text(spec, step, activity_id=None):
+    label, _aliases, _materials, _start, test, reflect = spec
+    if activity_id == "float_boat" and step == 1:
+        return ("Great prediction. Step 4: Add one coin at a time, "
+                "slowly, in the middle of the boat. Count out loud. "
+                "Stop when water sneaks in or it sinks.\n"
+                "Socratic choice: What did you notice? Tap a choice, "
+                "or tell me your number.")
+    if activity_id == "float_boat" and step >= 2:
+        return ("Good noticing. Step 5: Reshape the boat wider or "
+                "with taller walls. Step 6: Float it and add coins "
+                "one at a time again.\nSocratic choice: Which design "
+                "carried more, and why do you think so?")
+    if step == 1:
+        return (f"Great prediction. Step 3: {test}\n"
+                "Socratic choice: What did you notice? Tap a choice, "
+                "or tell me in your words.")
+    return (f"Good noticing. Step 4: {reflect}\n"
+            "Socratic choice: What will you change next? Tap a "
+            "choice, or tell me your idea.")
 
 # Annie v1.0.7: gentle timer choices. At eight minutes Annie
 # directs the kid to Music or 5 Words. At ten minutes she
@@ -566,22 +723,17 @@ CITY_STORY_EXTRA = {
                      "ceilings bloom with color high overhead."),
 }
 
+
 def direct_city_story(city, mode="english", state=None):
-    """Here we go, then straight into a 5 to 6 sentence
-    sensory city story. No intro, no headings, no spoken
-    choices between the words. English is the first telling;
-    native replay is a button at the end, and only then do
-    the native hello appears."""
+    """Instant story. Native mode is fully in the door language:
+    no English hello line, no Meaning line, no Kira stamp loop."""
     if city not in CULTURE_CITIES:
         return ""
     (display, _country, _city_lang, see, sense, activity,
      sport, toy, _stem_link, _question) = CULTURE_CITIES[city]
     lang = story_language_for_city(city) or _city_lang
-    lines = ["Here we go!"]
-    if mode != "english" and lang != "english":
-        hello = known_translation_for_phrase("hello", lang)
-        if hello:
-            lines.append(hello)
+    if mode != "english" and lang in NATIVE_CITY_STORIES:
+        return NATIVE_CITY_STORIES[lang]
     story = [see, sense]
     if CITY_STORY_EXTRA.get(city):
         story.append(CITY_STORY_EXTRA[city])
@@ -589,13 +741,8 @@ def direct_city_story(city, mode="english", state=None):
                  f"brings everyone together.")
     story.append(f"Favorite toys include {toy}, ready for "
                  f"the next adventure in {display}.")
-    lines.append(" ".join(story))
-    stamp = kira_award_stamp(state, "city", city) \
-        if isinstance(state, dict) else ""
-    if stamp:
-        lines.append("STAMP TIME!! Kira has the ink! "
-                     "You earned a city stamp!")
-    return "\n".join(lines) + story_next_text(lang)
+    return ("Here we go!\n" + " ".join(story)
+            + story_next_text(lang))
 
 def five_words_text(lang):
     """Five words, say each one, then the same three choices."""
@@ -3909,18 +4056,12 @@ def _kira_clean_state(state):
     return state
 
 
-def kira_stamp_grid(state):
-    """Printable 4 by 4 icon grid. No names, just icons."""
-    _kira_clean_state(state)
-    stamps = state["kira_stamps"][-16:]
-    cells = [KIRA_STAMP_ICONS[code.split(":", 1)[0]]
-             for code in stamps]
-    cells += ["\u25a1"] * (16 - len(cells))
-    rows = [" ".join(cells[i:i + 4]) for i in range(0, 16, 4)]
-    return ("\n".join(rows)
-            + "\n\u2605 city  \u25cf language  \u25b2 build  "
-              "\u2665 kindness")
 
+def kira_stamp_grid(state, language=None):
+    """No grid in chat. Talents shine plus Feed Kira instead."""
+    _kira_clean_state(state)
+    lang = language if language in KIRA_FOODS else "english"
+    return kira_feed_prompt(lang).strip()
 
 def kira_award_stamp(state, category, key, language=None):
     """STAMP TIME line plus grid, only for a newly earned stamp."""
@@ -3935,7 +4076,7 @@ def kira_award_stamp(state, category, key, language=None):
     # v1.0.2: exactly one stamp line, no mirrored duplicate.
     line = ("STAMP TIME!! Kira has the ink! "
             f"You earned a {category} stamp!")
-    return "\n" + line + "\n" + kira_stamp_grid(state)
+    return "\n" + line + "\n" + kira_stamp_grid(state, language)
 
 
 def kira_kindness_mission(state, city):
@@ -7441,6 +7582,11 @@ def fallback_reply(user_text):
     text = user_text or ""
     low = text.lower()
     actual = _actual_user_text(text)
+    if is_safety_question(text):
+        return SAFETY_QA_ANSWER
+    _feed = kira_feed_answer(actual)
+    if _feed:
+        return _feed[0]
     if is_greeting(text):
         return ("Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
                 "What shall we build today, STEM or Language?")
@@ -7679,6 +7825,14 @@ class AnnieBrain:
                                  + story_next_text(pending_next)),
                         "quick_replies": story_next_buttons(pending_next)}
             self.pending_next.pop(session_key, None)
+        if is_safety_question(actual):
+            return {"text": SAFETY_QA_ANSWER,
+                    "quick_replies": ["For Parents Q&A", "STEM", "Language"]}
+        _feed = kira_feed_answer(actual, pending_next)
+        if _feed:
+            return {"text": _feed[0],
+                    "quick_replies": [kira_feed_button(_feed[1])]
+                    + story_next_buttons(_feed[1])}
         heart = heart_answer(_actual_user_text(user_text))
         if heart:
             # Kindness first. The feeling is never stored in
