@@ -28,6 +28,7 @@ import hmac
 import json
 import logging
 import os
+import random
 import re
 import threading
 import time
@@ -353,7 +354,7 @@ TEST_PAGE = r"""<!doctype html>
 
       function showButtons(buttons) {
         const choices = Array.isArray(buttons) && buttons.length
-          ? buttons.slice(0, 4)
+          ? buttons.slice(0, 5)
           : ["STEM", "Language"];
         quick.replaceChildren();
         choices.forEach((choice) => {
@@ -570,6 +571,8 @@ def encode_session_state(sess):
     # identity or personal information exists in session state.
     raw = json.dumps({k: sess.get(k) for k in
                       ("stage", "path", "language", "topic", "stem_topic",
+                       "stem_menu_options", "stem_saved_path", "stem_saved_stack",
+                       "stem_saved_language",
                        "started", "warned", "pending_translation",
                        "last_phrase", "last_phrase_english",
                        "demo_mode", "wrap_pending", "paused",
@@ -603,6 +606,27 @@ def decode_session_state(token):
             "stem_topic": (data.get("stem_topic")
                            if isinstance(data.get("stem_topic"), str)
                            and len(data.get("stem_topic")) <= 64 else None),
+            "stem_menu_options": ([x for x in data.get("stem_menu_options", [])
+                                   if isinstance(x, str)
+                                   and x in STEM_ACTIVITIES][:3]
+                                  if isinstance(data.get("stem_menu_options"), list)
+                                  else []),
+            "stem_saved_path": (data.get("stem_saved_path")
+                                if data.get("stem_saved_path") in ("STEM", "Language")
+                                else None),
+            "stem_saved_stack": ([{
+                "path": x.get("path"), "topic": x.get("topic"),
+                "language": x.get("language")}
+                for x in data.get("stem_saved_stack", [])
+                if isinstance(x, dict)
+                and x.get("path") in ("STEM", "Language")
+                and (x.get("topic") is None or isinstance(x.get("topic"), str))
+                and (x.get("language") is None or isinstance(x.get("language"), str))][-5:]
+                if isinstance(data.get("stem_saved_stack"), list) else []),
+            "stem_saved_language": (data.get("stem_saved_language")
+                                    if isinstance(data.get("stem_saved_language"), str)
+                                    and len(data.get("stem_saved_language")) <= 40
+                                    else None),
             "started": data.get("started"),
             "warned": bool(data.get("warned")),
             "pending_translation": data.get("pending_translation"),
@@ -657,10 +681,207 @@ PATH_REPLIES = {
                  "another STEEL WHEEL language?"),
 }
 
-STEM_PROJECT_MENU = (
-    "Today's STEM projects are paper bridge, paper airplane, and tower. "
-    "We can switch projects. Choose paper airplane, tower, or "
-    "back to bridge. Your bridge is saved right where we left it.")
+STEM_ACTIVITIES = {
+    "paper_bridge": ("Paper Bridge", ("bridge", "paper bridge"), "two books, one sheet of paper, and a coin", "Put two books a hand apart and lay the paper across. Predict first: will it hold a coin? Answer yes, no, or maybe.", "Test it gently: place the coin in the middle of the paper bridge. What did you notice when the coin landed?", "Fold both long edges up like a tray, test again, and tell me what changed."),
+    "paper_airplane": ("Paper Airplane", ("airplane", "plane", "paper airplane", "paper plane"), "one sheet of paper", "Fold one sheet in half, fold the top corners to the middle, fold the wings down, and predict: far or loopy?", "Throw gently once. Did it fly far, loop, or dive? What did you notice first?", "Change one wing bend, throw again, and tell me what changed."),
+    "tower": ("Tower Challenge", ("tower", "tower challenge", "stacking tower"), "cups, blocks, or clean recycled containers", "Stack one layer at a time and predict how tall it can grow before it wobbles.", "Build and count the layers. Tell me your number when it first wobbles.", "Make the base wider, rebuild, and tell me whether it stood taller."),
+    "shadow_puppet": ("Shadow Puppet", ("shadow puppet", "shadow puppets", "shadow theater", "shadow theatre"), "paper, a stick or pencil, and a flashlight or lamp", "Draw and cut out a simple character, tape it to a stick, and predict whether moving closer to the light makes its shadow bigger or smaller.", "Shine the light and move the puppet closer, then farther away. What happened to the shadow?", "Tell a tiny shadow story. Which movement made the character feel most alive?"),
+    "sound_shaker": ("Sound Shaker", ("sound shaker", "shaker", "noise maker"), "a clean sealed container and dry beans, rice, or pasta", "Put a small handful inside, seal the container, and predict whether a few pieces or many pieces will sound louder.", "Shake gently, then try a different amount. Which sound did you like best, and why?", "Decorate the shaker and make a rhythm. How did the sound change your mood?"),
+    "color_rainbow": ("Color Rainbow", ("color rainbow", "colour rainbow", "walking water", "rainbow bridge"), "cups, water, paper towels, and washable markers or food coloring", "Color the ends of a paper towel strip, dip each end in water, and predict which color will travel farthest.", "Watch the colors climb and meet. What new color appeared?", "Try a shorter or longer strip. What changed about the color journey?"),
+    "float_boat": ("Float a Boat", ("float a boat", "foil boat", "boat", "floating boat"), "foil or a clean container, a bowl of water, and coins or small toys", "Shape a small boat and predict how many coins it can carry before it sinks.", "Float it and add one coin at a time. What number did you reach?", "Reshape the boat wider or taller and test again. What design carried more?"),
+    "ramp_racer": ("Ramp Racer", ("ramp racer", "ramp race", "rolling ramp"), "books, cardboard, and a ball or toy car", "Make a gentle ramp and predict whether a higher ramp makes the racer faster or slower.", "Release it from the same spot each time. How far did it travel?", "Change the ramp height or surface and race again. What made the biggest difference?"),
+    "spoon_catapult": ("Spoon Catapult", ("spoon catapult", "catapult"), "a spoon, a cup, tape, and a cotton ball or pompom", "Tape the spoon handle to the cup edge, rest a cotton ball in the spoon, and predict how far a gentle press will launch it. Soft launchers only.", "Press and release gently. Where did the cotton ball land?", "Change the press strength or angle and launch again. What helped your aim?"),
+    "paper_pinwheel": ("Paper Pinwheel", ("paper pinwheel", "pinwheel"), "paper, scissors, a pencil, and a pin or paper fastener with grown up help", "Cut diagonal lines toward the center, fold every other corner in, attach it loosely, and predict which way it will spin when you blow.", "Blow gently, then stronger. How did the spin change?", "Decorate each blade with a pattern. Which colors looked best while spinning?"),
+    "marble_maze": ("Marble Maze", ("marble maze", "maze", "ball maze"), "a shallow box, straws or cardboard strips, tape, and a marble or ball", "Tape walls inside the box to make a path and predict the easiest route from start to finish.", "Tilt the box slowly and guide the ball. Where did it get stuck?", "Move one wall and try again. Did your maze become easier or trickier?"),
+    "balance_scale": ("Balance Scale", ("balance scale", "hanger scale", "scale"), "a hanger, string, two cups, and small household objects", "Tie one cup to each end of the hanger and predict which object will make its side go down.", "Add objects one at a time until the cups balance. What did you discover?", "Compare two mystery objects. Which one was heavier, and how do you know?"),
+    "origami_animal": ("Origami Animal", ("origami animal", "origami", "paper animal"), "one square sheet of paper", "Choose a simple animal, fold slowly, and predict which fold will be the trickiest.", "Finish the folds and open the shape gently. What part looks most like your animal?", "Decorate it and give it a tiny paper home. What detail made it feel finished?"),
+    "leaf_rubbing": ("Leaf Rubbing", ("leaf rubbing", "texture rubbing", "nature rubbing"), "a leaf or textured object, thin paper, and a crayon", "Place the leaf under the paper and predict which lines will show up strongest.", "Rub the crayon sideways across the paper. What patterns appeared?", "Make a second rubbing with another texture. How are the patterns different?"),
+    "cup_telephone": ("Cup Telephone", ("cup telephone", "string telephone", "telephone cups"), "two cups and a long piece of string", "Poke a hole in each cup, tie the string through, pull it tight, and predict whether a loose or tight string carries voices better.", "Take turns speaking and listening. What words came through clearly?", "Try a longer string or a gentle bend. What changed about the sound?"),
+    "balloon_rocket": ("Balloon Rocket", ("balloon rocket", "rocket balloon"), "a balloon, string, tape, and a straw", "Thread string through a straw, tape the straw to an inflated balloon, and predict which way it will zoom when released.", "Let go and watch the path. How far did it travel?", "Try more or less air and launch again. What changed about the flight?"),
+    "toothpick_tower": ("Toothpick Tower", ("toothpick tower", "marshmallow tower", "stick tower"), "toothpicks or craft sticks and marshmallows, clay, or dough", "Connect sticks into triangles and predict whether triangles or squares will make a stronger tower.", "Build upward one section at a time. Where did it wobble first?", "Add one brace and test again. Did the tower stand stronger?"),
+    "ice_melt_race": ("Ice Melt Race", ("ice melt race", "melting ice", "ice race"), "two ice cubes, two plates, and a sunny and shady spot", "Place one cube in sun and one in shade, then predict which will melt first.", "Check every few minutes and compare the puddles. What did you notice?", "Try ice on a towel and ice on a plate. Which surface changed the melt?"),
+    "sink_or_float": ("Sink or Float", ("sink or float", "floating test", "sink float"), "a bowl of water and safe small household objects", "Choose three objects and predict sink or float for each one before testing.", "Place each object gently in the water. Which result surprised you?", "Sort the objects into sink and float groups. What pattern do you see?"),
+    "magnet_hunt": ("Magnet Hunt", ("magnet hunt", "magnetic hunt", "magnet test"), "a magnet and safe household objects", "Predict which objects the magnet will attract before you test them.", "Touch the magnet to each object and sort yes or no. Which result surprised you?", "Test through paper or cardboard. How did distance change the pull?"),
+    "paper_chain": ("Paper Chain", ("paper chain", "chain challenge"), "paper strips, tape or glue, and a ruler", "Make linked paper loops and predict how many loops you need to reach across a table or doorway.", "Measure your chain and count the loops. How close was your prediction?", "Try wider or thinner strips. Which chain felt stronger?"),
+    "cushion_drop": ("Cushion Drop", ("cushion drop", "egg drop", "soft landing"), "a soft toy or ball, paper, tape, and cushions or towels", "Build a soft landing nest and predict whether your toy will bounce, roll, or stay put when dropped from a low height with grown up help.", "Drop it gently from the same low height. What happened on landing?", "Add one more cushion layer and test again. What improved the landing?"),
+    "water_xylophone": ("Water Xylophone", ("water xylophone", "cup xylophone", "water music"), "cups, water, and a spoon", "Fill cups with different water levels and predict which cup will make the highest sound.", "Tap each cup gently and listen. Can you arrange the sounds from low to high?", "Make a tiny tune. Which water level gave your favorite note?"),
+    "seed_sprout": ("Seed Sprout", ("seed sprout", "grow a seed", "bean sprout"), "a cup, cotton or paper towel, water, and a bean or seed", "Place the seed against the damp cotton and predict which part will appear first, root or sprout.", "Check each day and draw what changes. What did you notice first?", "Compare a seed with light and one with less light. How did they grow differently?"),
+    "bubble_wand": ("Bubble Wand", ("bubble wand", "bubbles", "bubble shapes"), "dish soap, water, a cup, and a straw or pipe cleaner", "Shape a wand and predict whether a round or square wand makes round or square bubbles.", "Dip and blow gently. What shape did the bubble become?", "Try a bigger wand or a slower blow. What made the bubble last longer?"),
+    "paper_kite": ("Paper Kite", ("paper kite", "kite"), "paper, sticks or straws, string, and tape", "Build a light kite, add a tail, and predict whether a longer tail helps it fly steadier.", "Walk gently outdoors or fan air across it. How did it move?", "Change the tail length and test again. What helped it stay balanced?"),
+    "sundial_clock": ("Sundial Clock", ("sundial clock", "sundial", "shadow clock"), "paper, a pencil or stick, and sunlight", "Stand the stick upright on paper and predict where its shadow will point later.", "Mark the shadow tip, wait, and mark it again. How did the shadow move?", "Decorate the sundial and check another time. What pattern is forming?"),
+    "rain_gauge": ("Rain Gauge", ("rain gauge", "rain meter", "weather gauge"), "a clear cup or bottle, a ruler, and tape", "Mark measurement lines on the cup and predict how much rain or poured water will reach the first line.", "Place it outside for rain or test with measured water. What level did you record?", "Check again later and compare. What changed, and what might explain it?"),
+    "static_balloon": ("Static Balloon", ("static balloon", "balloon static", "static electricity"), "a balloon and small bits of tissue paper", "Rub the balloon on hair or fabric and predict whether it will pick up the tissue bits.", "Hold it near the tissue without touching. What happened?", "Try rubbing longer or shorter. How did the pull change?"),
+    "rubber_band_guitar": ("Rubber Band Guitar", ("rubber band guitar", "box guitar", "string guitar"), "an open box and rubber bands of different thicknesses", "Stretch bands across the box and predict which band will make the lowest sound.", "Pluck each band gently. Which sounds were high, and which were low?", "Slide a pencil under one band to shorten it. How did the note change?"),
+}
+assert len(STEM_ACTIVITIES) == 30
+
+def _activity_id_from_topic(topic):
+    topic = str(topic or "")
+    for suffix in ("_predict", "_test", "_retest", "_reflect"):
+        if topic.endswith(suffix):
+            topic = topic[:-len(suffix)]
+            break
+    return topic if topic in STEM_ACTIVITIES else None
+
+
+def _activity_label(activity_id):
+    return STEM_ACTIVITIES[activity_id][0]
+
+
+def _random_stem_options(sess, shuffle=False):
+    current = _activity_id_from_topic(sess.get("topic"))
+    previous = [x for x in (sess.get("stem_menu_options") or [])
+                if x in STEM_ACTIVITIES]
+    pool = [x for x in STEM_ACTIVITIES if x != current]
+    rng = random.SystemRandom()
+    if shuffle and previous:
+        fresh = [x for x in pool if x not in previous]
+        # Guarantee a visibly new mix: at least two choices were not
+        # in the menu the learner just shuffled away from.
+        options = rng.sample(fresh, 2)
+        options += rng.sample([x for x in pool if x not in options], 1)
+        rng.shuffle(options)
+        return options
+    return rng.sample(pool, 3)
+
+
+def _saved_back_label(sess):
+    stack = sess.get("stem_saved_stack") or []
+    top = stack[-1] if stack else {}
+    if top.get("path") == "Language" or (not stack and sess.get("stem_saved_path") == "Language"):
+        language = top.get("language") or sess.get("stem_saved_language") or "language"
+        label = "Back to " + str(language)
+        return label if len(label) <= 20 else "Back to language"
+    saved = _activity_id_from_topic(top.get("topic") or sess.get("stem_topic"))
+    if saved == "paper_bridge":
+        return "Back to bridge"
+    if saved:
+        return "Back to project"
+    return None
+
+
+def stem_menu_buttons(sess):
+    options = [x for x in (sess.get("stem_menu_options") or [])
+               if x in STEM_ACTIVITIES]
+    buttons = [_activity_label(x) for x in options[:3]]
+    buttons.append("Shuffle choices")
+    back = _saved_back_label(sess)
+    buttons.append(back or "Language")
+    return buttons
+
+
+def stem_menu_text(sess, intro=None):
+    options = [x for x in (sess.get("stem_menu_options") or [])
+               if x in STEM_ACTIVITIES]
+    lines = [intro or "Pick one STEM/STEAM build. I shuffled today's choices:"]
+    for index, activity_id in enumerate(options[:3], 1):
+        label, _aliases, materials, _start, _test, _reflect = (
+            STEM_ACTIVITIES[activity_id])
+        lines.append(f"{index}. {label}: {materials}.")
+    lines.append("Tap a button, or say 1, 2, or 3. "
+                 "Shuffle choices for a new mix.")
+    back = _saved_back_label(sess)
+    if back:
+        lines.append("Your saved place is waiting. Say '" + back.lower()
+                     + "' anytime to return to it.")
+    return "\n".join(lines)
+
+
+def open_stem_menu(sess, shuffle=False, intro=None):
+    """Randomize three of exactly 30 generic household activities.
+
+    Opening or shuffling the menu never advances the current step.
+    The caller preserves the current project or language first.
+    """
+    sess["stem_menu_options"] = _random_stem_options(sess, shuffle=shuffle)
+    sess["path"] = "STEM"
+    sess["language"] = None
+    sess["topic"] = "stem_project_menu"
+    return stem_menu_text(sess, intro=intro), stem_menu_buttons(sess)
+
+
+def preserve_stem_place(sess):
+    """Save exact current project/language place on a small stack."""
+    if sess.get("topic") == "stem_project_menu":
+        return
+    place = None
+    if sess.get("path") == "STEM" and _activity_id_from_topic(sess.get("topic")):
+        place = {"path": "STEM", "topic": sess.get("topic"),
+                 "language": None}
+        sess["stem_topic"] = sess.get("topic")
+        sess["stem_saved_path"] = "STEM"
+        sess["stem_saved_language"] = None
+    elif sess.get("path") == "Language" and sess.get("language"):
+        place = {"path": "Language", "topic": sess.get("topic"),
+                 "language": sess.get("language")}
+        sess["stem_topic"] = sess.get("topic")
+        sess["stem_saved_path"] = "Language"
+        sess["stem_saved_language"] = sess.get("language")
+    if place:
+        stack = sess.setdefault("stem_saved_stack", [])
+        if not stack or stack[-1] != place:
+            stack.append(place)
+        del stack[:-5]
+
+
+def is_stem_shuffle_request(message):
+    low = re.sub(r"\s+", " ", (message or "").strip().lower()).strip(" .,!?")
+    return low in ("shuffle choices", "shuffle", "shuffle activities",
+                   "shuffle projects", "more choices", "different choices",
+                   "new choices", "reroll", "roll again", "mix them up")
+
+
+def parse_stem_activity_choice(message, options=None):
+    """Activity id from a button label, alias, or menu number."""
+    low = re.sub(r"\s+", " ", (message or "").strip().lower()).strip(" .,!?")
+    low = re.sub(r"^(?:please )?(?:let'?s |lets )?"
+                 r"(?:choose|pick|do|build|make|try|start|switch to|change to) "
+                 r"(?:the )?", "", low)
+    low = re.sub(r"^(?:the|a|an) ", "", low)
+    numbers = {"1": 0, "2": 1, "3": 2, "one": 0, "two": 1, "three": 2,
+               "first": 0, "second": 1, "third": 2,
+               "option 1": 0, "option 2": 1, "option 3": 2,
+               "number 1": 0, "number 2": 1, "number 3": 2}
+    if options and low in numbers and numbers[low] < len(options):
+        return options[numbers[low]]
+    for activity_id, spec in STEM_ACTIVITIES.items():
+        names = (spec[0].lower(),) + spec[1]
+        if low in names:
+            return activity_id
+    return None
+
+
+def start_stem_activity(sess, activity_id):
+    label, _aliases, materials, start, _test, _reflect = (
+        STEM_ACTIVITIES[activity_id])
+    sess["path"] = "STEM"
+    sess["language"] = None
+    sess["stem_menu_options"] = []
+    if activity_id == "paper_bridge":
+        topic = "paper_bridge_predict"
+        text = ("Let us build a paper bridge. Step one, put two books "
+                "a hand apart. Step two, lay one sheet of paper across. "
+                "Step three, predict first: will it hold a coin? "
+                "Answer yes, no, or maybe.")
+        buttons = ["Yes", "No", "Maybe", "More choices"]
+    elif activity_id == "paper_airplane":
+        topic = "paper_airplane"
+        text = "Paper airplane time. You need " + materials + ". " + start
+        buttons = ["More choices"]
+    elif activity_id == "tower":
+        topic = "tower"
+        text = "Tower time. You need " + materials + ". " + start
+        buttons = ["More choices"]
+    else:
+        topic = activity_id
+        text = (label + " time. You need " + materials + ". " + start)
+        buttons = ["More choices"]
+    sess["topic"] = topic
+    back = _saved_back_label(sess)
+    if back and _activity_id_from_topic(sess.get("stem_topic")) != activity_id:
+        buttons.append(back)
+    return text, topic, buttons
+
 
 
 def is_stem_project_menu_request(message):
@@ -678,10 +899,11 @@ def is_stem_project_menu_request(message):
             ("activitys", "activities"), ("activitie", "activity"),
             ("projcts", "projects"), ("proejcts", "projects"),
             ("projets", "projects"), ("projct", "project"),
-            ("steem", "stem"), ("stemm", "stem")):
+            ("steem", "stem"), ("stemm", "stem"), ("steam", "stem")):
         low = re.sub(r"\b" + typo + r"\b", fixed, low)
     noun = r"(?:projects?|activit(?:y|ies)|builds?|experiments?)"
     patterns = (
+        r"^(?:give me )?(?:a )?(?:build idea|stem idea|steam idea)$",
         r"^what (?:other )?(?:stem )?" + noun +
         r" (?:can|could|should) we (?:do|build|try|make)"
         r"(?: today)?(?: in stem)?$",
@@ -695,7 +917,7 @@ def is_stem_project_menu_request(message):
         r"^(?:what )?(?:stem )?" + noun + r"(?: for)? today$",
         r"^(?:show|list|give me) (?:me )?(?:the )?(?:other )?"
         r"(?:stem )?" + noun + r"(?: for today| today)?$",
-        r"^(?:another|a different|a new|other) "
+        r"^(?:another|a different|a new|other|more) "
         r"(?:stem )?" + noun + r"(?: please)?$",
         r"^(?:switch|change) (?:the )?(?:stem )?"
         + noun + r"(?: please)?$",
@@ -805,14 +1027,28 @@ def stem_return_prompt(sess, topic=None):
             "Build one layer at a time, count as you go, and tell "
             "me your number when it first wobbles."),
     }
+    if topic == "stem_project_menu":
+        return stem_menu_text(sess)
     if topic in prompts:
         return prompts[topic]
+    activity_id = _activity_id_from_topic(topic)
+    if activity_id:
+        spec = STEM_ACTIVITIES[activity_id]
+        if topic.endswith("_test"):
+            return spec[4]
+        if topic.endswith("_reflect"):
+            return spec[5]
+        return spec[3]
     return PATH_REPLIES["STEM"]
 
 
 def with_stem_return(sess, reply):
     if sess.get("path") == "STEM" and sess.get("stage") == "active":
-        return reply + "\nBack to our bridge: " + stem_return_prompt(sess)
+        if sess.get("topic") == "stem_project_menu":
+            return reply + "\nBack to our choices:\n" + stem_menu_text(sess)
+        activity_id = _activity_id_from_topic(sess.get("topic"))
+        label = "bridge" if activity_id == "paper_bridge" else "project"
+        return reply + f"\nBack to our {label}: " + stem_return_prompt(sess)
     return reply
 
 
@@ -844,59 +1080,78 @@ def deterministic_continuation(sess, message):
     topic = sess.get("topic")
     if sess.get("path") == "STEM":
         prediction = prediction_answer(message)
-        if is_stem_project_menu_request(message):
-            if topic and str(topic).startswith("paper_bridge"):
-                sess["stem_topic"] = topic
-            return STEM_PROJECT_MENU, "stem_project_menu"
+        if is_stem_shuffle_request(message) or is_stem_project_menu_request(message):
+            preserve_stem_place(sess)
+            text, buttons = open_stem_menu(
+                sess, shuffle=is_stem_shuffle_request(message)
+                or topic == "stem_project_menu")
+            return text, "stem_project_menu", buttons
         if topic == "stem_project_menu":
-            if any(k in low for k in ("back to bridge", "bridge")):
+            if re.match(r"^(?:back|return|go back) to (?:the )?(?:bridge|project|stem|building|language)(?: please)?$", low.strip(" .,!?")):
+                # Handler restores saved places before caps; this is a
+                # deterministic safety net for direct continuation calls.
                 saved_topic = sess.get("stem_topic") or "paper_bridge_predict"
-                return ("Back to our bridge: " +
-                        stem_return_prompt(sess, saved_topic), saved_topic)
-            if not any(k in low for k in ("airplane", "plane", "tower")):
-                return STEM_PROJECT_MENU, "stem_project_menu"
-        if any(k in low for k in ("bent", "fell", "collapsed", "broke",
-                                  "sagged", "did not hold", "didn't hold")):
+                return ("Back to our project: " +
+                        stem_return_prompt(sess, saved_topic), saved_topic,
+                        ["More choices"])
+            choice = parse_stem_activity_choice(
+                message, sess.get("stem_menu_options") or [])
+            if choice:
+                return start_stem_activity(sess, choice)
+            return None
+        choice = parse_stem_activity_choice(message)
+        if choice and choice != _activity_id_from_topic(topic):
+            preserve_stem_place(sess)
+            return start_stem_activity(sess, choice)
+        if (str(topic or "").startswith("paper_bridge")
+                and any(k in low for k in ("bent", "fell", "collapsed", "broke",
+                                  "sagged", "did not hold", "didn't hold"))):
             return (f"That bend is data. Fold the paper edges up "
                     "like little walls, test the coin again, and tell me: "
                     "did it hold longer this time?",
                     "paper_bridge_retest")
-        if "airplane" in low or "plane" in low:
-            if str(topic or "").startswith("paper_bridge"):
-                sess["stem_topic"] = topic
-            return (f"Paper airplane time. Fold one sheet in "
-                    "half, fold the top corners to the middle, fold the "
-                    "wings down, and predict: far or loopy? Throw gently "
-                    "and tell me what you noticed.", "paper_airplane")
-        if "tower" in low:
-            if str(topic or "").startswith("paper_bridge"):
-                sess["stem_topic"] = topic
-            return (f"Tower time. Stack cups or blocks, one at a "
-                    "time, and predict how tall before it wobbles. Test "
-                    "it, count the layers, and tell me your number.",
-                    "tower")
-        if any(k in low for k in ("build idea", "idea", "paper bridge",
-                                  "bridge", "what shall we build",
+        if any(k in low for k in ("build idea", "idea", "what shall we build",
                                   "what can we build", "build something")):
-            return (f"Let us build a paper bridge. Step one, put "
-                    "two books a hand apart. Step two, lay one sheet of "
-                    "paper across. Step three, predict first: will it "
-                    "hold a coin? Answer yes, no, or maybe.",
-                    "paper_bridge_predict")
-        if prediction and topic == "paper_airplane":
+            preserve_stem_place(sess)
+            text, buttons = open_stem_menu(sess)
+            return text, "stem_project_menu", buttons
+        activity_id = _activity_id_from_topic(topic)
+        if activity_id not in (None, "paper_bridge", "paper_airplane", "tower"):
+            spec = STEM_ACTIVITIES[activity_id]
+            if topic == activity_id:
+                return ("Great prediction. " + spec[4],
+                        activity_id + "_test", ["More choices"])
+            if topic == activity_id + "_test":
+                return ("Good noticing. " + spec[5],
+                        activity_id + "_reflect", ["More choices"])
+            if topic == activity_id + "_reflect":
+                preserve_stem_place(sess)
+                text, buttons = open_stem_menu(
+                    sess, intro="You engineered that. How did your feelings change when it worked? Pick another STEM/STEAM build. I shuffled today's choices:")
+                return text, "stem_project_menu", buttons
+        if topic == "paper_airplane" and (prediction or len(low.split()) <= 4):
             return ("Good prediction. Throw it gently once, then "
                     "tell me: did it fly far, loop, or dive? What "
-                    "did you notice first?", "paper_airplane_test")
-        if prediction and topic == "tower":
+                    "did you notice first?", "paper_airplane_test",
+                    ["More choices"])
+        if topic == "paper_airplane_test":
+            preserve_stem_place(sess)
+            text, buttons = open_stem_menu(
+                sess, intro="Good noticing. What small change made the biggest difference? Pick another STEM/STEAM build. I shuffled today's choices:")
+            return text, "stem_project_menu", buttons
+        if topic == "tower" and (prediction or any(ch.isdigit() for ch in low)
+                                 or len(low.split()) <= 4):
             return ("Good prediction. Build one layer at a time, "
                     "count as you go, and tell me your number when "
-                    "it first wobbles.", "tower_test")
+                    "it first wobbles.", "tower_test", ["More choices"])
+        if topic == "tower_test":
+            preserve_stem_place(sess)
+            text, buttons = open_stem_menu(
+                sess, intro="Good noticing. What small change made the biggest difference? Pick another STEM/STEAM build. I shuffled today's choices:")
+            return text, "stem_project_menu", buttons
         if prediction and not topic:
-            return ("Let us test that prediction with a paper "
-                    "bridge. Put two books a hand apart, lay one "
-                    "sheet across, and predict first: will it hold "
-                    "a coin? Answer yes, no, or maybe.",
-                    "paper_bridge_predict")
+            text, buttons = open_stem_menu(sess)
+            return text, "stem_project_menu", buttons
         if topic in ("paper_bridge", "paper_bridge_predict") and prediction:
             openings = {
                 "yes": "Great prediction: yes, it will hold.",
@@ -906,14 +1161,15 @@ def deterministic_continuation(sess, message):
             return (openings[prediction] +
                     " Now test it gently: place the coin in the "
                     "middle of the paper bridge. What did you notice "
-                    "when the coin landed?", "paper_bridge_test")
+                    "when the coin landed?", "paper_bridge_test",
+                    ["More choices"])
         if topic == "paper_bridge_test" and prediction:
             if prediction == "yes":
                 return ("It held, strong engineering. Now fold both "
                         "long edges up like a tray, move the books a "
                         "little wider, and predict again. How wide can "
                         "your bridge stretch before it bends?",
-                        "paper_bridge_retest")
+                        "paper_bridge_retest", ["More choices"])
             if prediction == "no":
                 return ("That result is data. Fold both long edges "
                         "up like little walls, test the coin again, "
@@ -921,21 +1177,28 @@ def deterministic_continuation(sess, message):
                         "paper_bridge_retest")
             return ("Let us look closely and test once more, slowly. "
                     "Did the paper stay flat, bend a little, or fold? "
-                    "What did you notice?", "paper_bridge_test")
+                    "What did you notice?", "paper_bridge_test",
+                    ["More choices"])
         if topic == "paper_bridge_retest" and prediction:
             if prediction == "yes":
                 return ("It held longer, strong engineering. What "
                         "small change made the biggest difference, and "
                         "how did your feelings change when it worked?",
-                        "paper_bridge_reflect")
+                        "paper_bridge_reflect", ["More choices"])
             if prediction == "no":
                 return ("Still bending is useful data. What one small "
                         "change could we test next: shorter bridge, "
                         "taller walls, or another sheet?",
-                        "paper_bridge_reflect")
+                        "paper_bridge_reflect", ["More choices"])
             return ("Maybe means we need one more careful test. "
                     "Watch the middle of the paper as the coin lands. "
-                    "What changes first?", "paper_bridge_retest")
+                    "What changes first?", "paper_bridge_retest",
+                    ["More choices"])
+        if topic == "paper_bridge_reflect":
+            preserve_stem_place(sess)
+            text, buttons = open_stem_menu(
+                sess, intro="You engineered that. Pick another STEM/STEAM build. I shuffled today's choices:")
+            return text, "stem_project_menu", buttons
         if (str(topic or "").startswith("paper_bridge")
                 and topic != "paper_bridge_predict"
                 and any(k in low for k in ("held", "worked", "done",
@@ -1088,6 +1351,10 @@ class AnnieService:
                         "language": restored.get("language"),
                         "topic": restored.get("topic"),
                         "stem_topic": restored.get("stem_topic"),
+                        "stem_menu_options": restored.get("stem_menu_options") or [],
+                        "stem_saved_path": restored.get("stem_saved_path"),
+                        "stem_saved_language": restored.get("stem_saved_language"),
+                        "stem_saved_stack": restored.get("stem_saved_stack") or [],
                         "started": restored.get("started"),
                         "warned": bool(restored.get("warned")),
                         "demo_mode": bool(restored.get("demo_mode")),
@@ -1106,7 +1373,9 @@ class AnnieService:
             if sess is None:
                 sess = {"stage": "awaiting_path", "path": None,
                         "language": None, "topic": None,
-                        "stem_topic": None,
+                        "stem_topic": None, "stem_menu_options": [],
+                        "stem_saved_path": None,
+                        "stem_saved_language": None, "stem_saved_stack": [],
                         "started": None, "last": now, "warned": False,
                         "pending_translation": None,
                         "last_phrase": None,
@@ -1141,6 +1410,11 @@ class AnnieService:
             sess["path"] = None
             sess["language"] = None
             sess["topic"] = None
+            sess["stem_topic"] = None
+            sess["stem_menu_options"] = []
+            sess["stem_saved_path"] = None
+            sess["stem_saved_language"] = None
+            sess["stem_saved_stack"] = []
             sess["pending_translation"] = None
             sess["last_phrase"] = None
             sess["last_phrase_english"] = None
@@ -1162,6 +1436,11 @@ class AnnieService:
             sess["path"] = None
             sess["language"] = None
             sess["topic"] = None
+            sess["stem_topic"] = None
+            sess["stem_menu_options"] = []
+            sess["stem_saved_path"] = None
+            sess["stem_saved_language"] = None
+            sess["stem_saved_stack"] = []
             sess["pending_translation"] = None
             sess["last_phrase"] = None
             sess["last_phrase_english"] = None
@@ -1213,21 +1492,50 @@ class AnnieService:
                     sess, reply, contextual_target)))
 
         if re.match(r"^(?:back|return|go\s+back)\s+to\s+(?:the\s+)?"
-                    r"(?:bridge|stem|building)(?:\s+please)?$",
+                    r"(?:bridge|project|stem|building|language)(?:\s+please)?$",
                     message.strip().lower().strip(" .,!?")):
-            # Restore the saved bridge step after a language detour.
-            saved_topic = sess.get("stem_topic") or sess.get("topic")
-            if saved_topic or sess.get("path") == "STEM":
-                sess["stage"] = "active"
-                sess["path"] = "STEM"
-                sess["language"] = None
-                sess["topic"] = saved_topic
+            stack = sess.get("stem_saved_stack") or []
+            target_word = message.strip().lower().strip(" .,!?").split()[-1]
+            top = {}
+            if target_word == "bridge":
+                for index in range(len(stack) - 1, -1, -1):
+                    if _activity_id_from_topic(stack[index].get("topic")) == "paper_bridge":
+                        top = stack.pop(index); break
+            elif target_word == "language":
+                for index in range(len(stack) - 1, -1, -1):
+                    if stack[index].get("path") == "Language":
+                        top = stack.pop(index); break
+            elif stack:
+                top = stack.pop()
+            if top.get("path") == "Language" or (not top and sess.get("stem_saved_path") == "Language" and sess.get("stem_saved_language")):
+                language = top.get("language") or sess["stem_saved_language"]
+                sess["stage"] = "active"; sess["path"] = "Language"
+                sess["language"] = language
+                sess["topic"] = top.get("topic") or sess.get("stem_topic") or f"{language.lower()}_practice"
+                sess["stem_menu_options"] = []
                 if not sess.get("started"):
                     sess["started"] = now
+                starter = LANGUAGE_STARTERS.get(language.lower(), "")
+                return 200, payload("Back to " + language + ":\n" + starter)
+            saved_topic = top.get("topic") or sess.get("stem_topic")
+            if not saved_topic and sess.get("topic") != "stem_project_menu":
+                saved_topic = sess.get("topic")
+            if saved_topic or sess.get("path") == "STEM":
+                sess["stage"] = "active"; sess["path"] = "STEM"
+                sess["language"] = None; sess["topic"] = saved_topic
+                sess["stem_menu_options"] = []
+                next_stem = next((x for x in reversed(stack)
+                                  if x.get("path") == "STEM"), None)
+                sess["stem_topic"] = next_stem.get("topic") if next_stem else None
+                if not sess.get("started"):
+                    sess["started"] = now
+                label = ("bridge" if _activity_id_from_topic(saved_topic)
+                         == "paper_bridge" else "project")
                 return 200, payload(
-                    "Back to our bridge: " + stem_return_prompt(sess))
+                    f"Back to our {label}: " + stem_return_prompt(sess),
+                    buttons=["More choices"])
             return 200, payload(
-                "No bridge is saved yet. What shall we build today, "
+                "No project is saved yet. What shall we build today, "
                 "STEM or Language?", buttons=["STEM", "Language"])
 
         pending_phrase = sess.get("pending_translation")
@@ -1302,9 +1610,12 @@ class AnnieService:
             # awaiting_path this starts Language; active STEM or
             # another language switches deterministically.
             saved_bridge = (sess.get("topic")
-                            if sess.get("path") == "STEM" else None)
+                            if sess.get("path") == "STEM"
+                            and sess.get("topic") != "stem_project_menu"
+                            else None)
             if saved_bridge:
-                sess["stem_topic"] = saved_bridge
+                preserve_stem_place(sess)
+            sess["stem_menu_options"] = []
             sess["stage"] = "active"
             sess["path"] = "Language"
             sess["language"] = label
@@ -1356,14 +1667,22 @@ class AnnieService:
                 message.strip(" .!?"), sess["language"].lower()))
 
         if (sess["stage"] == "awaiting_path"
-                and is_stem_project_menu_request(message)):
+                and (is_stem_project_menu_request(message)
+                     or is_stem_shuffle_request(message))):
             sess["stage"] = "active"
-            sess["path"] = "STEM"
-            sess["language"] = None
-            sess["topic"] = "stem_project_menu"
             if not sess.get("started"):
                 sess["started"] = now
-            return 200, payload(STEM_PROJECT_MENU)
+            text, buttons = open_stem_menu(sess)
+            return 200, payload(text, buttons=buttons)
+        if sess["stage"] == "awaiting_path":
+            direct_activity = parse_stem_activity_choice(message)
+            if direct_activity:
+                sess["stage"] = "active"
+                if not sess.get("started"):
+                    sess["started"] = now
+                text, _topic, buttons = start_stem_activity(
+                    sess, direct_activity)
+                return 200, payload(text, buttons=buttons)
 
         if sess["stage"] == "awaiting_path" and language_answer:
             lang = language_answer
@@ -1430,18 +1749,18 @@ class AnnieService:
         low = message.lower()
         continuation = (None if just_chose_path
                         else deterministic_continuation(sess, message))
-        if just_chose_path:
-            # Deterministic: zero LLM spend, no greeting reset possible.
+        if just_chose_path == "STEM":
+            text, buttons = open_stem_menu(
+                sess, intro="Great choice. STEM it is. Pick one STEM/STEAM build. I shuffled today's choices:")
+            reply = {"text": text, "quick_replies": buttons}
+        elif just_chose_path:
             reply = {"text": PATH_REPLIES[just_chose_path], "quick_replies": []}
-        elif is_stem_project_menu_request(message):
-            # Project switch interrupt: list choices and preserve the
-            # current bridge step. The timer never hijacks the menu.
-            if str(sess.get("topic") or "").startswith("paper_bridge"):
-                sess["stem_topic"] = sess["topic"]
-            sess["path"] = "STEM"
-            sess["language"] = None
-            sess["topic"] = "stem_project_menu"
-            reply = {"text": STEM_PROJECT_MENU, "quick_replies": []}
+        elif is_stem_shuffle_request(message) or is_stem_project_menu_request(message):
+            preserve_stem_place(sess)
+            text, buttons = open_stem_menu(
+                sess, shuffle=is_stem_shuffle_request(message)
+                or sess.get("topic") == "stem_project_menu")
+            reply = {"text": text, "quick_replies": buttons}
         elif low.strip(" .,!?") in ("stem", "language"):
             # Repeating the chosen path restates it deterministically.
             # Language with a chosen language restates that starter,
@@ -1451,9 +1770,11 @@ class AnnieService:
             if repeat_path == "Language" and sess.get("language"):
                 lang_key = sess["language"].lower()
                 reply = {"text": LANGUAGE_STARTERS[lang_key], "quick_replies": []}
+            elif repeat_path == "STEM":
+                preserve_stem_place(sess)
+                text, buttons = open_stem_menu(sess)
+                reply = {"text": text, "quick_replies": buttons}
             else:
-                if repeat_path == "STEM":
-                    sess["language"] = None
                 reply = {"text": PATH_REPLIES[repeat_path], "quick_replies": []}
         elif is_california_guard_question(message):
             reply = {"text": CALIFORNIA_GUARD_ANSWER,
@@ -1473,14 +1794,29 @@ class AnnieService:
             reply = {"text": COURSE_PRICING_ANSWER, "quick_replies": []}
         elif any(k in low for k in ("price", "pricing", "cost", "how much")):
             reply = {"text": PRICING_ANSWER, "quick_replies": []}
+        elif parse_stem_activity_choice(
+                message, sess.get("stem_menu_options") or []) and (
+                sess.get("topic") == "stem_project_menu"
+                or sess.get("path") != "Language"
+                or re.match(r"^(?:please )?(?:let'?s |lets )?(?:choose|pick|do|build|make|try|start|switch to|change to)\b",
+                            message.strip().lower())):
+            choice = parse_stem_activity_choice(
+                message, sess.get("stem_menu_options") or [])
+            if sess.get("topic") != "stem_project_menu":
+                preserve_stem_place(sess)
+            text, _topic, buttons = start_stem_activity(sess, choice)
+            reply = {"text": text, "quick_replies": buttons}
         elif language_answer:
             # A bare language name starts or switches language from
             # any path, including Spanish right after STEM.
             lang = language_answer
             saved_bridge = (sess.get("topic")
-                            if sess.get("path") == "STEM" else None)
+                            if sess.get("path") == "STEM"
+                            and sess.get("topic") != "stem_project_menu"
+                            else None)
             if saved_bridge:
-                sess["stem_topic"] = saved_bridge
+                preserve_stem_place(sess)
+            sess["stem_menu_options"] = []
             sess["path"] = "Language"
             sess["language"] = _language_label(lang)
             sess["topic"] = f"{lang}_practice"
@@ -1489,8 +1825,10 @@ class AnnieService:
         elif continuation:
             # Known follow up: deterministic steps, zero LLM spend, so
             # Groq empty or error replies cannot strand the session.
-            text_cont, sess["topic"] = continuation
-            reply = {"text": text_cont, "quick_replies": []}
+            text_cont, sess["topic"] = continuation[:2]
+            reply = {"text": text_cont,
+                     "quick_replies": list(continuation[2])
+                     if len(continuation) > 2 else []}
         elif len(message.split()) == 1:
             # Bare unknown word: translation/course offer, never
             # captured as identity and never sent to the LLM. This
@@ -1530,12 +1868,19 @@ class AnnieService:
         elif lane == "demo":
             remaining = max(0, daily_cap - daily_used - 1)
         log.info("chat ok lane=%s count=1", lane)
-        return 200, payload(text, buttons=[], remaining=remaining)
+        return 200, payload(text, buttons=reply.get("quick_replies") or [], remaining=remaining)
 
+
+    def _resume_buttons(self, sess):
+        if sess.get("topic") == "stem_project_menu":
+            return stem_menu_buttons(sess)
+        if sess.get("path") == "STEM":
+            return ["More choices"]
+        return []
 
     def _resume_prompt(self, sess):
         if sess.get("topic") == "stem_project_menu":
-            return STEM_PROJECT_MENU
+            return stem_menu_text(sess)
         if sess.get("path") == "STEM":
             return stem_return_prompt(sess)
         if sess.get("path") == "Language" and sess.get("language"):
@@ -1574,7 +1919,9 @@ class AnnieService:
             if sess is None:
                 sess = {"stage": "awaiting_path", "path": None,
                         "language": None, "topic": None,
-                        "stem_topic": None, "started": None,
+                        "stem_topic": None, "stem_menu_options": [],
+                        "stem_saved_path": None,
+                        "stem_saved_language": None, "stem_saved_stack": [], "started": None,
                         "warned": False, "pending_translation": None,
                         "last_phrase": None,
                         "last_phrase_english": None,
@@ -1628,7 +1975,8 @@ class AnnieService:
             reply = DEMO_ON_ANSWER
             if sess.get("path"):
                 reply += "\n" + self._resume_prompt(sess)
-                return command_payload(reply)
+                return command_payload(
+                    reply, buttons=self._resume_buttons(sess))
             return command_payload(
                 reply + " What shall we build today, STEM or Language?",
                 buttons=["STEM", "Language"])
@@ -1638,13 +1986,16 @@ class AnnieService:
             reply = DEMO_OFF_ANSWER
             if sess.get("path"):
                 reply += "\n" + self._resume_prompt(sess)
-            return command_payload(reply)
+            return command_payload(
+                reply, buttons=self._resume_buttons(sess))
         if start_over:
             demo = bool(sess.get("demo_mode"))
             self.brain.clear(session_id)
             sess.update({"stage": "awaiting_path", "path": None,
                          "language": None, "topic": None,
-                         "stem_topic": None, "started": None,
+                         "stem_topic": None, "stem_menu_options": [],
+                         "stem_saved_path": None,
+                         "stem_saved_language": None, "stem_saved_stack": [], "started": None,
                          "warned": False, "pending_translation": None,
                          "last_phrase": None,
                          "last_phrase_english": None,
@@ -1660,7 +2011,8 @@ class AnnieService:
             sess["warned"] = True
             return command_payload(
                 "Five more minutes. We keep building right here.\n" +
-                self._resume_prompt(sess))
+                self._resume_prompt(sess),
+                buttons=self._resume_buttons(sess))
         if resume or (keep_going and (sess.get("paused")
                                       or sess.get("resume_available"))):
             if sess.get("path") or sess.get("resume_available"):
@@ -1670,7 +2022,8 @@ class AnnieService:
                 sess["started"] = now; sess["warned"] = False
                 return command_payload(
                     "Welcome back. We saved your place, so we restart "
-                    "right here.\n" + self._resume_prompt(sess))
+                    "right here.\n" + self._resume_prompt(sess),
+                    buttons=self._resume_buttons(sess))
             return command_payload(
                 "No saved place yet. What shall we build today, "
                 "STEM or Language?", buttons=["STEM", "Language"])
