@@ -33,7 +33,8 @@ from zoneinfo import ZoneInfo
 import requests
 from flask import Flask, Response, abort, jsonify, request
 
-from annie_brain import (MANTRA, STEEL_WHEEL_ANSWER,
+from annie_brain import (LANGUAGE_STARTERS, MANTRA, STEEL_LANGUAGES,
+                         STEEL_WHEEL_ANSWER,
                          AnnieBrain, is_steel_wheel_question)
 from counters import LANES, default_store, parse_access_codes
 import voice as voice_mod
@@ -584,45 +585,7 @@ PATH_REPLIES = {
                  "another STEEL WHEEL language?"),
 }
 
-LANGUAGE_STARTERS = {
-    "spanish": ("\u00a1Hola, {name}! Spanish it is. Hola means hello. "
-                "Can you say hola back to me?"),
-    "french": ("Bonjour, {name} ! On parle fran\u00e7ais maintenant. "
-               "Bonjour est notre salutation. Peux-tu me dire "
-               "bonjour ?"),
-    "japanese": ("\u3053\u3093\u306b\u3061\u306f, {name}! Japanese it is. "
-                 "That greeting sounds like konnichiwa. Can you say it "
-                 "back to me?"),
-    "mandarin": ("\u4f60\u597d\uff0c{name}\uff01\nN\u01d0 h\u01ceo, {name}!\n"
-                 "\u6211\u4eec\u73b0\u5728\u8bf4\u4e2d\u6587\u3002\n"
-                 "W\u01d2men xi\u00e0nz\u00e0i shu\u014d Zh\u014dngw\u00e9n.\n"
-                 "\u4f60\u80fd\u8bf4\u4f60\u597d\u5417\uff1f\n"
-                 "N\u01d0 n\u00e9ng shu\u014d n\u01d0 h\u01ceo ma?"),
-    "chinese": ("\u4f60\u597d\uff0c{name}\uff01\nN\u01d0 h\u01ceo, {name}!\n"
-                "\u6211\u4eec\u73b0\u5728\u8bf4\u4e2d\u6587\u3002\n"
-                "W\u01d2men xi\u00e0nz\u00e0i shu\u014d Zh\u014dngw\u00e9n.\n"
-                "\u4f60\u80fd\u8bf4\u4f60\u597d\u5417\uff1f\n"
-                "N\u01d0 n\u00e9ng shu\u014d n\u01d0 h\u01ceo ma?"),
-    "somali": ("Salaam, {name}! Somali it is. Salaam is a warm hello. "
-               "Can you say salaam back to me?"),
-    "hindi": ("Namaste, {name}! Hindi it is. Namaste is a warm hello. "
-              "Can you say namaste back to me?"),
-    "arabic": ("Marhaba, {name}! Arabic it is. Marhaba means hello. "
-               "Can you say marhaba back to me?"),
-    "german": ("Hallo, {name}! German it is. Hallo means hello. "
-               "Can you say hallo back to me?"),
-    "italian": ("Ciao, {name}! Italian it is. Ciao means hello. "
-                "Can you say ciao back to me?"),
-    "portuguese": ("Ol\u00e1, {name}! Portuguese it is. "
-                   "Ol\u00e1 means hello. Can you say it back to me?"),
-    "russian": ("\u041f\u0440\u0438\u0432\u0435\u0442, {name}! "
-                "\u0422\u0435\u043f\u0435\u0440\u044c \u0433\u043e\u0432\u043e\u0440\u0438\u043c "
-                "\u043f\u043e-\u0440\u0443\u0441\u0441\u043a\u0438. "
-                "\u041c\u043e\u0436\u0435\u0448\u044c \u0441\u043a\u0430\u0437\u0430\u0442\u044c "
-                "\u043f\u0440\u0438\u0432\u0435\u0442?"),
-    "korean": ("Annyeong, {name}! Korean it is. Annyeong means hello. "
-               "Can you say annyeong back to me?"),
-}
+# LANGUAGE_STARTERS imported from annie_brain: all 27, native plus pronunciation.
 
 _NAME_ASK_MARKERS = ("first name", "what's your name", "what is your name",
                      "whats your name", "your name?")
@@ -652,7 +615,7 @@ RESERVED_NON_NAMES = {
     "hey", "start", "yes", "no", "ok", "okay", "switch", "change",
     "speak", "talk", "say", "to", "in", "please", "now", "lets",
     "let's", "use", "using", "language", "languages",
-}
+} | set(STEEL_LANGUAGES) | {"chinese", "indonesian", "farsi", "bahasa"} | set(STEEL_LANGUAGES) | {"chinese", "indonesian", "farsi", "bahasa"} | set(STEEL_LANGUAGES) | {"chinese", "indonesian", "farsi", "bahasa"}
 
 _JAPANESE_NAME_READINGS = {"lotus": "\u308d\u30fc\u305f\u3059"}
 
@@ -712,19 +675,35 @@ def parse_language_switch(message):
 
 
 def _language_label(lang_key):
-    return "Mandarin" if lang_key == "chinese" else lang_key.title()
+    labels = {"chinese": "Mandarin", "indonesian": "Bahasa Indonesia",
+              "bahasa indonesia": "Bahasa Indonesia", "farsi": "Persian"}
+    return labels.get(lang_key, lang_key.title())
 
 
 def _japanese_name_ack(name):
     reading = _JAPANESE_NAME_READINGS.get((name or "").lower())
     if reading:
         return (f"\u308f\u304b\u308a\u307e\u3057\u305f\u3001{reading}"
-                "\u3055\u3093\u3002\u306a\u307e\u3048\u306f "
-                f"{reading}\u3067\u3059\u306d\u3002"
-                "\u3064\u3065\u3051\u307e\u3057\u3087\u3046\u3002")
+                "\u3055\u3093\u3002\nWakarimashita, "
+                f"{name}-san.\nMeaning: I understand, {name}.\n\u306a\u307e\u3048\u306f "
+                f"{reading}\u3067\u3059\u306d\u3002\n"
+                f"Namae wa {name} desu ne.\nMeaning: Your name is {name}, right?\n"
+                "\u3064\u3065\u3051\u307e\u3057\u3087\u3046\u3002\n"
+                "Tsuzukemashou.\nMeaning: Let us continue.")
     return ("\u308f\u304b\u308a\u307e\u3057\u305f\u3002"
             "\u306a\u307e\u3048\u3092 \u304b\u3048\u307e\u3057\u305f\u3002"
             "\u3064\u3065\u3051\u307e\u3057\u3087\u3046\u3002")
+
+
+def _russian_name_ack(name):
+    """Name correction in Russian, Cyrillic plus pronunciation."""
+    return (f"\u041f\u043e\u043d\u044f\u0442\u043d\u043e, {name}.\n"
+            f"Ponyatno, {name}.\nMeaning: Got it, {name}.\n"
+            "\u0421\u043f\u0430\u0441\u0438\u0431\u043e \u0437\u0430 "
+            "\u043f\u043e\u043f\u0440\u0430\u0432\u043a\u0443.\n"
+            "Spasibo za popravku.\nMeaning: Thank you for the correction.\n"
+            "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u043c.\n"
+            "Prodolzhim.\nMeaning: Let us continue.")
 
 
 def deterministic_continuation(sess, message):
@@ -770,33 +749,107 @@ def deterministic_continuation(sess, message):
                     "your bridge stretch before it bends?", "paper_bridge")
     if sess.get("path") == "Language":
         language = (sess.get("language") or "").lower()
-        if language == "russian" and any(
-                k in low for k in ("privet", "\u043f\u0440\u0438\u0432\u0435\u0442")):
-            return (f"\u041f\u0440\u0438\u0432\u0435\u0442, {name}! "
-                    "\u041a\u0430\u043a \u0442\u044b \u0441\u0435\u0433\u043e\u0434\u043d\u044f "
-                    "\u0441\u0435\u0431\u044f \u0447\u0443\u0432\u0441\u0442\u0432\u0443\u0435\u0448\u044c?",
-                    "russian_practice")
+        if language == "russian":
+            # Every Russian phrase below is Cyrillic first, with its
+            # Latin transliteration pronunciation directly underneath.
+            if any(k in low for k in ("privet",
+                                      "\u043f\u0440\u0438\u0432\u0435\u0442")):
+                return (f"\u041f\u0440\u0438\u0432\u0435\u0442, {name}!\n"
+                        f"Privet, {name}!\nMeaning: Hello, {name}!\n"
+                        "\u041a\u0430\u043a \u0442\u044b \u0441\u0435\u0433\u043e\u0434\u043d\u044f "
+                        "\u0441\u0435\u0431\u044f "
+                        "\u0447\u0443\u0432\u0441\u0442\u0432\u0443\u0435\u0448\u044c?\n"
+                        "Kak ty segodnya sebya chuvstvuyesh?\nMeaning: How do you feel today?",
+                        "russian_feelings")
+            if topic == "russian_feelings" and any(
+                    k in low for k in (
+                        "khorosho", "normalno", "plokho", "good", "okay",
+                        "ok", "bad", "fine", "great",
+                        "\u0445\u043e\u0440\u043e\u0448\u043e",
+                        "\u043d\u043e\u0440\u043c\u0430\u043b\u044c\u043d\u043e",
+                        "\u043f\u043b\u043e\u0445\u043e")):
+                return (f"\u0425\u043e\u0440\u043e\u0448\u043e "
+                        f"\u0441\u043b\u044b\u0448\u0430\u0442\u044c, {name}!\n"
+                        f"Khorosho slyshat, {name}!\nMeaning: Good to hear, {name}!\n"
+                        "\u0422\u0435\u043f\u0435\u0440\u044c \u0441\u043a\u0430\u0436\u0438: "
+                        "\u0441\u043f\u0430\u0441\u0438\u0431\u043e.\n"
+                        "Teper skazhi: spasibo.\nMeaning: Now say thank you.",
+                        "russian_thanks")
+            if any(k in low for k in ("spasibo",
+                                      "\u0441\u043f\u0430\u0441\u0438\u0431\u043e")):
+                return (f"\u041f\u043e\u0436\u0430\u043b\u0443\u0439\u0441\u0442\u0430, {name}!\n"
+                        f"Pozhaluysta, {name}!\nMeaning: You are welcome, {name}!\n"
+                        "\u0422\u0435\u043f\u0435\u0440\u044c \u0441\u0447\u0438\u0442\u0430\u0435\u043c: "
+                        "\u043e\u0434\u0438\u043d, \u0434\u0432\u0430, "
+                        "\u0442\u0440\u0438.\n"
+                        "Teper schitayem: odin, dva, tri.\nMeaning: Now we count: one, two, three.\n"
+                        "\u041c\u043e\u0436\u0435\u0448\u044c "
+                        "\u043f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c?\n"
+                        "Mozhesh povtorit?\nMeaning: Can you repeat it?",
+                        "russian_counting")
+            if topic == "russian_counting" and any(
+                    k in low for k in ("odin", "dva", "tri",
+                                       "\u043e\u0434\u0438\u043d",
+                                       "\u0434\u0432\u0430",
+                                       "\u0442\u0440\u0438")):
+                return (f"\u041c\u043e\u043b\u043e\u0434\u0435\u0446, {name}!\n"
+                        f"Molodets, {name}!\nMeaning: Well done, {name}!\n"
+                        "\u0427\u0442\u043e \u0442\u044b \u043b\u044e\u0431\u0438\u0448\u044c "
+                        "\u0441\u0442\u0440\u043e\u0438\u0442\u044c?\n"
+                        "Chto ty lyubish stroit?\nMeaning: What do you like to build?",
+                        "russian_building")
+            if topic == "russian_building":
+                return ("\u041e\u0442\u043b\u0438\u0447\u043d\u0430\u044f "
+                        "\u0438\u0434\u0435\u044f!\n"
+                        "Otlichnaya ideya!\nMeaning: Great idea!\n"
+                        "\u041a\u0430\u043a\u043e\u0433\u043e \u0446\u0432\u0435\u0442\u0430 "
+                        "\u0431\u0443\u0434\u0435\u0442 \u0442\u0432\u043e\u044f "
+                        "\u043f\u043e\u0441\u0442\u0440\u043e\u0439\u043a\u0430?\n"
+                        "Kakogo tsveta budet tvoya postroyka?\nMeaning: What color will your build be?",
+                        "russian_color")
+            if topic == "russian_color":
+                return (f"\u041a\u0440\u0430\u0441\u0438\u0432\u044b\u0439 "
+                        f"\u0432\u044b\u0431\u043e\u0440, {name}!\n"
+                        f"Krasivyy vybor, {name}!\nMeaning: Beautiful choice, {name}!\n"
+                        "\u0427\u0442\u043e \u043c\u044b \u043f\u043e\u0441\u0442\u0440\u043e\u0438\u043c "
+                        "\u0438\u0437 \u044d\u0442\u043e\u0433\u043e "
+                        "\u0446\u0432\u0435\u0442\u0430?\n"
+                        "Chto my postroim iz etogo tsveta?\nMeaning: What shall we build from this color?",
+                        "russian_building_idea")
         if language == "spanish" or "spanish" in low:
             if "gracias" in low:
-                return (f"\u00a1De nada, {name}! Gracias means thank "
-                        "you, de nada means you are welcome. Count with "
-                        "me: uno, dos, tres. Can you say uno, dos, tres "
-                        "back?", "spanish_practice")
+                return (f"\u00a1De nada, {name}!\nDEH NAH-dah, {name}!\nMeaning: You are welcome, {name}!\n"
+                        "Cuenta conmigo: uno, dos, tres.\n"
+                        "KWEN-tah kohn-MEE-goh: OO-noh, dohs, tres.\nMeaning: Count with me: one, two, three.",
+                        "spanish_practice")
             if any(k in low for k in ("hola", "hello", "practice",
                                       "say it", "again")):
-                return (f"\u00a1Muy bien, {name}! Hola back to you. Now "
-                        "try gracias, it means thank you. Can you say "
-                        "gracias?", "spanish_practice")
+                return (f"\u00a1Muy bien, {name}!\nMOO-ee bee-EN, {name}!\nMeaning: Very good, {name}!\n"
+                        "Ahora di gracias.\nah-OH-rah dee GRAH-see-ahs.\nMeaning: Now say thank you.",
+                        "spanish_practice")
     return None
 
 
 def generic_continuation(sess):
     """Socratic continuation when the LLM reply is unusable."""
     name = sess.get("name") or "friend"
+    if (sess.get("path") == "Language"
+            and (sess.get("language") or "").lower() == "russian"):
+        return (f"\u0425\u043e\u0440\u043e\u0448\u0430\u044f "
+                f"\u043f\u0440\u0430\u043a\u0442\u0438\u043a\u0430, {name}!\n"
+                f"Khoroshaya praktika, {name}!\nMeaning: Good practice, {name}!\n"
+                "\u0421\u043a\u0430\u0436\u0438 \u043f\u0440\u0438\u0432\u0435\u0442 "
+                "\u0435\u0449\u0451 \u0440\u0430\u0437, \u043c\u0435\u0434\u043b\u0435\u043d\u043d\u043e "
+                "\u0438 \u0433\u043e\u0440\u0434\u043e.\n"
+                "Skazhi privet eshchyo raz, medlenno i gordo.\nMeaning: Say hello one more time, slow and proud.\n"
+                "\u041a\u0430\u043a\u043e\u0435 \u0441\u043b\u043e\u0432\u043e "
+                "\u0431\u044b\u043b\u043e \u0441\u0430\u043c\u044b\u043c "
+                "\u043b\u0451\u0433\u043a\u0438\u043c?\n"
+                "Kakoye slovo bylo samym lyogkim?\nMeaning: Which word was easiest?")
     if sess.get("path") == "Language" and sess.get("language"):
-        return (f"Good practice, {name}. Say the greeting one more time "
-                f"in {sess['language']}, slow and proud. Which word felt "
-                "easiest to say?")
+        starter = LANGUAGE_STARTERS.get(sess["language"].lower())
+        if starter:
+            return starter.format(name=name)
     if sess.get("path") == "STEM":
         return (f"Good building, {name}. What did you notice just now, "
                 "and what is one small change we can test next?")
@@ -928,6 +981,8 @@ class AnnieService:
             sess["name"] = correction
             if (sess.get("language") or "").lower() == "japanese":
                 return 200, payload(_japanese_name_ack(correction))
+            if (sess.get("language") or "").lower() == "russian":
+                return 200, payload(_russian_name_ack(correction))
             if sess["stage"] == "awaiting_path":
                 return 200, payload(
                     f"Got it, {correction}. Thank you for telling me. "
@@ -1041,6 +1096,16 @@ class AnnieService:
             with self.lock:
                 self.sessions.pop(session_id, None)
             log.info("chat session_close lane=%s count=1", lane)
+            if (sess.get("language") or "").lower() == "russian":
+                return 200, payload(
+                    "\u041d\u0430\u0448\u0438 \u0434\u0435\u0441\u044f\u0442\u044c "
+                    "\u043c\u0438\u043d\u0443\u0442 "
+                    "\u043f\u0440\u043e\u043b\u0435\u0442\u0435\u043b\u0438!\n"
+                    "Nashi desyat minut proleteli!\n"
+                    "\u041f\u043e\u043a\u0430\u0436\u0438 \u0432\u0437\u0440\u043e\u0441\u043b\u043e\u043c\u0443 "
+                    "\u0441\u0432\u043e\u044e \u0440\u0430\u0431\u043e\u0442\u0443.\n"
+                    "Pokazhi vzroslomu svoyu rabotu.\n" + MANTRA,
+                    closed=True)
             return 200, payload(
                 "Our 10 minutes flew by. Show a grown up what you made. "
                 + MANTRA, closed=True)
@@ -1105,7 +1170,7 @@ class AnnieService:
               and low.strip(" .,!?") in LANGUAGE_STARTERS):
             # A bare language name selects or switches language.
             lang = low.strip(" .,!?")
-            sess["language"] = "Mandarin" if lang == "chinese" else lang.title()
+            sess["language"] = _language_label(lang)
             sess["topic"] = f"{lang}_practice"
             reply = {"text": LANGUAGE_STARTERS[lang].format(
                 name=sess["name"]), "quick_replies": []}
@@ -1118,6 +1183,16 @@ class AnnieService:
             lang_note = (f" Chosen language is {sess['language']}, reply "
                          f"in {sess['language']} unless they switch."
                          if sess.get("language") else "")
+            if sess.get("language"):
+                lang_note += (" Pronunciation format is mandatory for "
+                              "all 27 STEEL WHEEL languages: each "
+                              "target-language phrase first in native "
+                              "script, then Line 2 pronunciation in English letters, then Line 3 English meaning.  Japanese hiragana "
+                              "plus romaji, Mandarin simplified plus "
+                              "pinyin, Russian Cyrillic plus "
+                              "transliteration, and the same native plus "
+                              "pronunciation pairing for every other "
+                              "language.")
             context = (f"[Session context: first name is {sess.get('name')}, "
                        f"chosen path is {sess.get('path')}.{lang_note} "
                        f"Never ask for the first name or path again.] "
@@ -1135,7 +1210,14 @@ class AnnieService:
                 and not sess["warned"]
                 and now - sess["started"] >= WARN_SECONDS):
             sess["warned"] = True
-            text += " Two minutes left, let us finish strong."
+            if (sess.get("language") or "").lower() == "russian":
+                text += ("\n\u041e\u0441\u0442\u0430\u043b\u043e\u0441\u044c "
+                         "\u0434\u0432\u0435 \u043c\u0438\u043d\u0443\u0442\u044b, "
+                         "\u0437\u0430\u043a\u043e\u043d\u0447\u0438\u043c "
+                         "\u0441\u0438\u043b\u044c\u043d\u043e.\n"
+                         "Ostalos dve minuty, zakonchim silno.\nMeaning: Two minutes left, let us finish strong.")
+            else:
+                text += " Two minutes left, let us finish strong."
         remaining = None
         if monthly_cap is not None:
             remaining = max(0, monthly_cap - monthly_used)
