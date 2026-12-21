@@ -571,6 +571,7 @@ def encode_session_state(sess):
     # identity or personal information exists in session state.
     raw = json.dumps({k: sess.get(k) for k in
                       ("stage", "path", "language", "topic", "stem_topic",
+                       "stem_language",
                        "stem_menu_options", "stem_saved_path", "stem_saved_stack",
                        "stem_saved_language",
                        "started", "warned", "pending_translation",
@@ -603,6 +604,9 @@ def decode_session_state(token):
             "path": data.get("path"),
             "language": data.get("language"),
             "topic": data.get("topic"),
+            "stem_language": (data.get("stem_language")
+                              if data.get("stem_language")
+                              in STEEL_LANGUAGES else None),
             "stem_topic": (data.get("stem_topic")
                            if isinstance(data.get("stem_topic"), str)
                            and len(data.get("stem_topic")) <= 64 else None),
@@ -616,7 +620,10 @@ def decode_session_state(token):
                                 else None),
             "stem_saved_stack": ([{
                 "path": x.get("path"), "topic": x.get("topic"),
-                "language": x.get("language")}
+                "language": x.get("language"),
+                "stem_language": (x.get("stem_language")
+                                  if x.get("stem_language")
+                                  in STEEL_LANGUAGES else None)}
                 for x in data.get("stem_saved_stack", [])
                 if isinstance(x, dict)
                 and x.get("path") in ("STEM", "Language")
@@ -715,6 +722,354 @@ STEM_ACTIVITIES = {
 }
 assert len(STEM_ACTIVITIES) == 30
 
+# STEM project language switching, Dec 20 2026. English is the
+# default. The project itself switches language only when prompted
+# in chat ("in japanese", "switch to spanish", "continue in
+# french") or when the learner types in that language. Every
+# project prompt then gives native script, pronunciation in
+# English letters, and English meaning, for all 27 languages.
+# Japanese stays pure hiragana. Mandarin keeps English syllables
+# plus pinyin. Russian keeps English | Cyrillic | Pronunciation.
+_PROJECT_MEANINGS = {
+    "build": "Let's build together.",
+    "predict": "Predict first: what will happen?",
+    "test": "Test it gently. What did you notice?",
+    "reflect": "What changed? Tell me.",
+}
+PROJECT_LANGUAGE_LINES = {
+    "english": {
+        "build": ("Let's build together.", "lets bild tuh-GETH-er"),
+        "predict": ("Predict first: what will happen?", "pree-DIKT furst: wut wil HAP-en"),
+        "test": ("Test it gently. What did you notice?", "test it JENT-lee. wut did yoo NOH-tis"),
+        "reflect": ("What changed? Tell me.", "wut chaynj'd? tel mee"),
+    },
+    "spanish": {
+        "build": ("Construyamos juntos.", "kohn-stroo-YAH-mohs HOON-tohs"),
+        "predict": ("Predice primero: ¿qué pasará?", "preh-DEE-seh pree-MEH-roh: keh pah-sah-RAH"),
+        "test": ("Pruébalo con cuidado. ¿Qué notaste?", "proo-EH-bah-loh kohn kwee-DAH-doh. keh noh-TAH-steh"),
+        "reflect": ("¿Qué cambió? Cuéntame.", "keh kahm-BEE-oh? KWEN-tah-meh"),
+    },
+    "japanese": {
+        "build": ("いっしょに つくりましょう。", "ees-shoh nee tsoo-koo-ree-mah-shoh."),
+        "predict": ("まず よそうしましょう。なにが おこりますか。", "mah-zoo yoh-soh shee-mah-shoh. nah-nee gah oh-koh-ree-mahss kah."),
+        "test": ("そっと ためしましょう。なにに きづきましたか。", "soht-toh tah-meh shee-mah-shoh. nah-nee nee kee-zoo-kee-mahsh-tah kah."),
+        "reflect": ("なにが かわりましたか。おしえてください。", "nah-nee gah kah-wah-ree-mahsh-tah kah. oh-shee-eh-teh koo-dah-sai."),
+    },
+    "hindi": {
+        "build": ("चलो साथ में बनाते हैं।", "chuh-LOH SAHTH meh buh-NAH-teh hehn"),
+        "predict": ("पहले अनुमान लगाओ: क्या होगा?", "peh-LEH uh-noo-MAHN luh-GAH-oh: KYAH HOH-gah"),
+        "test": ("धीरे से परखो। तुमने क्या देखा?", "DHEE-reh seh puh-RAH-khoh. TOOM-neh KYAH DEH-khah"),
+        "reflect": ("क्या बदला? मुझे बताओ।", "KYAH BUD-lah? MOO-jheh buh-TAH-oh"),
+    },
+    "french": {
+        "build": ("Construisons ensemble.", "kohn-stroo-ee-ZOHN ahn-SAHM-bluh"),
+        "predict": ("Prédis d'abord : que va-t-il se passer ?", "preh-DEE dah-BOR: kuh vah-TEEL suh pah-SEH"),
+        "test": ("Essaie doucement. Qu'as-tu remarqué ?", "eh-SEH doos-MAHN. kah-TYOO ruh-mar-KEH"),
+        "reflect": ("Qu'est-ce qui a changé ? Dis-le-moi.", "kes-kee ah shahn-ZHEH? dee-luh-MWAH"),
+    },
+    "mandarin": {
+        "build": ("我们一起建。", "woh-muhn ee-chee jee-EN (Wǒmen yìqǐ jiàn.)"),
+        "predict": ("先猜一猜：会发生什么？", "shee-EN tsai ee tsai: hway fah-shung shuh-muh (Xiān cāi yì cāi: huì fāshēng shénme?)"),
+        "test": ("轻轻试一试。你发现了什么？", "cheeng-cheeng shih ee shih. nee fah-shee-EN luh shuh-muh (Qīngqīng shì yí shì. Nǐ fāxiànle shénme?)"),
+        "reflect": ("什么变了？告诉我。", "shuh-muh bee-EN luh? gow-soo woh (Shénme biànle? Gàosu wǒ.)"),
+    },
+    "arabic": {
+        "build": ("لنبنِ معا.", "lin-BAH-nee MAH-ahn"),
+        "predict": ("توقع أولا: ماذا سيحدث؟", "tah-WAH-kah AH-wah-lahn: MAH-zah sah-YAH-duth"),
+        "test": ("جرب بلطف. ماذا لاحظت؟", "JAH-rib bee-LOOTF. MAH-zah LAH-hazt"),
+        "reflect": ("ما الذي تغير؟ أخبرني.", "mah ah-LAH-zee tah-GHAH-yar? AKH-bir-nee"),
+    },
+    "portuguese": {
+        "build": ("Vamos construir juntos.", "VAH-moosh kohn-stroo-EER ZHOON-toosh"),
+        "predict": ("Preveja primeiro: o que vai acontecer?", "preh-VEH-zhah pree-MAY-roh: oo keh vy ah-kohn-teh-SEHR"),
+        "test": ("Teste com cuidado. O que você notou?", "TESH-chee kohn kwee-DAH-doo. oo keh voh-SEH noh-TOH"),
+        "reflect": ("O que mudou? Conte para mim.", "oo keh moo-DOH? KOHN-chee PAH-rah meeng"),
+    },
+    "russian": {
+        "build": ("Давайте строить вместе.", "dah-VY-tee STROH-eet VMYES-teh"),
+        "predict": ("Сначала предскажи: что произойдёт?", "snah-CHAH-lah pret-skah-ZHEE: shtoh pra-ee-zay-DYOT"),
+        "test": ("Проверь осторожно. Что ты заметил?", "pra-VYEHR as-ta-ROZH-na. shtoh tih za-MYEH-teel"),
+        "reflect": ("Что изменилось? Расскажи мне.", "shtoh ee-zee-MEE-ee-las? ras-skah-ZHEE mnyeh"),
+    },
+    "bahasa indonesia": {
+        "build": ("Ayo membangun bersama.", "AH-yoh mem-BAH-ngoon ber-SAH-mah"),
+        "predict": ("Tebak dulu: apa yang akan terjadi?", "teh-BAHK DOO-loo: AH-pah yahng AH-kahn ter-JAH-dee"),
+        "test": ("Coba dengan lembut. Apa yang kamu lihat?", "CHOH-bah DUH-ngahn lem-BOOT. AH-pah yahng KAH-moo LEE-haht"),
+        "reflect": ("Apa yang berubah? Ceritakan padaku.", "AH-pah yahng ber-oo-BAH? chuh-ree-TAH-kahn pah-DAH-koo"),
+    },
+    "vietnamese": {
+        "build": ("Cùng xây dựng nhé.", "koong sai YOONG nyeh"),
+        "predict": ("Đoán trước: điều gì sẽ xảy ra?", "dwahn tru-UK: dee-oo yee seh sai rah"),
+        "test": ("Thử nhẹ nhàng. Bạn nhận thấy gì?", "thuh nyeh NYAHNG. ban nyun thay yee"),
+        "reflect": ("Điều gì đã thay đổi? Kể cho tôi nghe.", "dee-oo yee dah thai DOY? keh chaw toy ngeh"),
+    },
+    "german": {
+        "build": ("Bauen wir zusammen.", "BOW-en veer tsoo-ZAH-men"),
+        "predict": ("Rate zuerst: Was wird passieren?", "RAH-teh tsoo-EHRST: vahs veert pah-SEE-ren"),
+        "test": ("Teste es vorsichtig. Was hast du bemerkt?", "TES-teh es FOR-zikh-tikh. vahs hahst doo beh-MEHRKT"),
+        "reflect": ("Was hat sich verändert? Erzähl es mir.", "vahs haht zikh fehr-EN-dert? ehr-TSEHL es meer"),
+    },
+    "korean": {
+        "build": ("함께 만들어요.", "HAHM-kkeh mahn-duh-ruh-yoh"),
+        "predict": ("먼저 예상해요: 무슨 일이 일어날까요?", "MUHN-juh yeh-SAHNG-heh-yoh: MOO-sun EE-ree ee-ruh-NAHL-kkah-yoh"),
+        "test": ("조심히 시험해요. 무엇을 보았나요?", "JOH-shee-mee shee-HUHM-heh-yoh. MOO-uh-sul boh-AHT-nah-yoh"),
+        "reflect": ("무엇이 바뀌었나요? 말해 주세요.", "MOO-uh-shee bah-KKWEE-uh-nah-yoh? mahl-HEH joo-seh-yoh"),
+    },
+    "italian": {
+        "build": ("Costruiamo insieme.", "koh-stroo-YAH-moh een-SYEH-meh"),
+        "predict": ("Prevedi prima: cosa succederà?", "preh-VEH-dee PREE-mah: KOH-zah soo-cheh-deh-RAH"),
+        "test": ("Provalo piano. Cosa hai notato?", "PROH-vah-loh PYAH-noh. KOH-zah ai noh-TAH-toh"),
+        "reflect": ("Cosa è cambiato? Raccontami.", "KOH-zah eh kahm-BYAH-toh? rah-KOHN-tah-mee"),
+    },
+    "tamil": {
+        "build": ("சேர்ந்து கட்டுவோம்.", "SEHRN-dhoo KAHT-too-vohm"),
+        "predict": ("முதலில் ஊகிக்கவும்: என்ன நடக்கும்?", "MOO-dhah-lil OO-geek-kah-voom: EN-nah nah-DAHK-koom"),
+        "test": ("மெதுவாக சோதிக்கவும். என்ன கவனித்தீர்கள்?", "MEH-dhoo-vah-gah SOH-dheek-kah-voom. EN-nah gah-vah-NEET-theer-gahl"),
+        "reflect": ("என்ன மாறியது? என்னிடம் சொல்லுங்கள்.", "EN-nah MAH-ree-yah-dhoo? EN-nee-dahm SOHL-loong-gahl"),
+    },
+    "thai": {
+        "build": ("มาสร้างด้วยกัน.", "mah SAHNG doo-ay gahn"),
+        "predict": ("เดาก่อน: จะเกิดอะไรขึ้น?", "dow GOHN: jah GUT ah-ry KUHN"),
+        "test": ("ลองอย่างเบา ๆ คุณสังเกตเห็นอะไร?", "lohng yahng bow bow. koon SAHNG-get hen ah-ry"),
+        "reflect": ("อะไรเปลี่ยนไป? เล่าให้ฉันฟัง.", "ah-ry PLEE-an py? low hy chahn fahng"),
+    },
+    "gujarati": {
+        "build": ("ચાલો સાથે મળીને બનાવીએ.", "CHAH-loh SAH-theh muh-LEE-neh buh-NAH-vee-eh"),
+        "predict": ("પહેલા અનુમાન કરો: શું થશે?", "peh-HEH-lah uh-noo-MAHN kuh-ROH: shoo THAH-sheh"),
+        "test": ("હળવેથી ચકાસો. તમે શું જોયું?", "HAHL-veh-thee chuh-KAH-soh. tah-MEH shoo JOY-oo"),
+        "reflect": ("શું બદલાયું? મને કહો.", "shoo BUD-lah-yoo? muh-NEH kuh-HOH"),
+    },
+    "polish": {
+        "build": ("Budujmy razem.", "boo-DOOY-mih RAH-zem"),
+        "predict": ("Najpierw zgadnij: co się stanie?", "NY-pyehrsh ZGAHD-neey: tsoh sheh STAH-nyeh"),
+        "test": ("Sprawdź delikatnie. Co zauważyłeś?", "sprahvch deh-lee-KAHT-nyeh. tsoh zah-oo-vah-ZHIH-wesh"),
+        "reflect": ("Co się zmieniło? Opowiedz mi.", "tsoh sheh zmyeh-NEE-woh? oh-POH-vyech mee"),
+    },
+    "ukrainian": {
+        "build": ("Будуймо разом.", "boo-DOOY-moh RAH-zom"),
+        "predict": ("Спочатку вгадай: що станеться?", "spo-CHAH-tkoo VHAD-ai: shcho STAH-net-sya"),
+        "test": ("Перевір обережно. Що ти помітив?", "peh-reh-VEER oh-beh-REZH-noh. shcho tih poh-MEE-tiv"),
+        "reflect": ("Що змінилося? Розкажи мені.", "shcho zmee-NEE-loh-sya? roz-kah-ZHIH meh-NEE"),
+    },
+    "persian": {
+        "build": ("بیا با هم بسازیم.", "bee-YAH bah hahm beh-sah-ZEEM"),
+        "predict": ("اول حدس بزن: چه اتفاقی می‌افتد؟", "AH-val hahds beh-ZAHN: cheh et-teh-FAH-ghee mee-ohf-TAHD"),
+        "test": ("با ملایمت امتحان کن. چه دیدی؟", "bah moh-lah-YEH-maht em-teh-HAHN kohn. cheh DEE-dee"),
+        "reflect": ("چه چیزی تغییر کرد؟ به من بگو.", "cheh CHEE-zee tahg-YEER kahrd? beh mahn beh-GOO"),
+    },
+    "turkish": {
+        "build": ("Birlikte inşa edelim.", "beer-leek-TEH een-SHAH eh-deh-LEEM"),
+        "predict": ("Önce tahmin et: ne olacak?", "UN-jeh tah-MEEN et: neh oh-lah-JAHK"),
+        "test": ("Nazikçe dene. Ne fark ettin?", "nah-zeek-CHEH deh-NEH. neh fahrk et-TEEN"),
+        "reflect": ("Ne değişti? Bana anlat.", "neh deh-YEESH-tee? BAH-nah ahn-LAHT"),
+    },
+    "telugu": {
+        "build": ("కలిసి నిర్మిద్దాం.", "kah-LEE-see neer-MEED-dahm"),
+        "predict": ("ముందు ఊహించండి: ఏమి జరుగుతుంది?", "MOON-doo OO-heen-chan-dee: EH-mee jah-ROO-goo-toon-dee"),
+        "test": ("నెమ్మదిగా పరీక్షించండి. మీరు ఏమి గమనించారు?", "NEM-mah-dee-gah pah-REEK-sheen-chan-dee. MEE-roo EH-mee gah-mah-NEEN-chah-roo"),
+        "reflect": ("ఏమి మారింది? నాకు చెప్పండి.", "EH-mee MAH-reen-dee? NAH-koo CHEP-pan-dee"),
+    },
+    "marathi": {
+        "build": ("चला एकत्र बनवूया.", "chuh-LAH EH-kah-trah buh-nuh-VOO-yah"),
+        "predict": ("आधी अंदाज लावा: काय होईल?", "AH-dhee ahn-DAHJ LAH-vah: kai hoh-EEL"),
+        "test": ("हळूवारपणे तपासा. तुम्ही काय पाहिले?", "huh-LOO-vahr-puh-neh tuh-PAH-sah. TOOM-hee kai PAH-hee-leh"),
+        "reflect": ("काय बदलले? मला सांगा.", "kai BUD-luh-leh? muh-LAH SAHN-gah"),
+    },
+    "bengali": {
+        "build": ("চলো একসাথে বানাই.", "CHOH-loh EK-shah-theh BAH-ny"),
+        "predict": ("আগে অনুমান করো: কী হবে?", "AH-geh oh-noo-MAHN KOH-roh: kee HOH-beh"),
+        "test": ("আস্তে পরীক্ষা করো. তুমি কী দেখলে?", "AHS-teh poh-REEK-khah KOH-roh. TOO-mee kee DEKH-leh"),
+        "reflect": ("কী বদলালো? আমাকে বলো.", "kee BOD-lah-loh? AH-mah-keh BOH-loh"),
+    },
+    "urdu": {
+        "build": ("آؤ مل کر بنائیں۔", "OW mil kahr buh-NAH-en"),
+        "predict": ("پہلے اندازہ لگاؤ: کیا ہوگا؟", "PEH-leh ahn-DAH-zah luh-GOW: KYAH HOH-gah"),
+        "test": ("آہستہ آزماؤ۔ تم نے کیا دیکھا؟", "AH-his-tah AHZ-mow. tum neh KYAH DEH-khah"),
+        "reflect": ("کیا بدلا؟ مجھے بتاؤ۔", "KYAH BUD-lah? MOO-jheh buh-TAH-oh"),
+    },
+    "somali": {
+        "build": ("Aan wada dhisno.", "ahn WAH-dah DHEES-noh"),
+        "predict": ("Marka hore qiyaas: maxaa dhici doona?", "MAHR-kah HOH-reh kee-YAHS: mah-HAH DHEE-chee DOH-nah"),
+        "test": ("Si tartiib ah u tijaabi. Maxaad aragtay?", "see tahr-TEEB ah oo tee-JAH-bee. mah-HAHD ah-RAHG-tai"),
+        "reflect": ("Maxaa isbeddelay? Ii sheeg.", "mah-HAH ees-BED-deh-lai? ee shehg"),
+    },
+    "latin": {
+        "build": ("Una aedificemus.", "OO-nah ai-dee-fee-KEH-moos"),
+        "predict": ("Primum conice: quid accidet?", "PREE-moom KOH-nee-keh: kwid AHK-kee-det"),
+        "test": ("Leniter experire. Quid animadvertisti?", "LEH-nee-ter eks-peh-REE-reh. kwid ah-nee-mahd-vehr-TEES-tee"),
+        "reflect": ("Quid mutatum est? Mihi narra.", "kwid moo-TAH-toom est? MEE-hee NAH-rah"),
+    },
+}
+assert set(PROJECT_LANGUAGE_LINES) == set(STEEL_LANGUAGES)
+assert len(PROJECT_LANGUAGE_LINES) == 27
+
+# Exact Japanese Color Rainbow start, pure hiragana.
+_COLOR_RAINBOW_JAPANESE = (
+    "いろの にじを つくりましょう。こっぷと みずと ぺえぱあたおると "
+    "あらえる まあかあか しょくよう しきそが いります。"
+    "ぺえぱあたおるの はしに いろを ぬって、りょうはしを みずに "
+    "つけてください。どの いろが いちばん とおくまで いくか "
+    "よそうしましょう。",
+    "ee-roh noh nee-jee oh tsoo-koo-ree-mah-shoh. kohp-poo toh "
+    "mee-zoo toh peh-eh-pah-ah-tah-oh-roo toh ah-rah-eh-roo mah-ah-kah-ah kah "
+    "shoh-koo-yoh shee-kee-soh gah ee-ree-mahss. peh-eh-pah-ah-tah-oh-roo "
+    "noh hah-shee nee ee-roh oh noot-teh, ryoh-hah-shee oh mee-zoo "
+    "nee tsoo-keh-teh koo-dah-sai. doh-noh ee-roh gah ee-chee-bahn "
+    "toh-oh-koo mah-deh ee-koo kah yoh-soh shee-mah-shoh.")
+
+# Country matching: talk in china means Mandarin, russia means
+# Russian, india means Hindi, and so on for every STEEL WHEEL
+# language country. Used by project switches and language answers.
+COUNTRY_LANGUAGE_ALIASES = {
+    "america": "english", "usa": "english",
+    "united states": "english", "england": "english",
+    "uk": "english", "united kingdom": "english",
+    "australia": "english", "canada": "english",
+    "spain": "spanish", "mexico": "spanish",
+    "japan": "japanese", "india": "hindi", "france": "french",
+    "china": "mandarin", "taiwan": "mandarin",
+    "saudi arabia": "arabic", "egypt": "arabic",
+    "uae": "arabic", "dubai": "arabic", "qatar": "arabic",
+    "jordan": "arabic", "morocco": "arabic",
+    "portugal": "portuguese", "brazil": "portuguese",
+    "russia": "russian", "indonesia": "bahasa indonesia",
+    "vietnam": "vietnamese", "germany": "german",
+    "austria": "german", "korea": "korean",
+    "south korea": "korean", "italy": "italian",
+    "sri lanka": "tamil", "tamil nadu": "tamil",
+    "thailand": "thai", "gujarat": "gujarati",
+    "poland": "polish", "ukraine": "ukrainian",
+    "iran": "persian", "turkey": "turkish",
+    "turkiye": "turkish", "türkiye": "turkish",
+    "andhra pradesh": "telugu", "telangana": "telugu",
+    "maharashtra": "marathi", "bangladesh": "bengali",
+    "west bengal": "bengali", "pakistan": "urdu",
+    "somalia": "somali", "vatican": "latin",
+    "vatican city": "latin", "ancient rome": "latin",
+}
+_PROJECT_LANGUAGE_ALIASES = {"chinese": "mandarin",
+                             "indonesian": "bahasa indonesia",
+                             "farsi": "persian"}
+_PROJECT_LANGUAGE_ALIASES.update(COUNTRY_LANGUAGE_ALIASES)
+
+
+def parse_project_language_prompt(text):
+    """Language to switch the STEM project itself into, or None.
+
+    Anchored commands only, so "say cute in japanese" stays a
+    translation and "teach me japanese" stays a language lesson.
+    "in japanese" during a project continues that project in
+    Japanese instead of jumping to the greeting starter.
+    """
+    low = re.sub(r"\s+", " ", (text or "").strip().lower()).strip(" .,!?")
+    langs = "|".join(sorted(
+        set(STEEL_LANGUAGES) | set(_PROJECT_LANGUAGE_ALIASES),
+        key=len, reverse=True))
+    patterns = (
+        rf"^(?:please\s+)?(?:now\s+)?in\s+({langs})(?:\s+please)?$",
+        rf"^(?:please\s+)?(?:switch|change)(?:\s+(?:the\s+)?(?:project|language|it))?\s+(?:to|into)\s+({langs})(?:\s+please)?$",
+        rf"^(?:please\s+)?(?:continue|keep\s+going|do\s+(?:this|it)|build|explain|tell\s+me|say\s+it|speak|talk)\s+(?:in\s+)?({langs})(?:\s+please)?$",
+        rf"^(?:please\s+)?(?:project|stem|steam)\s+in\s+({langs})(?:\s+please)?$",
+        rf"^(?:let'?s|lets)\s+(?:build|continue|do\s+(?:this|it))\s+in\s+({langs})(?:\s+please)?$",
+        rf"^(?:please\s+)?(?:talk|speak)\s+like\s+(?:in\s+)?({langs})(?:\s+please)?$",
+        rf"^(?:please\s+)?(?:the\s+)?language\s+of\s+({langs})(?:\s+please)?$",
+        rf"^({langs})\s+language(?:\s+please)?$",
+    )
+    for pattern in patterns:
+        match = re.match(pattern, low)
+        if match:
+            language = match.group(1)
+            return _PROJECT_LANGUAGE_ALIASES.get(language, language)
+    return None
+
+
+_TYPED_GREETING_LANGUAGES = {
+    "hola": "spanish", "bonjour": "french", "ciao": "italian",
+    "hallo": "german", "olá": "portuguese", "ola": "portuguese",
+    "halo": "bahasa indonesia", "merhaba": "turkish",
+    "salaam": "somali", "salve": "latin", "cześć": "polish",
+    "czesc": "polish", "xin chào": "vietnamese",
+    "konnichiwa": "japanese", "namaste": "hindi",
+    "privet": "russian", "annyeonghaseyo": "korean",
+    "sawatdee": "thai", "marhaban": "arabic",
+    "vanakkam": "tamil", "namaskaram": "telugu",
+    "namaskar": "marathi", "pryvit": "ukrainian",
+}
+
+
+def detect_typed_project_language(text):
+    """Language the learner typed in, or None.
+
+    Script first, then a known greeting word. Typing in a
+    language during a STEM project switches the project into
+    that language. Plain English typing never switches.
+    """
+    raw = (text or "").strip()
+    low = re.sub(r"\s+", " ", raw.lower()).strip(" .,!?")
+    if low in _TYPED_GREETING_LANGUAGES:
+        return _TYPED_GREETING_LANGUAGES[low]
+    if any("\u3040" <= c <= "\u30ff" for c in raw):
+        return "japanese"
+    if any("\uac00" <= c <= "\ud7af" for c in raw):
+        return "korean"
+    if any(c in "іїєґІЇЄҐ" for c in raw):
+        return "ukrainian"
+    if any("\u0400" <= c <= "\u04ff" for c in raw):
+        return "russian"
+    if any("\u0b80" <= c <= "\u0bff" for c in raw):
+        return "tamil"
+    if any("\u0c00" <= c <= "\u0c7f" for c in raw):
+        return "telugu"
+    if any("\u0a80" <= c <= "\u0aff" for c in raw):
+        return "gujarati"
+    if any("\u0980" <= c <= "\u09ff" for c in raw):
+        return "bengali"
+    if any("\u0e00" <= c <= "\u0e7f" for c in raw):
+        return "thai"
+    if any("\u0900" <= c <= "\u097f" for c in raw):
+        return "hindi"
+    if any(c in "پچژگ" for c in raw):
+        return "persian"
+    if any(c in "ٹڈڑےھ" for c in raw):
+        return "urdu"
+    if any("\u0600" <= c <= "\u06ff" for c in raw):
+        return "arabic"
+    if any("\u4e00" <= c <= "\u9fff" for c in raw):
+        return "mandarin"
+    return None
+
+
+def localized_project_text(language, english_text, phase="build"):
+    """Project prompt in the chosen language, English meaning kept.
+
+    Native script first, pronunciation in English letters second,
+    English meaning third. The exact English project step rides
+    as the meaning, so no instruction is lost in any language.
+    """
+    language = (language or "").lower()
+    if language not in PROJECT_LANGUAGE_LINES or language == "english":
+        return english_text
+    if phase not in _PROJECT_MEANINGS:
+        phase = "build"
+    keys = ["build"] if phase == "build" else ["build", phase]
+    if (language == "japanese"
+            and ("Color Rainbow" in english_text
+                 or "color will travel" in english_text)):
+        native, pronunciation = _COLOR_RAINBOW_JAPANESE
+        return (native + "\n" + pronunciation +
+                "\nMeaning: " + english_text)
+    lines = []
+    for key in keys:
+        native, pronunciation = PROJECT_LANGUAGE_LINES[language][key]
+        if language == "russian":
+            lines.append(_PROJECT_MEANINGS[key] + " | " + native +
+                         " | " + pronunciation)
+        else:
+            lines.append(native + "\n" + pronunciation +
+                         "\nMeaning: " + _PROJECT_MEANINGS[key])
+    lines.append("Project meaning: " + english_text)
+    return "\n".join(lines)
+
 def _activity_id_from_topic(topic):
     topic = str(topic or "")
     for suffix in ("_predict", "_test", "_retest", "_reflect"):
@@ -773,7 +1128,11 @@ def stem_menu_buttons(sess):
 def stem_menu_text(sess, intro=None):
     options = [x for x in (sess.get("stem_menu_options") or [])
                if x in STEM_ACTIVITIES]
-    lines = [intro or "Pick one STEM/STEAM build. I shuffled today's choices:"]
+    intro_text = intro or "Pick one STEM/STEAM build. I shuffled today's choices:"
+    if sess.get("stem_language"):
+        intro_text = localized_project_text(
+            sess["stem_language"], intro_text, "build")
+    lines = [intro_text]
     for index, activity_id in enumerate(options[:3], 1):
         label, _aliases, materials, _start, _test, _reflect = (
             STEM_ACTIVITIES[activity_id])
@@ -807,13 +1166,15 @@ def preserve_stem_place(sess):
     place = None
     if sess.get("path") == "STEM" and _activity_id_from_topic(sess.get("topic")):
         place = {"path": "STEM", "topic": sess.get("topic"),
-                 "language": None}
+                 "language": None,
+                 "stem_language": sess.get("stem_language")}
         sess["stem_topic"] = sess.get("topic")
         sess["stem_saved_path"] = "STEM"
         sess["stem_saved_language"] = None
     elif sess.get("path") == "Language" and sess.get("language"):
         place = {"path": "Language", "topic": sess.get("topic"),
-                 "language": sess.get("language")}
+                 "language": sess.get("language"),
+                 "stem_language": None}
         sess["stem_topic"] = sess.get("topic")
         sess["stem_saved_path"] = "Language"
         sess["stem_saved_language"] = sess.get("language")
@@ -877,6 +1238,9 @@ def start_stem_activity(sess, activity_id):
         text = (label + " time. You need " + materials + ". " + start)
         buttons = ["More choices"]
     sess["topic"] = topic
+    if sess.get("stem_language"):
+        text = localized_project_text(
+            sess["stem_language"], text, "predict")
     back = _saved_back_label(sess)
     if back and _activity_id_from_topic(sess.get("stem_topic")) != activity_id:
         buttons.append(back)
@@ -958,10 +1322,13 @@ def parse_language_switch(message):
     Russian, talk in French, and let's speak Japanese.
     """
     low = (message or "").strip().lower().strip(" .,!?")
-    langs = "|".join(sorted(LANGUAGE_STARTERS, key=len, reverse=True))
+    langs = "|".join(sorted(
+        set(LANGUAGE_STARTERS) | set(COUNTRY_LANGUAGE_ALIASES),
+        key=len, reverse=True))
     patterns = (
         rf"^(?:please\s+)?(?:switch|change)(?:\s+(?:over|it|the language))?\s+(?:to|into)\s+({langs})(?:\s+please)?$",
         rf"^(?:please\s+)?(?:speak|talk|say it|use)\s+(?:in\s+)?({langs})(?:\s+please)?$",
+        rf"^(?:please\s+)?(?:talk|speak)\s+like\s+(?:in\s+)?({langs})(?:\s+please)?$",
         rf"^(?:let'?s|lets)\s+(?:speak|talk|use)\s+(?:in\s+)?({langs})(?:\s+please)?$",
         rf"^(?:in\s+)?({langs})\s+please$",
         rf"^(?:please\s+)?(?:can\s+you\s+)?teach\s+(?:me|us)\s+(?:in\s+)?({langs})(?:\s+please)?$",
@@ -970,7 +1337,8 @@ def parse_language_switch(message):
     for pattern in patterns:
         match = re.match(pattern, low)
         if match:
-            return match.group(1)
+            language = match.group(1)
+            return COUNTRY_LANGUAGE_ALIASES.get(language, language)
     return None
 
 
@@ -982,8 +1350,9 @@ def parse_language_answer(message):
     low = (message or "").strip().lower().strip(" .,!?")
     low = re.sub(r"^(?:in|to)\s+", "", low)
     low = re.sub(r"\s+please$", "", low)
-    aliases = {"chinese": "mandarin", "indonesian": "bahasa indonesia",
-               "farsi": "persian"}
+    aliases = dict({"chinese": "mandarin",
+                    "indonesian": "bahasa indonesia",
+                    "farsi": "persian"}, **COUNTRY_LANGUAGE_ALIASES)
     low = aliases.get(low, low)
     return low if low in LANGUAGE_STARTERS else None
 
@@ -1029,17 +1398,24 @@ def stem_return_prompt(sess, topic=None):
     }
     if topic == "stem_project_menu":
         return stem_menu_text(sess)
-    if topic in prompts:
-        return prompts[topic]
+    phase = ("test" if str(topic).endswith(("_test", "_retest")) else
+             "reflect" if str(topic).endswith("_reflect") else "predict")
     activity_id = _activity_id_from_topic(topic)
-    if activity_id:
+    if activity_id and phase == "predict":
         spec = STEM_ACTIVITIES[activity_id]
-        if topic.endswith("_test"):
-            return spec[4]
-        if topic.endswith("_reflect"):
-            return spec[5]
-        return spec[3]
-    return PATH_REPLIES["STEM"]
+        english = (spec[0] + " time. You need " + spec[2] +
+                   ". " + spec[3])
+    elif topic in prompts:
+        english = prompts[topic]
+    elif activity_id:
+        spec = STEM_ACTIVITIES[activity_id]
+        english = spec[4] if phase == "test" else spec[5]
+    else:
+        english = PATH_REPLIES["STEM"]
+    if sess.get("stem_language"):
+        return localized_project_text(
+            sess["stem_language"], english, phase)
+    return english
 
 
 def with_stem_return(sess, reply):
@@ -1275,8 +1651,12 @@ def generic_continuation(sess, message=""):
         if starter:
             return starter
     if sess.get("path") == "STEM":
-        return (f"Good building. What did you notice just now, "
-                "and what is one small change we can test next?")
+        english = ("Good building. What did you notice just now, "
+                   "and what is one small change we can test next?")
+        if sess.get("stem_language"):
+            return localized_project_text(
+                sess["stem_language"], english, "test")
+        return english
     return (f"Good thinking. We chose {sess.get('path')}. What "
             "did you notice, and what shall we try next?")
 
@@ -1350,6 +1730,7 @@ class AnnieService:
                         "path": restored.get("path"),
                         "language": restored.get("language"),
                         "topic": restored.get("topic"),
+                        "stem_language": restored.get("stem_language"),
                         "stem_topic": restored.get("stem_topic"),
                         "stem_menu_options": restored.get("stem_menu_options") or [],
                         "stem_saved_path": restored.get("stem_saved_path"),
@@ -1373,6 +1754,7 @@ class AnnieService:
             if sess is None:
                 sess = {"stage": "awaiting_path", "path": None,
                         "language": None, "topic": None,
+                        "stem_language": None,
                         "stem_topic": None, "stem_menu_options": [],
                         "stem_saved_path": None,
                         "stem_saved_language": None, "stem_saved_stack": [],
@@ -1415,6 +1797,7 @@ class AnnieService:
             sess["stem_saved_path"] = None
             sess["stem_saved_language"] = None
             sess["stem_saved_stack"] = []
+            sess["stem_language"] = None
             sess["pending_translation"] = None
             sess["last_phrase"] = None
             sess["last_phrase_english"] = None
@@ -1441,6 +1824,7 @@ class AnnieService:
             sess["stem_saved_path"] = None
             sess["stem_saved_language"] = None
             sess["stem_saved_stack"] = []
+            sess["stem_language"] = None
             sess["pending_translation"] = None
             sess["last_phrase"] = None
             sess["last_phrase_english"] = None
@@ -1464,8 +1848,39 @@ class AnnieService:
             if english:
                 sess["last_phrase"] = message.strip(" .!?।。")
                 sess["last_phrase_english"] = english
-            return 200, payload(with_stem_return(
-                sess, self.brain.direct_script_reply(message)))
+            if sess.get("path") == "STEM" and sess.get("stage") == "active":
+                # Typed in that language: the project itself
+                # switches and continues at the exact step. A
+                # yes/no/maybe or an answer typed in that
+                # language advances the step below instead.
+                typed = detect_typed_project_language(message)
+                topic = str(sess.get("topic") or "")
+                answering = bool(prediction_answer(message)) or (
+                    (topic.endswith("_test")
+                     or topic.endswith("_reflect"))
+                    and english not in ("Hello", "Thank you",
+                                        "Goodbye", "Cute",
+                                        "I love you"))
+                if typed and answering:
+                    sess["stem_language"] = (
+                        None if typed == "english" else typed)
+                elif typed:
+                    sess["stem_language"] = (
+                        None if typed == "english" else typed)
+                    reply = stem_return_prompt(sess)
+                    if english:
+                        reply = (self.brain.direct_script_reply(message)
+                                 + "\n" + reply)
+                    buttons = (stem_menu_buttons(sess)
+                               if topic == "stem_project_menu"
+                               else ["More choices"])
+                    return 200, payload(reply, buttons=buttons)
+                if not answering:
+                    return 200, payload(with_stem_return(
+                        sess, self.brain.direct_script_reply(message)))
+            else:
+                return 200, payload(with_stem_return(
+                    sess, self.brain.direct_script_reply(message)))
 
         contextual_target = parse_contextual_translation_request(message)
         if contextual_target:
@@ -1509,6 +1924,7 @@ class AnnieService:
                 top = stack.pop()
             if top.get("path") == "Language" or (not top and sess.get("stem_saved_path") == "Language" and sess.get("stem_saved_language")):
                 language = top.get("language") or sess["stem_saved_language"]
+                sess["stem_language"] = None
                 sess["stage"] = "active"; sess["path"] = "Language"
                 sess["language"] = language
                 sess["topic"] = top.get("topic") or sess.get("stem_topic") or f"{language.lower()}_practice"
@@ -1522,6 +1938,7 @@ class AnnieService:
                 saved_topic = sess.get("topic")
             if saved_topic or sess.get("path") == "STEM":
                 sess["stage"] = "active"; sess["path"] = "STEM"
+                sess["stem_language"] = top.get("stem_language")
                 sess["language"] = None; sess["topic"] = saved_topic
                 sess["stem_menu_options"] = []
                 next_stem = next((x for x in reversed(stack)
@@ -1538,6 +1955,27 @@ class AnnieService:
                 "No project is saved yet. What shall we build today, "
                 "STEM or Language?", buttons=["STEM", "Language"])
 
+        if sess.get("path") == "STEM" and sess.get("stage") == "active":
+            # "in japanese" during a project continues the same
+            # project in Japanese. It never jumps to the greeting
+            # starter, and English stays default until prompted
+            # here or typed in that language.
+            project_target = parse_project_language_prompt(message)
+            typed_target = (None if project_target
+                            or is_direct_script_input(message)
+                            or prediction_answer(message) else
+                            detect_typed_project_language(message))
+            target_language = project_target or typed_target
+            if target_language:
+                sess["stem_language"] = (
+                    None if target_language == "english"
+                    else target_language)
+                if sess.get("topic") == "stem_project_menu":
+                    return 200, payload(
+                        stem_menu_text(sess),
+                        buttons=stem_menu_buttons(sess))
+                return 200, payload(stem_return_prompt(sess),
+                                    buttons=["More choices"])
         pending_phrase = sess.get("pending_translation")
         language_answer = parse_language_answer(message)
         if pending_phrase and language_answer:
@@ -1616,6 +2054,7 @@ class AnnieService:
             if saved_bridge:
                 preserve_stem_place(sess)
             sess["stem_menu_options"] = []
+            sess["stem_language"] = None
             sess["stage"] = "active"
             sess["path"] = "Language"
             sess["language"] = label
@@ -1766,15 +2205,30 @@ class AnnieService:
             # Language with a chosen language restates that starter,
             # preserving only activity language.
             repeat_path = "STEM" if low.strip(" .,!?") == "stem" else "Language"
-            sess["path"] = repeat_path
-            if repeat_path == "Language" and sess.get("language"):
+            if (repeat_path == "Language" and not sess.get("language")
+                    and sess.get("stem_language")):
+                # Project was in this language; Language path
+                # starts its lesson, project place preserved.
+                lang_key = sess["stem_language"]
+                preserve_stem_place(sess)
+                sess["stem_language"] = None
+                sess["stem_menu_options"] = []
+                sess["path"] = "Language"
+                sess["language"] = _language_label(lang_key)
+                sess["topic"] = f"{lang_key}_practice"
+                reply = {"text": LANGUAGE_STARTERS[lang_key],
+                         "quick_replies": []}
+            elif repeat_path == "Language" and sess.get("language"):
+                sess["path"] = repeat_path
                 lang_key = sess["language"].lower()
                 reply = {"text": LANGUAGE_STARTERS[lang_key], "quick_replies": []}
             elif repeat_path == "STEM":
+                sess["path"] = repeat_path
                 preserve_stem_place(sess)
                 text, buttons = open_stem_menu(sess)
                 reply = {"text": text, "quick_replies": buttons}
             else:
+                sess["path"] = repeat_path
                 reply = {"text": PATH_REPLIES[repeat_path], "quick_replies": []}
         elif is_california_guard_question(message):
             reply = {"text": CALIFORNIA_GUARD_ANSWER,
@@ -1817,6 +2271,7 @@ class AnnieService:
             if saved_bridge:
                 preserve_stem_place(sess)
             sess["stem_menu_options"] = []
+            sess["stem_language"] = None
             sess["path"] = "Language"
             sess["language"] = _language_label(lang)
             sess["topic"] = f"{lang}_practice"
@@ -1826,6 +2281,15 @@ class AnnieService:
             # Known follow up: deterministic steps, zero LLM spend, so
             # Groq empty or error replies cannot strand the session.
             text_cont, sess["topic"] = continuation[:2]
+            if (sess.get("stem_language")
+                    and sess.get("path") == "STEM"
+                    and sess["topic"] != "stem_project_menu"):
+                phase = ("test" if str(sess["topic"]).endswith(("_test", "_retest"))
+                         else "reflect"
+                         if str(sess["topic"]).endswith("_reflect")
+                         else "predict")
+                text_cont = localized_project_text(
+                    sess["stem_language"], text_cont, phase)
             reply = {"text": text_cont,
                      "quick_replies": list(continuation[2])
                      if len(continuation) > 2 else []}
@@ -1919,6 +2383,7 @@ class AnnieService:
             if sess is None:
                 sess = {"stage": "awaiting_path", "path": None,
                         "language": None, "topic": None,
+                        "stem_language": None,
                         "stem_topic": None, "stem_menu_options": [],
                         "stem_saved_path": None,
                         "stem_saved_language": None, "stem_saved_stack": [], "started": None,
@@ -1995,7 +2460,7 @@ class AnnieService:
                          "language": None, "topic": None,
                          "stem_topic": None, "stem_menu_options": [],
                          "stem_saved_path": None,
-                         "stem_saved_language": None, "stem_saved_stack": [], "started": None,
+                         "stem_saved_language": None, "stem_saved_stack": [], "stem_language": None, "started": None,
                          "warned": False, "pending_translation": None,
                          "last_phrase": None,
                          "last_phrase_english": None,

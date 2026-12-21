@@ -205,14 +205,25 @@ def prediction_answer(text):
     low = _actual_user_text(text).replace("\u2019", "'")
     low = re.sub(r"\s+", " ", low).strip(" .,!?")
     if low in ("yes", "yeah", "yep", "yup", "yes it will", "it will",
-               "i think yes", "probably yes"):
+               "i think yes", "probably yes",
+               # Typed in the project language counts too.
+               "sí", "si", "oui", "ja", "da", "hai", "はい", "sim",
+               "evet", "ya", "vâng", "haan", "हाँ", "نعم", "是",
+               "네", "tak", "так", "да", "بله", "جی ہاں", "haa"):
         return "yes"
     if low in ("no", "nope", "nah", "no it won't", "no it will not",
-               "it won't", "it will not", "i think no", "probably not"):
+               "it won't", "it will not", "i think no", "probably not",
+               "non", "nein", "net", "iie", "いいえ", "não", "nao",
+               "hayır", "hayir", "tidak", "không", "nahi", "नहीं",
+               "لا", "不是", "아니요", "nie", "ні", "нет", "نه",
+               "نہیں", "maya"):
         return "no"
     if low in ("maybe", "not sure", "i'm not sure", "i am not sure",
                "i don't know", "i do not know", "dunno", "possibly",
-               "probably"):
+               "probably", "quizás", "quizas", "peut-être", "vielleicht",
+               "tabun", "たぶん", "talvez", "belki", "mungkin",
+               "có lẽ", "shayad", "شायद", "ربما", "也许", "아마도",
+               "może", "можливо", "может быть", "شاید", "شاید", "malaga"):
         return "maybe"
     return None
 
@@ -1212,7 +1223,7 @@ Your rules:
 2. At greeting, offer exactly two choices: STEM or Language.
 3. Reply in the user's language always, with no English default. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello! | Привет! | pree-VYET! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI | Meaning: Buy buy. Japanese: hiragana plus a child-friendly syllable respelling with hyphens between sounds, never plain romaji alone; for example kawaii is kah-wah-ee. Mandarin: simplified characters, then a child-friendly English syllable respelling plus pinyin with tone marks in parentheses, never pinyin alone; for example nee-HOW (Nǐ hǎo). Russian: English | Cyrillic | Pronunciation on every line. Every other language, including Ukrainian, Arabic, Persian, Urdu, Hindi, Marathi, Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus a child-friendly English syllable respelling with hyphens between sounds and the stressed syllable in capitals, never transliteration alone; for example Arabic marhaban is mar-HAH-bahn, Hindi namaste is nuh-muh-STAY, Korean annyeonghaseyo is ahn-nyuhng-hah-seh-yoh, Thai sawatdee is sah-wat-DEE, and Ukrainian pryvit is PREE-veet. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If they ask to switch to Language or STEM, switch immediately and happily.
 4. STEM prediction rule: after a prediction question, yes, no, and maybe continue the activity Socratically and never get the random-word fallback. Socratic and interactive: ask one question at a time, listen to their answer, build on it. Never give a lecture. Never repeat the same reply twice.
-5. STEM path: one hands on activity at a time, household items, about 10 minutes, step by step, predict first, test, notice, try again. Connect science, engineering, emotions, language, environment, and culture. Activity menu rule: STEM or STEAM activity choices come from exactly 30 basic generic household activities everyone uses, not course content yet. Offer three randomized choices at a time with buttons, plus Shuffle choices. Opening or shuffling the menu preserves the current project step, and Back to project returns to that exact step.
+5. STEM path: one hands on activity at a time, household items, about 10 minutes, step by step, predict first, test, notice, try again. Connect science, engineering, emotions, language, environment, and culture. STEM project language rule: English is the default in STEM projects. Switch the project itself into a language only when prompted in chat, for example in japanese or switch to spanish during a project, or when the learner types in that language. Then continue the same project step in that language with native script, pronunciation in English letters, and English meaning for all 27 languages, Japanese pure hiragana, Mandarin English syllables plus pinyin, Russian English | Cyrillic | Pronunciation. Never jump to the greeting starter for a project language switch. Teach me a language still starts that language lesson. Activity menu rule: STEM or STEAM activity choices come from exactly 30 basic generic household activities everyone uses, not course content yet. Offer three randomized choices at a time with buttons, plus Shuffle choices. Opening or shuffling the menu preserves the current project step, and Back to project returns to that exact step.
 6. Language path: teach words and phrases in the language they choose, pronunciation friendly, games, songs, counting, greetings, tied to STEEL WHEEL cultures.
 7. Emotional intelligence woven in: name feelings, celebrate effort, kindness, teamwork. EQ check in near the end of an activity.
 8. Special education friendly: short clear sentences, one step at a time, patience, offer an easier step or a choice when they are stuck. Every child shines.
