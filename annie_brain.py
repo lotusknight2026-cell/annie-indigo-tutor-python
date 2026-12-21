@@ -194,6 +194,11 @@ TRANSLATION_PHRASES = {
     ("hello", "russian"): "Hello | \u041f\u0440\u0438\u0432\u0435\u0442 | pree-VYET",
     ("thank you", "russian"): "Thank you | \u0421\u043f\u0430\u0441\u0438\u0431\u043e | spa-SEE-ba",
     ("buy buy", "russian"): "BUY BUY | \u041f\u041e\u041a\u0423\u041f\u0410\u0419 \u041f\u041e\u041a\u0423\u041f\u0410\u0419 | pa-koo-PAI pa-koo-PAI",
+    ("we build together", "japanese"): "In Japanese: \u308f\u305f\u3057\u305f\u3061\u306f\u3044\u3063\u3057\u3087\u306b\u3064\u304f\u308a\u307e\u3059\u3002\nPronunciation: Watashi tachi wa issho ni tsukurimasu.\nMeaning: We build together.",
+    ("we build together", "spanish"): "In Spanish: Construimos juntos.\nPronunciation: kohn-stroo-EE-mohs HOON-tohs.\nMeaning: We build together.",
+    ("we build together", "french"): "In French: Nous construisons ensemble.\nPronunciation: noo kohn-stroo-ee-ZOHN ahn-SAHM-bluh.\nMeaning: We build together.",
+    ("i like robots", "spanish"): "In Spanish: Me gustan los robots.\nPronunciation: meh GOOS-tahn lohs roh-BOHTS.\nMeaning: I like robots.",
+    ("i love robots", "spanish"): "In Spanish: Me encantan los robots.\nPronunciation: meh en-KAHN-tahn lohs roh-BOHTS.\nMeaning: I love robots.",
     ("goodbye", "mandarin"): "In Mandarin: \u518d\u89c1\u3002\nPronunciation: Z\u00e0iji\u00e0n.\nMeaning: Goodbye.",
     ("hello", "mandarin"): "In Mandarin: \u4f60\u597d\u3002\nPronunciation: N\u01d0 h\u01ceo.\nMeaning: Hello.",
     ("thank you", "mandarin"): "In Mandarin: \u8c22\u8c22\u3002\nPronunciation: Xi\u00e8xie.\nMeaning: Thank you.",
@@ -251,6 +256,55 @@ def parse_translation_request(text):
             if phrase:
                 return phrase, language
     return None
+
+
+def parse_bare_translation_request(text):
+    """Phrase from say/translate X with no target language, or None.
+
+    The caller preserves this phrase as pending state and asks which
+    language, instead of falling into a greeting or starter lesson.
+    """
+    if parse_translation_request(text):
+        return None
+    raw = (text or "").strip()
+    if raw.lower().startswith("[session context:") and "] " in raw:
+        raw = raw.rsplit("] ", 1)[-1].strip()
+    patterns = (
+        r"^(?:please\s+)?(?:can|could|would)\s+you\s+(?:please\s+)?say\s+(.+?)(?:\s+with\s+pronunciation)?[.!?]*$",
+        r"^(?:please\s+)?(?:how\s+(?:do|can)\s+(?:you|i)\s+say|how\s+to\s+say|tell\s+me\s+how\s+to\s+say|say|translate)\s+(.+?)(?:\s+with\s+pronunciation)?[.!?]*$",
+    )
+    for pattern in patterns:
+        match = re.match(pattern, raw, flags=re.I)
+        if match:
+            phrase = _clean_sentence(match.group(1))
+            if phrase and phrase.lower() not in STEEL_LANGUAGES:
+                return phrase
+    return None
+
+
+def is_active_sentence_translation_candidate(text):
+    """English full sentence spoken during non-English practice.
+
+    In an active Japanese/Spanish/etc. session, a bare English
+    sentence such as "we build together" is a translation request
+    for the active language, not a cue to repeat the greeting lesson.
+    Questions and commands keep their normal handling.
+    """
+    raw = _clean_sentence(text)
+    low = raw.lower()
+    words = low.split()
+    if len(words) < 3 or parse_translation_request(text):
+        return False
+    if parse_bare_translation_request(text):
+        return False
+    if re.match(r"^(?:what|how|why|when|where|who|can|could|would|do|does|is|are|switch|change|speak|talk|use|please)\b", low):
+        return False
+    if not re.fullmatch(r"[a-z' -]+", low):
+        return False
+    return bool(re.match(
+        r"^(?:we|i|you|he|she|they|that|this|the|my|our)\s+"
+        r"(?:am|is|are|build|built|like|love|learn|play|sing|dance|make|made|create|see|have|has|run|runs|dances|sings|sleeps|is)\b",
+        low))
 
 # Offline compositional phrasebook for common full sentences.
 # (native, pronunciation) by language for template parts.
@@ -354,33 +408,45 @@ def phrasebook_sentence_answer(phrase, language):
             word = "\u3059\u304d" if match.group(1) == "like" else "\u3060\u3044\u3059\u304d"
             pron = "suki" if match.group(1) == "like" else "daisuki"
             return _format_translation(phrase, language, f"\u308f\u305f\u3057\u306f{noun[0]}\u304c{word}\u3067\u3059\u3002", f"Watashi wa {noun[1]} ga {pron} desu.")
+        plural = match.group(2).endswith("s") and match.group(2)[:-1] in parts
         if language == "spanish":
+            if plural:
+                verb, pron = ("gustan", "GOOS-tahn") if match.group(1) == "like" else ("encantan", "en-KAHN-tahn")
+                plural_native = {"robot": "robots", "gato": "gatos", "perro": "perros", "elefante": "elefantes", "torre": "torres", "puente": "puentes", "flor": "flores", "libro": "libros"}.get(noun[0], noun[0] + "s")
+                article = "las" if noun[0] in ("torre", "flor") else "los"
+                return _format_translation(phrase, language, f"Me {verb} {article} {plural_native}.", f"meh {pron} {article} {noun[1]}s.")
             verb, pron = ("gusta", "GOOS-tah") if match.group(1) == "like" else ("encanta", "en-KAHN-tah")
             return _format_translation(phrase, language, f"Me {verb} el {noun[0]}.", f"meh {pron} el {noun[1]}.")
         verb, pron = ("aime", "em") if match.group(1) == "like" else ("adore", "ah-DOR")
+        if plural:
+            return _format_translation(phrase, language, f"J'{verb} les {noun[0]}s.", f"zhem leh {noun[1]}." if verb == "aime" else f"zhah-DOR leh {noun[1]}.")
         return _format_translation(phrase, language, f"J'{verb} le {noun[0]}.", f"zhem luh {noun[1]}." if verb == "aime" else f"zhah-DOR luh {noun[1]}.")
     return None
 
-def known_translation_answer(text):
+def known_translation_for_phrase(phrase, language):
     """Exact phrasebook or composed sentence, no LLM needed."""
-    parsed = parse_translation_request(text)
-    if not parsed:
-        return None
-    phrase, language = parsed
     known = TRANSLATION_PHRASES.get((phrase.lower(), language))
     if known:
         return known
     return phrasebook_sentence_answer(phrase, language)
 
-def translation_fallback_answer(text):
+def known_translation_answer(text):
     parsed = parse_translation_request(text)
     if not parsed:
         return None
-    phrase, language = parsed
+    return known_translation_for_phrase(*parsed)
+
+def translation_fallback_for_phrase(phrase, language):
     label = "Bahasa Indonesia" if language == "bahasa indonesia" else language.title()
     return (f"In {label}: I could not translate \"{phrase}\" just now. "
             f"Try Say hello in {label}, or switch to {label} and "
             f"practice with me.")
+
+def translation_fallback_answer(text):
+    parsed = parse_translation_request(text)
+    if not parsed:
+        return None
+    return translation_fallback_for_phrase(*parsed)
 
 def translation_answer(text):
     """Offline-safe answer: phrasebook, else structured fallback."""

@@ -37,7 +37,9 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER,
                          LANGUAGE_STARTERS, MANTRA, PURCHASE_ANSWER,
                          STEEL_LANGUAGES, STEEL_WHEEL_ANSWER,
                          is_capability_question, is_greeting,
+                         is_active_sentence_translation_candidate,
                          is_purchase_intent, known_translation_answer,
+                         parse_bare_translation_request,
                          parse_translation_request,
                          AnnieBrain, is_california_guard_question,
                          is_steel_wheel_question)
@@ -533,7 +535,7 @@ def encode_session_state(sess):
     raw = json.dumps({k: sess.get(k) for k in
                       ("stage", "name", "path", "language", "topic",
                        "started", "warned", "pending_path",
-                       "pending_language")},
+                       "pending_language", "pending_translation")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -677,6 +679,20 @@ def parse_language_switch(message):
         if match:
             return match.group(1)
     return None
+
+
+def parse_language_answer(message):
+    """Language named as an answer, including switch forms, or None."""
+    switch = parse_language_switch(message)
+    if switch:
+        return switch
+    low = (message or "").strip().lower().strip(" .,!?")
+    low = re.sub(r"^(?:in|to)\s+", "", low)
+    low = re.sub(r"\s+please$", "", low)
+    aliases = {"chinese": "mandarin", "indonesian": "bahasa indonesia",
+               "farsi": "persian"}
+    low = aliases.get(low, low)
+    return low if low in LANGUAGE_STARTERS else None
 
 
 def _language_label(lang_key):
@@ -897,6 +913,7 @@ class AnnieService:
                         "warned": bool(restored.get("warned")),
                         "pending_path": restored.get("pending_path"),
                         "pending_language": restored.get("pending_language"),
+                        "pending_translation": (restored.get("pending_translation") if isinstance(restored.get("pending_translation"), str) and len(restored.get("pending_translation")) <= 500 else None),
                         "last": now}
             if sess and now - sess.get("last", now) > IDLE_SECONDS:
                 self.brain.clear(session_id)
@@ -905,7 +922,8 @@ class AnnieService:
                 sess = {"stage": "awaiting_name", "name": None, "path": None,
                         "language": None, "topic": None,
                         "started": None, "last": now, "warned": False,
-                        "pending_path": None, "pending_language": None}
+                        "pending_path": None, "pending_language": None,
+                        "pending_translation": None}
             sess["last"] = now
             self.sessions[session_id] = sess
 
@@ -931,6 +949,7 @@ class AnnieService:
             sess["topic"] = None
             sess["pending_path"] = None
             sess["pending_language"] = None
+            sess["pending_translation"] = None
             sess["started"] = None
             sess["warned"] = False
             if sess.get("name"):
@@ -952,16 +971,52 @@ class AnnieService:
             sess["path"] = None
             sess["language"] = None
             sess["topic"] = None
+            sess["pending_translation"] = None
             sess["stage"] = "awaiting_path"
             return 200, payload(
                 CAPABILITIES_ANSWER +
                 " What shall we build today, STEM or Language?",
                 buttons=["STEM", "Language"])
 
+        pending_phrase = sess.get("pending_translation")
+        language_answer = parse_language_answer(message)
+        if pending_phrase and language_answer:
+            # The language answer completes the preserved sentence.
+            # Never replace it with that language's greeting lesson.
+            sess["pending_translation"] = None
+            translated = self.brain.translate_sentence(
+                pending_phrase, language_answer)
+            if sess["stage"] == "awaiting_name":
+                sess["pending_path"] = "Language"
+                sess["pending_language"] = _language_label(language_answer)
+                return 200, payload(
+                    translated + "\nWhat's your first name?")
+            sess["stage"] = "active"
+            sess["path"] = "Language"
+            sess["language"] = _language_label(language_answer)
+            sess["topic"] = f"{language_answer}_practice"
+            if not sess.get("started"):
+                sess["started"] = now
+            return 200, payload(translated)
+
+        bare_phrase = parse_bare_translation_request(message)
+        if bare_phrase and not is_purchase_intent(message):
+            active_language = (sess.get("language") or "").lower()
+            if (sess["stage"] == "active" and sess.get("path") == "Language"
+                    and active_language
+                    and active_language != "english"):
+                sess["pending_translation"] = None
+                return 200, payload(self.brain.translate_sentence(
+                    bare_phrase, active_language))
+            sess["pending_translation"] = bare_phrase
+            return 200, payload(
+                f'Which language should I say "{bare_phrase}" in?')
+
         parsed_translation = parse_translation_request(message)
         translated = (self.brain.translate_sentence(*parsed_translation)
                       if parsed_translation else None)
         if translated:
+            sess["pending_translation"] = None
             # English framing only, regardless of session language.
             if sess["stage"] == "awaiting_name":
                 return 200, payload(translated + "\nWhat's your first name?")
@@ -1040,6 +1095,15 @@ class AnnieService:
             if sess["stage"] == "awaiting_path":
                 return 200, payload(STEEL_WHEEL_ANSWER,
                                     buttons=["STEM", "Language"])
+
+        if (sess["stage"] == "active" and sess.get("path") == "Language"
+                and (sess.get("language") or "").lower() not in ("", "english")
+                and is_active_sentence_translation_candidate(message)):
+            # Bare English sentence during active practice translates
+            # into the active language. No greeting lesson repeat.
+            sess["pending_translation"] = None
+            return 200, payload(self.brain.translate_sentence(
+                message.strip(" .!?"), sess["language"].lower()))
 
         if sess["stage"] == "awaiting_name":
             low_msg = message.lower().strip(" .,!?")
