@@ -587,7 +587,7 @@ def encode_session_state(sess):
                        "culture_badges", "culture_game",
                        "culture_build", "culture_play",
                        "culture_last_game", "culture_last_country",
-                       "culture_game_offer",
+                       "culture_game_offer", "culture_language", "mystery_door", "kindness_quest", "mystery_stamps", "kindness_badge", "mystery_count",
                        "culture_quirk_offer", "city_progress",
                        "city_badges", "city_pending", "city_last")},
                      separators=(",", ":")).encode()
@@ -749,6 +749,31 @@ def decode_session_state(token):
             "city_last": (
                 data.get("city_last")
                 if data.get("city_last") in CULTURE_CITIES else None),
+            "culture_language": (
+                data.get("culture_language")
+                if data.get("culture_language")
+                in STEEL_LANGUAGES else None),
+            "mystery_door": (
+                {"city": data["mystery_door"]["city"],
+                 "turn": max(1, min(3, int(
+                     data["mystery_door"].get("turn", 1))))}
+                if isinstance(data.get("mystery_door"), dict)
+                and data["mystery_door"].get("city")
+                in CULTURE_CITIES else None),
+            "kindness_quest": (
+                {"turn": max(1, min(3, int(
+                    data["kindness_quest"].get("turn", 1))))}
+                if isinstance(data.get("kindness_quest"), dict)
+                else None),
+            "mystery_stamps": [
+                key for key in (data.get("mystery_stamps") or [])
+                if key in CULTURE_CITIES][:40]
+            if isinstance(data.get("mystery_stamps"), list) else [],
+            "kindness_badge": bool(data.get("kindness_badge")),
+            "mystery_count": (
+                max(0, int(data.get("mystery_count")))
+                if isinstance(data.get("mystery_count"),
+                              (int, float)) else 0),
         }
     except Exception:
         return None
@@ -2042,6 +2067,12 @@ class AnnieService:
                         "city_badges": restored.get("city_badges") or [],
                         "city_pending": restored.get("city_pending"),
                         "city_last": restored.get("city_last"),
+                        "culture_language": restored.get("culture_language"),
+                        "mystery_door": restored.get("mystery_door"),
+                        "kindness_quest": restored.get("kindness_quest"),
+                        "mystery_stamps": restored.get("mystery_stamps") or [],
+                        "kindness_badge": bool(restored.get("kindness_badge")),
+                        "mystery_count": restored.get("mystery_count") or 0,
                         "last": now}
             if (sess and now - sess.get("last", now) > IDLE_SECONDS
                     and not (sess.get("demo_mode") or sess.get("paused")
@@ -2069,7 +2100,7 @@ class AnnieService:
                         "culture_game_offer": None,
                         "culture_quirk_offer": None, "city_progress": {},
                         "city_badges": [], "city_pending": None,
-                        "city_last": None}
+                        "city_last": None, "culture_language": None, "mystery_door": None, "kindness_quest": None, "mystery_stamps": [], "kindness_badge": False, "mystery_count": 0}
             sess["last"] = now
             self.sessions[session_id] = sess
 
