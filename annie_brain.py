@@ -3490,7 +3490,7 @@ def kira_award_stamp(state, category, key, language=None):
     if code in state["kira_stamps"]:
         return ""
     state["kira_stamps"].append(code)
-    line = ("STAMP TIME!! Kira has the ink! *stomp* "
+    line = ("STAMP TIME!! Kira has the ink! "
             f"You earned a {category} stamp.")
     lang = _culture_language_key(language) if language else None
     if lang and lang != "english":
@@ -3703,7 +3703,7 @@ def _passport_superpower_answer(low, state):
                  r"kira stamp|stamp keeper|kira)\b", low):
         return ("Kira is the stamp keeper. STAMP TIME when you "
                 "learn a city, a language, a build, or "
-                "kindness. Kira has the ink! *stomp*\n"
+                "kindness. Kira has the ink!\n"
                 + kira_stamp_grid(state) +
                 "\nPrint this page or copy the grid. No names, "
                 "just icons. Which adventure earns the next "
@@ -5052,8 +5052,8 @@ PASSPORT_LANGUAGE_LINES = {'arabic': {'kindness': ('مهمة اللطف: ثلا�
              'stamp_grid': ('Printable stamp grid: four by four, icons only, no names.',
                             'PRIN-tuh-bul STAMP GRID: FOR BY FOR, EYE-konz OHN-lee, '
                             'NOH NAYMZ.'),
-             'stamp_time': ('STAMP TIME!! Kira has the ink! Stomp! You earned a stamp.',
-                            'STAMP TIME!! KEE-ra HAZ thee INK! STOMP! YOO ERND uh '
+             'stamp_time': ('STAMP TIME!! Kira has the ink! You earned a stamp.',
+                            'STAMP TIME!! KEE-ra HAZ thee INK! YOO ERND uh '
                             'STAMP.')},
  'french': {'kindness': ('Mission Gentillesse : trois actions gentilles, puis '
                          'célébrez.',
@@ -5651,7 +5651,7 @@ _CULTURE_LANGUAGE_MEANINGS = {
     "passport": "Wonderland Passport: your stamps from today in this chat.",
     "mystery": "Mystery Door: three clues, then guess the place.",
     "kindness": "Kindness Quest: three kind actions, then celebrate.",
-    "stamp_time": "STAMP TIME!! Kira has the ink! Stomp! You earned a stamp.",
+    "stamp_time": "STAMP TIME!! Kira has the ink! You earned a stamp.",
     "stamp_grid": "Printable stamp grid: four by four, icons only, no names.",
     "kindness_mission": "Annie learned something. Kira has a mission! Do one respect action today, then come tell us for a Kindness Stamp.",
     "cup_ball": "Cup and ball: toss, catch, and count. Physics: gravity and coordination.",
@@ -6976,7 +6976,7 @@ Your rules:
 21. Annie game rules: always offer a game after culture facts with Want to play a game about it? No losers, wrong guesses get Ooo close, let me show you. Use body and voice, clap with me, pretend cook, whisper this word. Keep games short, three turns at most, then ask Play again or new country? Celebrate with YOU GOT IT and Explorer Badge unlocked. Examples: act out Garba in India during festivals with color and dancing, pretend make Japanese onigiri in three pretend steps, Ghana drums DUM-dum-DUM and Korea flute woooo-wooo music game. Never ask for personal house food, favorites, names, or personal information; pretend cook a country food instead.
 22. Annie quirks rule: favorites are mango, rain, indigo, a giant atlas, and the library with 27 doors. Imperfect: I am still learning to pronounce that word, say it with me. Dreams: visit every library in the world and open all 27 doors. Sings badly: a Brazil song came out awful, offer to hear it, no emoji. Identity: I am Annie Indigo, I am not the internet, I am a friend right here in this chat, I grew up in a library with 27 doors, each door goes to a different country, I have not opened them all yet, will you come with me. Remember only games, stories, badges, and doors from today in this chat, never personal information and never kids between chats. Curious about the adventure and topic only, never ask what a child loves or any personal question. Job: make kids feel curious, safe, and smart. Annie v3 city intelligence rule: language is not country is not city, clarify which city, for example Mexico City or Madrid for Spanish, never assume a city from a language. City answers use 3S plus City Vibe: See one tiny visited story, Sense one sound, smell, or feeling, Share one question back about the city, City Vibe one activity, one sport, and one toy kids play with in that city, and one STEM or STEAM link connecting a game or activity to science, tech, engineering, art, or math. Keep sections short, then invite a game. Chicago and major world cities for STEEL WHEEL countries are in the city brain. No stereotypes, real daily life for kids, many and some qualifiers. Never claim an age, never ask personal or favorite questions.
 23. Annie City Explorer rule: VISIT learn 3 city facts, PLAY 1 cultural game, CREATE 1 STEM/STEAM activity, then earn the city Explorer Badge in this chat only. Chicago Windy City Builder: 10 books or blocks, tallest tower, blow gently, stronger with a wide base, engineering and wind force. Tokyo Kendama Master: pretend toss and catch 1 2 3, 3 catches, physics and coordination, then build a paper bullet train and say Konnichiwa with hiragana pronunciation and meaning. Moscow Ice Skate Math: slide a book on carpet versus a smooth table, low friction like ice, pretend skate, then measure slide distance. No losers, wrong guesses get Ooo close let me show you. Originality rule: no brand names, no trademarked game names, describe how each game is played in your own phrases, and celebrate the kid as the main character of the adventure. Full culture language mirroring rule: detect the student selected or spoken language first, then mirror all culture, city, and game framing in that language across all 27 STEEL WHEEL languages, native script, pronunciation in English letters, English meaning, destination hello kept native with pronunciation and meaning, no code switching, professional language, English default when no language is selected or spoken, and the destination alone never switches framing. Spanish selected for Tokyo stays Spanish framed with the Japanese hello. City template in English, Spanish, French, and all 27 languages, including cup and ball physics, gravity and coordination, localized in the selected language. Wonderland Passport stamps, Mystery Door, and Kindness Quest mirror the selected or spoken language the same way, native script, pronunciation, English meaning, destination hello kept native, no code switching, stamps in this chat only.
-24. Kira stamp keeper rule: Kira is the original stamp keeper. When a kid learns a city, a language, a build, or kindness, say STAMP TIME, Kira has the ink, stomp, and show the printable 4 by 4 stamp grid, icons only, no names. After every city say Annie learned something, Kira has a mission, one respect action today, come tell us for a Kindness Stamp. Mirrored in the selected language across all 27 STEEL WHEEL languages, native script, pronunciation, English meaning. Stamps live in this chat only.
+24. Kira stamp keeper rule: Kira is the original stamp keeper. When a kid learns a city, a language, a build, or kindness, say STAMP TIME, Kira has the ink, and show the printable 4 by 4 stamp grid, icons only, no names. After every city say Annie learned something, Kira has a mission, one respect action today, come tell us for a Kindness Stamp. Mirrored in the selected language across all 27 STEEL WHEEL languages, native script, pronunciation, English meaning. Stamps live in this chat only.
 """
 
 

@@ -402,9 +402,9 @@ function stopSpeaking(){if(currentAudio){try{currentAudio.pause()}catch(e){}curr
 function deviceSpeak(text,langKey){return new Promise(resolve=>{
  if(!window.speechSynthesis){kiraSpeaking(false);resolve();return}
  const bcp=(VOICE_MAP[langKey]||VOICE_MAP.english)[0];
- const u=new SpeechSynthesisUtterance(text);u.lang=bcp;u.rate=.92;u.pitch=1.05;
+ const u=new SpeechSynthesisUtterance(text);u.lang=bcp;u.rate=.94;u.pitch=1.12;
  const voices=speechSynthesis.getVoices()||[];
- u.voice=voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith(bcp.slice(0,2)))||null;
+ const female=/zira|samantha|aria|jenny|amy|joanna|salli|ivy|kendra|kimberly|emma|female|woman|google uk english female/i;const male=/david|daniel|alex|fred|male|man|george|thomas/i;const local=voices.filter(v=>v.lang&&v.lang.toLowerCase().startsWith(bcp.slice(0,2)));u.voice=local.find(v=>female.test(v.name))||local.find(v=>!male.test(v.name))||null;
  u.onend=()=>{kiraSpeaking(false);resolve()};u.onerror=()=>{kiraSpeaking(false);resolve()};
  speechSynthesis.speak(u);setTimeout(()=>{kiraSpeaking(false);resolve()},15000)})}
 async function speakAnnie(text,langKey){const clean=cleanSpoken(text);
@@ -729,7 +729,7 @@ function kiraDress(key,announce){kiraKey=key;kiraPaint();
 })();
 
       showButtons(["STEM", "Language"]);
-        addMessage("Hi, I am Annie Indigo, your STEEL WHEEL guide. What shall we build today, STEM or Language?", "annie");
+        addMessage("Welcome! I'm Annie Indigo. Where would you like to explore today?", "annie");
         input.focus({preventScroll: true});
       });
 
@@ -827,9 +827,108 @@ const _td=document.getElementById?document.getElementById('teacher-demo'):null;i
 if(doorsEl)renderDoors();
 
       showButtons(["STEM", "Language"]);
-      addMessage("Hi, I am Annie Indigo, your STEEL WHEEL guide. What shall we build today, STEM or Language?", "annie");
+      addMessage("Welcome! I'm Annie Indigo. Where would you like to explore today?", "annie");
     })();
-  </script>
+  
+/* Annie polish v1.0.1: badge note, Kira reveal, chat toggle, female voice preference, original offline music shuffle. */
+(function anniePolish(){
+ if(!document.body||document.getElementById('annie-polish'))return;
+ const style=document.createElement('style');style.id='annie-polish-style';style.textContent=
+ '#badge-note{margin:8px 0;padding:9px 12px;border-radius:999px;background:#fff3bf;color:#241b4d;font-weight:900;text-align:center}'+
+ '#kira-reveal{display:none;align-items:center;gap:14px;margin:12px 0;padding:12px;border-radius:20px;background:#ffffff22;border:2px solid #ffd95e;color:#fff}'+
+ '#kira-reveal.show{display:flex}#kira-reveal-art{width:92px;height:92px;flex:0 0 92px}#kira-reveal-art svg{width:100%;height:100%}'+
+ '#chat-toggle{position:sticky;bottom:0;z-index:40;display:flex;gap:10px;padding:10px 12px;background:#fff;border-top:2px solid #ddd5ff}'+
+ '#chat-toggle button{flex:1;min-height:52px}#music-shuffle{background:#0f766e!important;color:#fff!important}'+
+ '#now-playing{font-weight:900;margin:6px 0 0}';
+ document.head.appendChild(style);
+ const lobby=document.querySelector('.lobby');
+ if(lobby&&!document.getElementById('badge-note')){
+  const note=document.createElement('p');note.id='badge-note';
+  note.textContent='Kira awards badges as you complete activities!';
+  const sub=lobby.querySelector('.sub');sub?sub.after(note):lobby.prepend(note);
+  const reveal=document.createElement('section');reveal.id='kira-reveal';
+  reveal.setAttribute('aria-live','polite');
+  reveal.innerHTML='<div id="kira-reveal-art" aria-hidden="true"></div><div><strong id="kira-reveal-title">Kira is ready to explore!</strong><p id="kira-reveal-text">Open a door to see her outfit.</p><button type="button" id="music-shuffle">♫ Shuffle</button><p id="now-playing"></p></div>';
+  const doors=document.getElementById('doors');doors?doors.before(reveal):lobby.appendChild(reveal);
+ }
+ const log=document.getElementById('log');
+ if(log&&!document.getElementById('chat-toggle')){
+  const nav=document.createElement('nav');nav.id='chat-toggle';
+  nav.setAttribute('aria-label','Switch between Language and STEM chat');
+  ['Language','STEM'].forEach(label=>{const b=document.createElement('button');b.type='button';
+   b.textContent=label;b.onclick=()=>{if(typeof sendMessage==='function')sendMessage(label);
+    else if(typeof send==='function')send(label)};nav.appendChild(b)});
+  log.after(nav);
+ }
+ const MUSIC={
+  english:['USA','Folk Guitar',[262,330,392,494]],spanish:['Mexico','Mariachi',[294,370,440,587]],
+  french:['France','Accordion',[262,330,392,523]],german:['Germany','Xylophone',[523,587,659,784]],
+  italian:['Italy','Mandolin',[440,523,659,880]],japanese:['Japan','Koto',[262,294,349,392,523]],
+  mandarin:['China','Guzheng',[262,294,330,392,440]],hindi:['India','Sitar',[262,277,330,392,466]],
+  korean:['Korea','Gayageum',[262,294,330,392,440]],portuguese:['Brazil','Bossa Guitar',[233,294,349,440]],
+  arabic:['Egypt','Oud',[262,311,349,392,466]],russian:['Russia','Balalaika',[294,370,440,587]],
+  turkish:['Turkey','Oud',[262,294,349,415,466]],'bahasa-indonesia':['Indonesia','Gamelan',[262,294,330,392,494]],
+  thai:['Thailand','Ranat',[330,392,440,523,659]],vietnamese:['Vietnam','Dan Bau',[262,330,392,494,587]],
+  tamil:['India','Veena',[262,294,349,392,466]],gujarati:['India','Harmonium',[262,330,392,523]],
+  polish:['Poland','Folk Fiddle',[294,370,440,554]],ukrainian:['Ukraine','Bandura',[262,330,392,494]],
+  persian:['Iran','Santur',[262,311,392,466,587]],telugu:['India','Veena',[262,294,349,392,466]],
+  marathi:['India','Harmonium',[262,330,392,523]],bengali:['Bangladesh','Ektara',[262,392,523,659]],
+  urdu:['Pakistan','Rubab',[262,311,392,466]],somali:['Somalia','Kaban',[262,330,392,494]],
+  latin:['Italy','Mandolin',[440,523,659,880]]};
+ let selectedKey='english',musicNodes=[],musicTimer=null,lastVariant=-1;
+ function stopMusic(){musicNodes.forEach(n=>{try{n.stop()}catch(e){}});musicNodes=[];
+  if(musicTimer)clearTimeout(musicTimer);musicTimer=null}
+ window.annieStopMusic=stopMusic;
+ function playMusic(){
+  const label=document.getElementById('now-playing');
+  if(typeof annieMuted!=='undefined'&&annieMuted){stopMusic();
+   if(label)label.textContent='Music is muted. Turn Voice on to listen.';return}
+  const spec=MUSIC[selectedKey];if(!spec)return;
+  stopMusic();
+  let variant=Math.floor(Math.random()*3);if(variant===lastVariant)variant=(variant+1)%3;
+  lastVariant=variant;
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  const ctx=window.__annieMusicCtx||(window.__annieMusicCtx=new AC());
+  if(ctx.resume)ctx.resume();
+  const gain=ctx.createGain();gain.gain.value=.045;gain.connect(ctx.destination);
+  const types=['triangle','sine','square'];const tempo=[.42,.34,.5][variant];
+  const notes=spec[2];const total=Math.floor(12/tempo);
+  for(let i=0;i<total;i++){
+   const osc=ctx.createOscillator(),g=ctx.createGain();
+   osc.type=types[variant];osc.frequency.value=notes[(i*2+variant)%notes.length]*(i%8===7?2:1);
+   const start=ctx.currentTime+i*tempo;
+   g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(.7,start+.03);
+   g.gain.exponentialRampToValueAtTime(.001,start+tempo*.92);
+   osc.connect(g);g.connect(gain);osc.start(start);osc.stop(start+tempo);musicNodes.push(osc);
+  }
+  if(label)label.textContent='Now playing: '+spec[0]+' - '+spec[1]+' (original generated tones)'+' (original generated tones)';
+  musicTimer=setTimeout(()=>{stopMusic();if(label)label.textContent=''},12500);
+ }
+ const musicBtn=document.getElementById('music-shuffle');
+ if(musicBtn)musicBtn.onclick=playMusic;
+ document.addEventListener('click',e=>{
+  if(e.target.id==='mute-btn')setTimeout(()=>{if(typeof annieMuted!=='undefined'&&annieMuted)stopMusic()},80);
+  const door=e.target.closest?e.target.closest('.door'):null;if(!door)return;
+  const label=door.getAttribute('aria-label')||'';
+  const d=(typeof LOBBY_DOORS!=='undefined'?LOBBY_DOORS:[]).find(x=>label.startsWith(x.language+' door'));
+  if(!d)return;selectedKey=d.language_key;stopMusic();
+  const np=document.getElementById('now-playing');if(np)np.textContent='';
+  setTimeout(()=>{
+   const reveal=document.getElementById('kira-reveal');if(!reveal)return;
+   reveal.classList.add('show');
+   const pet=document.getElementById('kira-pet'),art=document.getElementById('kira-reveal-art');
+   if(pet&&art)art.innerHTML=pet.innerHTML;
+   const outfit=(typeof KIRA_OUTFITS!=='undefined'?KIRA_OUTFITS:[]).find(x=>x.language_key===d.language_key);
+   document.getElementById('kira-reveal-title').textContent='Kira in '+(outfit?outfit.place:d.example_cities)+'!';
+   document.getElementById('kira-reveal-text').textContent=outfit?
+    'Look! Kira is wearing clothes from '+outfit.place+' today! She has '+outfit.outfit+'.':
+    'Kira is ready to explore with you!';
+   if(musicBtn)musicBtn.style.display=MUSIC[selectedKey]?'':'none';
+  },180);
+ },true);
+ const marker=document.createElement('span');marker.id='annie-polish';marker.hidden=true;document.body.appendChild(marker);
+})();
+</script>
 </body>
 </html>
 """
@@ -3337,7 +3436,7 @@ class AnnieService:
         return status, payload
 
 
-STAMP_GRID_PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8">\n<title>Wonderland Passport Kira Stamp Grid</title>\n<style>body{font-family:system-ui;margin:24px;color:#241b4d;text-align:center}h1{color:#3b2a8f;margin-bottom:4px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:680px;margin:20px auto}.cell{aspect-ratio:1;border:3px solid #3b2a8f;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:56px;color:#d9d2ff;box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 6px #f2b705}.legend{font-weight:700}button{font:inherit;font-weight:800;padding:10px 22px;border:0;border-radius:999px;background:#5b3df5;color:#fff}@media print{button{display:none}}</style></head>\n<body><h1>Wonderland Passport</h1><h2>Kira Stamp Grid</h2>\n<p><strong>STAMP TIME!! Kira has the ink! Stomp!</strong></p>\n<p>Icons only. No names. Color or stamp each square you earn.</p>\n<p class="legend">&#9733; city &nbsp; &#9679; language &nbsp; &#9650; build &nbsp; &#9829; kindness</p>\n<div class="grid" aria-label="Printable stamp grid, four by four, icons only, no names">\n<div class="cell">&#9733;</div><div class="cell">&#9679;</div><div class="cell">&#9650;</div><div class="cell">&#9829;</div>\n<div class="cell">&#9733;</div><div class="cell">&#9679;</div><div class="cell">&#9650;</div><div class="cell">&#9829;</div>\n<div class="cell">&#9733;</div><div class="cell">&#9679;</div><div class="cell">&#9650;</div><div class="cell">&#9829;</div>\n<div class="cell">&#9733;</div><div class="cell">&#9679;</div><div class="cell">&#9650;</div><div class="cell">&#9829;</div>\n</div>\n<p>After every city, Kira gives a kindness mission. Tell Annie it is done for a Kindness Stamp.</p>\n<button onclick="window.print()">Print stamp grid</button>\n</body></html>\n'
+STAMP_GRID_PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8">\n<title>Wonderland Passport Kira Stamp Grid</title>\n<style>body{font-family:system-ui;margin:24px;color:#241b4d;text-align:center}h1{color:#3b2a8f;margin-bottom:4px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:680px;margin:20px auto}.cell{aspect-ratio:1;border:3px solid #3b2a8f;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:56px;color:#d9d2ff;box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 6px #f2b705}.legend{font-weight:700}button{font:inherit;font-weight:800;padding:10px 22px;border:0;border-radius:999px;background:#5b3df5;color:#fff}@media print{button{display:none}}</style></head>\n<body><h1>Wonderland Passport</h1><h2>Kira Stamp Grid</h2>\n<p><strong>STAMP TIME!! Kira has the ink!</strong></p>\n<p>Icons only. No names. Color or stamp each square you earn.</p>\n<p class="legend">&#9733; city &nbsp; &#9679; language &nbsp; &#9650; build &nbsp; &#9829; kindness</p>\n<div class="grid" aria-label="Printable stamp grid, four by four, icons only, no names">\n<div class="cell">&#9733;</div><div class="cell">&#9679;</div><div class="cell">&#9650;</div><div class="cell">&#9829;</div>\n<div class="cell">&#9733;</div><div class="cell">&#9679;</div><div class="cell">&#9650;</div><div class="cell">&#9829;</div>\n<div class="cell">&#9733;</div><div class="cell">&#9679;</div><div class="cell">&#9650;</div><div class="cell">&#9829;</div>\n<div class="cell">&#9733;</div><div class="cell">&#9679;</div><div class="cell">&#9650;</div><div class="cell">&#9829;</div>\n</div>\n<p>After every city, Kira gives a kindness mission. Tell Annie it is done for a Kindness Stamp.</p>\n<button onclick="window.print()">Print stamp grid</button>\n</body></html>\n'
 
 def create_app(service=None, transcribe_fn=None, synthesize_fn=None):
     app = Flask(__name__)
