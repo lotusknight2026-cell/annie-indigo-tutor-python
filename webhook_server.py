@@ -724,6 +724,19 @@ def with_stem_return(sess, reply):
     return reply
 
 
+def with_language_return(sess, reply, target_language):
+    """Hindi interrupt during Mandarin answers, then returns to
+    Mandarin without changing its state. India context parses to
+    Hindi. Other cross-language translations stay exact."""
+    active = (sess.get("language") or "").lower()
+    if (sess.get("stage") == "active" and sess.get("path") == "Language"
+            and active == "mandarin" and target_language == "hindi"):
+        prompt = "\n".join(
+            LANGUAGE_STARTERS[active].splitlines()[-3:])
+        return reply + f"\nBack to {_language_label(active)}: " + prompt
+    return reply
+
+
 def deterministic_continuation(sess, message):
     """Known follow ups answered in code, zero LLM spend.
 
@@ -1089,7 +1102,9 @@ class AnnieService:
             # Never append a name or personal-information prompt.
             if sess["stage"] == "awaiting_path":
                 return 200, payload(translated, buttons=["STEM", "Language"])
-            return 200, payload(with_stem_return(sess, translated))
+            return 200, payload(with_stem_return(
+                sess, with_language_return(
+                    sess, translated, parsed_translation[1])))
 
         if is_steel_single_word(message):
             # Single word steel or wheel: locked STEEL WHEEL info plus link.
@@ -1296,8 +1311,8 @@ class AnnieService:
                               "all 27 STEEL WHEEL languages: each "
                               "target-language phrase first in native "
                               "script, then Line 2 pronunciation in English letters, then Line 3 English meaning.  Japanese hiragana "
-                              "plus romaji, Mandarin simplified plus "
-                              "pinyin, Russian English | Cyrillic | "
+                              "plus syllable respelling, Mandarin simplified "
+                              "plus English syllable respelling and pinyin in parentheses, never pinyin alone, Russian English | Cyrillic | "
                               "Pronunciation on every line, and the same native plus "
                               "pronunciation pairing for every other "
                               "language.")
