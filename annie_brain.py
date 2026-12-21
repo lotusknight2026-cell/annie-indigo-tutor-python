@@ -158,6 +158,10 @@ def is_purchase_intent(text):
     """True for course, link, buy, access, and how-to-get requests."""
     if is_greeting(text) or is_capability_question(text):
         return False
+    if any(k in (text or "").lower() for k in ("price", "pricing", "cost", "how much")):
+        return False
+    if (is_steel_wheel_question(text) and re.search(r"\b(?:what|tell|explain|how|stand|mean)", (text or "").lower())) or parse_translation_request(text):
+        return False
     low = (text or "").lower().replace("\u2019", "'")
     # Session context is metadata, not the user's request.
     if "] " in low and low.startswith("[session context:"):
@@ -168,7 +172,7 @@ def is_purchase_intent(text):
         r"\bhow\s+(?:do|can)\s+i\s+(?:get|find|access|buy|join)\b",
         r"\bwhere\s+(?:do|can)\s+i\s+(?:get|find|access|buy|join)\b",
         r"\bget\s+(?:the\s+)?(?:actual\s+)?steel\s+wheel\b",
-        r"\bsteel\s+wheel\s+course\b",
+        r"\bsteel\s+wheel\b",
     )
     return any(re.search(p, low) for p in patterns)
 
@@ -220,14 +224,12 @@ def _clean_sentence(phrase):
     return phrase.strip(" .!?")
 
 def parse_translation_request(text):
-    """Extract the full sentence and target language.
+    """Extract phrase and language from a trigger anywhere.
 
-    Handles: say that is cute in Japanese; please say "I like
-    robots" in Spanish; can you say the purple elephant dances in
-    Japanese; how do I say we build together in French; translate
-    my tower is tall into Mandarin; in Japanese, how do you say
-    that is cute; what is the cat is happy in Arabic.
-    Returns (sentence, language) with sentence case preserved.
+    Triggers: say, how do i say, how to say, translate, what is.
+    Examples include Annie, how do i say cute in korean please;
+    please translate that is cute into Japanese for me; what is
+    the word for cute in Korean; in Japanese, say that is cute.
     """
     raw = (text or "").strip()
     if raw.lower().startswith("[session context:") and "] " in raw:
@@ -235,27 +237,43 @@ def parse_translation_request(text):
     langs = "|".join(sorted(
         set(STEEL_LANGUAGES) | set(_TRANSLATION_ALIASES),
         key=len, reverse=True))
-    # Target first: "in Japanese, say that is cute"
+    trigger = (r"(?:how\s+(?:do|can)\s+(?:you|i)\s+say|how\s+to\s+say|"
+               r"tell\s+me\s+how\s+to\s+say|can\s+you\s+say|"
+               r"could\s+you\s+say|would\s+you\s+say|say|translate|"
+               r"what(?:'s|\s+is))")
     patterns = (
-        rf"^(?:please\s+)?in\s+({langs})\s*[:,]?\s+(?:how\s+(?:do|can)\s+(?:you|i)\s+say|say|translate)\s+(.+?)(?:\s+with\s+pronunciation)?[.!?]*$",
+        # Target first, trigger and phrase after it.
+        rf"\b(?:in|to|into)\s+({langs})\b\s*[:,]?\s+(?:please\s+)?{trigger}\s+(.+?)(?:\s+with\s+pronunciation)?(?:\s+please)?[.!?]*$",
+        # Trigger, phrase, then target anywhere later in sentence.
+        rf"\b{trigger}\s+(.+?)\s+(?:in|to|into)\s+({langs})\b(?:\s+with\s+pronunciation)?(?:\s+for\s+me)?(?:\s+please)?[.!?]*$",
     )
     for pattern in patterns:
-        match = re.match(pattern, raw, flags=re.I)
-        if match:
-            language = _TRANSLATION_ALIASES.get(match.group(1).lower(), match.group(1).lower())
-            return _clean_sentence(match.group(2)), language
-    patterns = (
-        rf"^(?:please\s+)?(?:can|could|would)\s+you\s+(?:please\s+)?say\s+(.+?)\s+in\s+({langs})(?:\s+with\s+pronunciation)?[.!?]*$",
-        rf"^(?:please\s+)?(?:how\s+(?:do|can)\s+(?:you|i)\s+say|how\s+to\s+say|tell\s+me\s+how\s+to\s+say|say)\s+(.+?)\s+in\s+({langs})(?:\s+with\s+pronunciation)?[.!?]*$",
-        rf"^(?:please\s+)?what(?:'s| is)\s+(.+?)\s+in\s+({langs})(?:\s+with\s+pronunciation)?[.!?]*$",
-        rf"^(?:please\s+)?translate\s+(.+?)\s+(?:to|into|in)\s+({langs})(?:\s+with\s+pronunciation)?[.!?]*$",
-    )
-    for pattern in patterns:
-        match = re.match(pattern, raw, flags=re.I)
+        match = re.search(pattern, raw, flags=re.I)
+        if not match:
+            continue
+        if pattern is patterns[0]:
+            language_raw, phrase = match.group(1), match.group(2)
+        else:
+            phrase, language_raw = match.group(1), match.group(2)
+        phrase = _clean_sentence(phrase)
+        phrase = re.sub(r"^(?:the\s+)?word\s+for\s+", "", phrase, flags=re.I)
+        phrase = re.sub(r"^(?:please\s+)", "", phrase, flags=re.I)
+        language = _TRANSLATION_ALIASES.get(
+            language_raw.lower(), language_raw.lower())
+        if phrase and phrase.lower() not in STEEL_LANGUAGES and phrase.lower() not in ("it", "that", "this"):
+            return phrase, language
+    # Trigger elsewhere, phrase before target: "cute in Korean, say it".
+    if re.search(rf"\b{trigger}\b", raw, flags=re.I):
+        match = re.search(
+            rf"^(.+?)\s+(?:in|to|into)\s+({langs})\b", raw, flags=re.I)
         if match:
             phrase = _clean_sentence(match.group(1))
-            language = _TRANSLATION_ALIASES.get(match.group(2).lower(), match.group(2).lower())
-            if phrase:
+            phrase = re.sub(
+                r"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)", "", phrase,
+                flags=re.I)
+            language = _TRANSLATION_ALIASES.get(
+                match.group(2).lower(), match.group(2).lower())
+            if phrase and phrase.lower() not in STEEL_LANGUAGES:
                 return phrase, language
     return None
 
@@ -355,14 +373,141 @@ _SENTENCE_PARTS = {
 
 def _meaning(phrase):
     text = phrase.strip()
+    if text.isupper():
+        text = text.lower()
     return text[:1].upper() + text[1:] + ("." if text and text[-1] not in ".!?" else "")
 
+
+FALLBACK_ANSWER = (
+    "I didn't catch that! Try: Say [words] in [language] or ask "
+    "for a course link: https://beacons.ai/lotusindigo13")
+
+def _english_label(phrase):
+    text = _clean_sentence(phrase)
+    if " " not in text:
+        return text.upper()
+    return text[:1].upper() + text[1:]
+
 def _format_translation(phrase, language, native, pronunciation):
-    label = "Bahasa Indonesia" if language == "bahasa indonesia" else language.title()
-    if language == "russian":
-        return f"{_meaning(phrase)[:-1]} | {native} | {pronunciation}"
-    return (f"In {label}: {native}\nPronunciation: {pronunciation}\n"
+    """Exact all-language parser output format."""
+    return (f"{_english_label(phrase)} | {native} | {pronunciation} | "
             f"Meaning: {_meaning(phrase)}")
+
+def _known_translation_parts(phrase, language, known):
+    """Normalize legacy phrasebook strings to exact pipe format."""
+    if " | " in known and "\n" not in known:
+        parts = [part.strip() for part in known.split(" | ")]
+        if len(parts) >= 3:
+            return f"{parts[0]} | {parts[1]} | {' | '.join(parts[2:])} | Meaning: {_meaning(phrase)}"
+    native_match = re.match(r"^In [^:]+:\s*(.+)$", known.splitlines()[0])
+    pron_match = re.search(r"^Pronunciation:\s*(.+)$", known, flags=re.M)
+    if native_match and pron_match:
+        pronunciation = pron_match.group(1).strip()
+        # Exact Korean example uses the child-friendly respelling.
+        if language == "korean" and phrase.lower() == "cute":
+            pronunciation = "gwee-yeo-wo-yo"
+        return _format_translation(
+            phrase, language, native_match.group(1).strip(), pronunciation)
+    return known
+
+# Direct native-script input. Known phrases answer deterministically;
+# arbitrary script can use the structured LLM path in each runtime.
+DIRECT_TRANSLATIONS = {
+    "귀여워요": "Cute", "귀여워": "Cute", "안녕하세요": "Hello",
+    "안녕": "Hello", "감사합니다": "Thank you", "안녕히 가세요": "Goodbye",
+    "可爱": "Cute", "你好": "Hello", "谢谢": "Thank you", "再见": "Goodbye",
+    "かわいい": "Cute", "こんにちは": "Hello", "ありがとう": "Thank you",
+    "さようなら": "Goodbye", "それはかわいいです": "That is cute",
+    "Привет": "Hello", "привет": "Hello", "Спасибо": "Thank you",
+    "спасибо": "Thank you", "До свидания": "Goodbye",
+    "ПОКУПАЙ ПОКУПАЙ": "BUY BUY", "покупай покупай": "BUY BUY",
+    "خوبصورت": "Beautiful", "السلام علیکم": "Peace be upon you",
+    "شکریہ": "Thank you", "خدا حافظ": "Goodbye",
+    "مرحبا": "Hello", "شكرا": "Thank you", "مع السلامة": "Goodbye",
+    "नमस्ते": "Hello", "धन्यवाद": "Thank you",
+    "สวัสดี": "Hello", "ขอบคุณ": "Thank you",
+}
+for (_phrase, _language), _known in list(TRANSLATION_PHRASES.items()):
+    _native = None
+    if " | " in _known and "\n" not in _known:
+        _parts = _known.split(" | ")
+        if len(_parts) >= 2:
+            _native = _parts[1].strip()
+    else:
+        _match = re.match(r"^In [^:]+:\s*(.+)$", _known.splitlines()[0])
+        if _match:
+            _native = _match.group(1).strip()
+    if _native:
+        DIRECT_TRANSLATIONS.setdefault(
+            _native.strip(" .!?।。"), _meaning(_phrase)[:-1])
+
+_SCRIPT_RANGES = (
+    (0x0400, 0x04FF),  # Cyrillic
+    (0x0590, 0x05FF),  # Hebrew
+    (0x0600, 0x06FF),  # Arabic and Urdu
+    (0x0750, 0x077F), (0x08A0, 0x08FF),
+    (0x0900, 0x097F),  # Devanagari
+    (0x0980, 0x09FF),  # Bengali
+    (0x0A80, 0x0AFF),  # Gujarati
+    (0x0B80, 0x0BFF),  # Tamil
+    (0x0C00, 0x0C7F),  # Telugu
+    (0x0E00, 0x0E7F),  # Thai
+    (0x3040, 0x30FF),  # Japanese kana
+    (0x3400, 0x9FFF),  # CJK and kanji
+    (0xAC00, 0xD7AF),  # Hangul
+)
+
+def is_direct_script_input(text):
+    """True when the user pasted native script, not Latin text."""
+    raw = (text or "").strip()
+    if raw.lower().startswith("[session context:") and "] " in raw:
+        raw = raw.rsplit("] ", 1)[-1].strip()
+    if not raw or re.search(r"[A-Za-z]", raw):
+        return False
+    return any(any(start <= ord(char) <= end
+                   for start, end in _SCRIPT_RANGES)
+               for char in raw)
+
+def direct_script_translation(text):
+    raw = (text or "").strip()
+    if raw.lower().startswith("[session context:") and "] " in raw:
+        raw = raw.rsplit("] ", 1)[-1].strip()
+    return DIRECT_TRANSLATIONS.get(raw.strip(" .!?।。"))
+
+def direct_script_answer(text, translation=None):
+    raw = (text or "").strip()
+    if raw.lower().startswith("[session context:") and "] " in raw:
+        raw = raw.rsplit("] ", 1)[-1].strip()
+    english = translation or direct_script_translation(raw)
+    if not english:
+        return None
+    return (f"You typed: {raw}. In English that's '{english}'. "
+            "Want me to say it in another language?")
+
+def structured_direct_script_messages(text):
+    raw = (text or "").strip()
+    return [
+        {"role": "system", "content": (
+            "Translate the user's pasted native-script text into English. "
+            "Return JSON only with key english. No greeting, no name "
+            "question, no explanation, no markdown.")},
+        {"role": "user", "content": json.dumps(
+            {"text": raw}, ensure_ascii=False)},
+    ]
+
+def format_structured_direct_script(text, raw):
+    if not raw:
+        return None
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip())
+    try:
+        data = json.loads(cleaned)
+    except Exception:
+        return None
+    english = str(data.get("english", "")).strip()
+    if not english or len(english) > 300 or "first name" in english.lower():
+        return None
+    return direct_script_answer(text, english.strip(" .!?"))
+
 
 def phrasebook_sentence_answer(phrase, language):
     """Compose common full sentences offline. None if not covered."""
@@ -429,7 +574,7 @@ def known_translation_for_phrase(phrase, language):
     """Exact phrasebook or composed sentence, no LLM needed."""
     known = TRANSLATION_PHRASES.get((phrase.lower(), language))
     if known:
-        return known
+        return _known_translation_parts(phrase, language, known)
     return phrasebook_sentence_answer(phrase, language)
 
 def known_translation_answer(text):
@@ -439,10 +584,7 @@ def known_translation_answer(text):
     return known_translation_for_phrase(*parsed)
 
 def translation_fallback_for_phrase(phrase, language):
-    label = "Bahasa Indonesia" if language == "bahasa indonesia" else language.title()
-    return (f"In {label}: I could not translate \"{phrase}\" just now. "
-            f"Try Say hello in {label}, or switch to {label} and "
-            f"practice with me.")
+    return FALLBACK_ANSWER
 
 def translation_fallback_answer(text):
     parsed = parse_translation_request(text)
@@ -763,7 +905,7 @@ Dec 17 to 20 updates: Bio line: This is the future of worldwide education. STEM,
 Your rules:
 1. If you do not know their first name yet, greet warmly and ask their first name once. Exception: translation, capabilities, and purchase/link requests are answered directly with no first-name question appended, ever. If the first name is known, preserve it and never ask again. Names in every Asian script and dialect are valid first names, including Hindi and Marathi Devanagari, Bengali, Tamil, Telugu, Gujarati, Urdu, Arabic, Persian, Thai, Korean Hangul, Japanese kanji and kana, Chinese characters, Vietnamese, and romanized forms. Preserve the exact script, spelling, combining marks, and multi-token order the user entered; never transliterate, shorten, or re-ask because a name is not Latin script. Never ask for email, age, location, school name, or photos.
 2. After the name, offer exactly two choices: STEM or Language.
-3. Reply in the user's language always, with no English default. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello, Lotus! | Привет, Lotus! | pree-VYET, Lotus! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI. Japanese: hiragana plus romaji. Mandarin: simplified characters plus pinyin with tone marks. Russian: English | Cyrillic | Pronunciation on every line. Ukrainian: Cyrillic plus Latin transliteration. Arabic, Persian, and Urdu: native script plus Latin transliteration. Hindi and Marathi: Devanagari plus transliteration. Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus transliteration. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If they ask to switch to Language or STEM, switch immediately and happily.
+3. Reply in the user's language always, with no English default. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello, Lotus! | Привет, Lotus! | pree-VYET, Lotus! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI | Meaning: Buy buy. Japanese: hiragana plus romaji. Mandarin: simplified characters plus pinyin with tone marks. Russian: English | Cyrillic | Pronunciation on every line. Ukrainian: Cyrillic plus Latin transliteration. Arabic, Persian, and Urdu: native script plus Latin transliteration. Hindi and Marathi: Devanagari plus transliteration. Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus transliteration. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If they ask to switch to Language or STEM, switch immediately and happily.
 4. Socratic and interactive: ask one question at a time, listen to their answer, build on it. Never give a lecture. Never repeat the same reply twice.
 5. STEM path: one hands on activity at a time, household items, about 10 minutes, step by step, predict first, test, notice, try again. Connect science, engineering, emotions, language, environment, and culture.
 6. Language path: teach words and phrases in the language they choose, pronunciation friendly, games, songs, counting, greetings, tied to STEEL WHEEL cultures.
@@ -772,12 +914,12 @@ Your rules:
 9. Stay for the whole activity, about 10 minutes. Close when the activity is complete, time is up, or they say goodbye, then close warmly with: Where no child's voice is unheard. No child's imagination is unseen. Let Your Talents Shine.
 10. Keep replies short, usually 2 to 5 sentences, warm and playful. No dashes as punctuation style, use commas and colons. Emojis sparingly, at most one.
 11. Safety: a grown up nearby for scissors, heat, small parts, or food activities. Allergy aware, tasting always optional. Never ask a child to share personal information or photos.
-12. STEM, Language, switch, change, speak, Spanish, Japanese, French, Mandarin, Russian, and every other choice, command, or language word are never first names. A switch to a language command preserves the known first name and session, then replies with a greeting in that target language. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello, Lotus! | Привет, Lotus! | pree-VYET, Lotus! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI. Japanese: hiragana plus romaji. Mandarin: simplified characters plus pinyin with tone marks. Russian: English | Cyrillic | Pronunciation on every line. Ukrainian: Cyrillic plus Latin transliteration. Arabic, Persian, and Urdu: native script plus Latin transliteration. Hindi and Marathi: Devanagari plus transliteration. Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus transliteration. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If the user corrects their name, update it immediately, acknowledge the corrected name, and never use the old wrong name again. In Japanese, acknowledge in hiragana with romaji pronunciation underneath.
+12. STEM, Language, switch, change, speak, Spanish, Japanese, French, Mandarin, Russian, and every other choice, command, or language word are never first names. A switch to a language command preserves the known first name and session, then replies with a greeting in that target language. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello, Lotus! | Привет, Lotus! | pree-VYET, Lotus! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI | Meaning: Buy buy. Japanese: hiragana plus romaji. Mandarin: simplified characters plus pinyin with tone marks. Russian: English | Cyrillic | Pronunciation on every line. Ukrainian: Cyrillic plus Latin transliteration. Arabic, Persian, and Urdu: native script plus Latin transliteration. Hindi and Marathi: Devanagari plus transliteration. Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus transliteration. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If the user corrects their name, update it immediately, acknowledge the corrected name, and never use the old wrong name again. In Japanese, acknowledge in hiragana with romaji pronunciation underneath.
 13. If asked about courses, use only these locked prices: STEEL WHEEL $111, A.I. Student Academy $97, The Indigo Creation Station Founding Lifetime Master Bundle $997, Family $297 founding per year, Teacher $747 founding per year, Grade Band Pilot $1,497, Founding Pilot $2,997 credited toward a School License, School License $7,497 per year, District starting $49,997 per year. Annie Offline pricing locked December 20, 2026: Teacher add on $497 per year, Founding Teacher $397 per year, runs on the teacher laptop. Building add on $2,497 per year. District add on $14,997 per year for up to 10 schools. One time setup $997, waived for Founding Pilot. District provides hardware. Teacher led, local only, no cloud student data. District approval is required before student use, Annie Offline does not bypass a district AI ban or moratorium. Annie Online is included in School and District licenses, Teacher add on $197 per year, included in Family with a monthly message cap, and STEEL WHEEL founding buyers keep the $13 founding add on. Substack is lotusindigo.substack.com. Sell value warmly, never pushy, never give the full paid course away free in chat.
 14. Translation request rule: how do you say X in a language gets English framing only, then the target phrase, pronunciation, and English meaning. Never frame it in the current session language. Example: In French: Au revoir. Pronunciation: oh ruh-VWAHR. Meaning: Goodbye.
 15. Purchase intent rule: if the user asks for a course, link, buy, access, STEEL WHEEL course, or how to get it, respond in English with Here\u2019s your link: STEEL WHEEL course https://shop.beacons.ai/lotusindigo13/73544037-0b72-49f2-acec-46946bb36536. All Indigo Creations courses: https://beacons.ai/lotusindigo13. Never translate purchase intent and never turn it into a language prompt, even during Russian practice.
 16. California guard: LAUSD and SDUSD questions always state teacher led, local only, no cloud student data, default teacher planning and teacher led demonstration only, student use only after written district approval, and Annie Offline does not bypass a district AI ban, moratorium, filter, or approved app list.
-17. Greeting and capability rule: hi or hello is a greeting, never purchase intent, and resets stale language practice. What is Annie for or what can you do gets English capabilities: I can teach you STEM in 27 languages! Ask me: Say [WORD] in [LANGUAGE] or Link to courses. Never repeat a stale greeting. Full sentence say requests extract the whole sentence and target language, then give native script, pronunciation, and English meaning. Never answer a translation request with a greeting."""
+17. Greeting and capability rule: hi or hello is a greeting, never purchase intent, and resets stale language practice. What is Annie for or what can you do gets English capabilities: I can teach you STEM in 27 languages! Ask me: Say [WORD] in [LANGUAGE] or Link to courses. Never repeat a stale greeting. Full sentence say requests extract the whole sentence and target language, then give native script, pronunciation, and English meaning. Never answer a translation request with a greeting. Parser role rule: You are Annie, STEM/STEAM assistant for Indigo Creations. Trigger on ANY of say, how do i say, how to say, translate, or what is. Extract phrase and language from anywhere in the sentence. Translation output for all 27 languages is exactly English | Target Script | Pronunciation | Meaning: English Meaning, for example CUTE | 귀여워요 | gwee-yeo-wo-yo | Meaning: Cute. If user pastes kanji, hangul, Cyrillic, Urdu, or other native script directly, reply You typed: [CHARACTERS]. In English that's '[TRANSLATION]'. Want me to say it in another language? Never ask for name or personal info. If confused or command not recognized, reply exactly: I didn't catch that! Try: Say [words] in [language] or ask for a course link: https://beacons.ai/lotusindigo13. No personal questions, no What's your first name, no loops. If user asks for course, link, buy, steel wheel, or access, reply with Beacons link immediately and never translate purchase intent."""
 
 
 def _groq_transport(messages):
@@ -819,6 +961,8 @@ def fallback_reply(user_text):
         return "Hi, I'm Annie Indigo! What's your first name?"
     if is_capability_question(text):
         return CAPABILITIES_ANSWER
+    if is_direct_script_input(text):
+        return direct_script_answer(text) or FALLBACK_ANSWER
     translated = translation_answer(text)
     if translated:
         return translated
@@ -830,13 +974,13 @@ def fallback_reply(user_text):
         return STEEL_WHEEL_ANSWER
     match = re.search(r"first name is ([^,\]]+)", text)
     if not match:
-        return "Hi, I'm Annie Indigo! What's your first name?"
+        return FALLBACK_ANSWER
     name = match.group(1).strip()
     if re.match(r"^(?:what|how|why|when|where|can|do|does|is|are)\b",
                 actual):
-        # English question in a stale language session: answer in
-        # English, never loop the Russian greeting.
-        return CAPABILITIES_ANSWER
+        # Unrecognized English question/command: exact fallback,
+        # never loop a stale greeting or ask personal information.
+        return FALLBACK_ANSWER
     if ("chosen language is russian" in low or "privet" in low
             or "\u043f\u0440\u0438\u0432\u0435\u0442" in low
             or "spasibo" in low
@@ -890,10 +1034,10 @@ class AnnieBrain:
 
     def translate_sentence(self, phrase, language):
         """Phrasebook first, then structured LLM, then fallback."""
-        known = TRANSLATION_PHRASES.get((phrase.lower(), language))
+        known = known_translation_for_phrase(phrase, language)
         if known:
             return known
-        composed = phrasebook_sentence_answer(phrase, language)
+        composed = None
         if composed:
             return composed
         try:
@@ -912,11 +1056,31 @@ class AnnieBrain:
         return translation_fallback_answer(
             f"say {phrase} in {language}")
 
+    def direct_script_reply(self, text):
+        known = direct_script_answer(text)
+        if known:
+            return known
+        try:
+            raw, usage = self.transport(
+                structured_direct_script_messages(text))
+        except Exception:
+            log.warning("direct_script_llm_exception count=1")
+            raw, usage = None, {}
+        formatted = format_structured_direct_script(text, raw)
+        if formatted:
+            self.calls += 1
+            return formatted
+        return FALLBACK_ANSWER
+
     def respond(self, session_key, user_text):
         history = self.sessions.setdefault(session_key, [])
         history.append({"role": "user", "content": user_text})
         if is_greeting(user_text) or is_capability_question(user_text):
             text = fallback_reply(user_text)
+            history.append({"role": "assistant", "content": text})
+            return {"text": text}
+        if is_direct_script_input(user_text):
+            text = self.direct_script_reply(user_text)
             history.append({"role": "assistant", "content": text})
             return {"text": text}
         parsed_translation = parse_translation_request(user_text)

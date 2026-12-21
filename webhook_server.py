@@ -34,14 +34,15 @@ from zoneinfo import ZoneInfo
 import requests
 from flask import Flask, Response, abort, jsonify, request
 
-from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER,
+from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_ANSWER,
                          LANGUAGE_STARTERS, MANTRA, PURCHASE_ANSWER,
                          STEEL_LANGUAGES, STEEL_WHEEL_ANSWER,
                          is_capability_question, is_greeting,
                          is_active_sentence_translation_candidate,
                          is_purchase_intent, known_translation_answer,
                          parse_bare_translation_request,
-                         parse_translation_request,
+                         parse_translation_request, direct_script_answer,
+                         is_direct_script_input,
                          AnnieBrain, is_california_guard_question,
                          is_steel_wheel_question)
 from counters import LANES, default_store, parse_access_codes
@@ -923,9 +924,7 @@ def generic_continuation(sess, message=""):
         return CAPABILITIES_ANSWER
     if re.match(r"^(?:what|how|why|when|where|can|do|does|is|are)\b",
                 (message or "").lower().strip()):
-        # English question: structured English fallback, never a
-        # stale language starter or greeting loop.
-        return CAPABILITIES_ANSWER
+        return FALLBACK_ANSWER
     if (sess.get("path") == "Language"
             and (sess.get("language") or "").lower() == "russian"):
         return (f"Good practice, {name}! | \u0425\u043e\u0440\u043e\u0448\u0430\u044f \u043f\u0440\u0430\u043a\u0442\u0438\u043a\u0430, {name}! | ha-ROH-sha-ya PRAHK-tee-ka, {name}!\n"
@@ -1082,6 +1081,13 @@ class AnnieService:
                 CAPABILITIES_ANSWER +
                 " What shall we build today, STEM or Language?",
                 buttons=["STEM", "Language"])
+
+        if is_direct_script_input(message) and not parse_name_correction(message):
+            # Known script phrases answer even before a name. Unknown
+            # bare script may still be an Asian name in awaiting_name;
+            # once named/active, script is a direct translation input.
+            if direct_script_answer(message) or sess.get("name"):
+                return 200, payload(self.brain.direct_script_reply(message))
 
         pending_phrase = sess.get("pending_translation")
         language_answer = parse_language_answer(message)
@@ -1240,10 +1246,8 @@ class AnnieService:
             # अनन्या, স্নেহা, அருண், محمد علي, 김 민준, 李 小明,
             # Nguyễn Văn Anh, and Siti Nurhaliza are names, not loops.
             name = correction or parse_bare_name(message)
-            if not name:
-                return 200, payload(
-                    "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
-                    "What's your first name?")
+            if not name or (len(message.split()) > 2 and message.isascii() and not correction):
+                return 200, payload(FALLBACK_ANSWER)
             sess["name"] = name
             pending_path = sess.pop("pending_path", None)
             pending_language = sess.pop("pending_language", None)
@@ -1271,9 +1275,8 @@ class AnnieService:
             elif "language" in low:
                 path = "Language"
             else:
-                return 200, payload(
-                    "Pick one to start, STEM or Language?",
-                    buttons=["STEM", "Language"])
+                return 200, payload(FALLBACK_ANSWER,
+                                    buttons=["STEM", "Language"])
             sess["stage"] = "active"
             sess["path"] = path
             if not sess.get("started"):
