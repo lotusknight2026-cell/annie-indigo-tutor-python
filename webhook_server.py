@@ -587,7 +587,8 @@ def encode_session_state(sess):
                        "culture_badges", "culture_game",
                        "culture_build", "culture_play",
                        "culture_last_game", "culture_last_country",
-                       "culture_game_offer")},
+                       "culture_game_offer",
+                       "culture_quirk_offer")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -715,6 +716,10 @@ def decode_session_state(token):
                 in CULTURE_COUNTRIES
                 or data.get("culture_game_offer") == "menu"
                 else None),
+            "culture_quirk_offer": (
+                data.get("culture_quirk_offer")
+                if data.get("culture_quirk_offer")
+                == "sing_brazil" else None),
         }
     except Exception:
         return None
@@ -2003,6 +2008,7 @@ class AnnieService:
                         "culture_last_game": restored.get("culture_last_game"),
                         "culture_last_country": restored.get("culture_last_country"),
                         "culture_game_offer": restored.get("culture_game_offer"),
+                        "culture_quirk_offer": restored.get("culture_quirk_offer"),
                         "last": now}
             if (sess and now - sess.get("last", now) > IDLE_SECONDS
                     and not (sess.get("demo_mode") or sess.get("paused")
@@ -2027,7 +2033,8 @@ class AnnieService:
                         "culture_game": None, "culture_build": None,
                         "culture_play": None, "culture_last_game": None,
                         "culture_last_country": None,
-                        "culture_game_offer": None}
+                        "culture_game_offer": None,
+                        "culture_quirk_offer": None}
             sess["last"] = now
             self.sessions[session_id] = sess
 
@@ -2075,6 +2082,7 @@ class AnnieService:
             sess["culture_last_game"] = None
             sess["culture_last_country"] = None
             sess["culture_game_offer"] = None
+            sess["culture_quirk_offer"] = None
             sess["stage"] = "awaiting_path"
             greeting = "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
             return 200, payload(
@@ -2108,6 +2116,7 @@ class AnnieService:
             sess["culture_last_game"] = None
             sess["culture_last_country"] = None
             sess["culture_game_offer"] = None
+            sess["culture_quirk_offer"] = None
             sess["stage"] = "awaiting_path"
             return 200, payload(CAPABILITIES_ANSWER,
                                 buttons=["STEM", "Language"])
@@ -2840,7 +2849,8 @@ class AnnieService:
                          "culture_game": None, "culture_build": None,
                          "culture_play": None, "culture_last_game": None,
                          "culture_last_country": None,
-                         "culture_game_offer": None})
+                         "culture_game_offer": None,
+                         "culture_quirk_offer": None})
             return command_payload(
                 "Fresh start. Hi, I'm Annie Indigo, your STEEL WHEEL "
                 "guide. What shall we build today, STEM or Language?",
