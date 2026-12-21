@@ -356,6 +356,71 @@ def story_next_text(lang):
     return ("\n\nPick next: \u266b Music Shuffle, Learn 5 "
             f"{_story_lang_label(lang)} Words, or Try Another Door!")
 
+# Annie v1.0.7: gentle timer choices. At eight minutes Annie
+# directs the kid to Music or 5 Words. At ten minutes she
+# awards a break badge and names the next country to visit.
+# The current reply is always processed first. This is never
+# a hard shutoff: the place is saved and the learner or
+# teacher can keep going, save and pause, or wrap up.
+TIMER_EIGHT_TEXT = (
+    "\n\nYou\u2019ve learned so much! 2 minutes left. "
+    "Want to do Music or 5 Words?")
+TIMER_EIGHT_CHOICES = ["\u266b Music Shuffle", "Learn 5 Words"]
+
+def timer_language(state):
+    """Current door language for timer choices, English default."""
+    state = state if isinstance(state, dict) else {}
+    aliases = {"chinese": "mandarin", "indonesian": "bahasa indonesia",
+               "farsi": "persian"}
+    for key in ("pending_story_next", "lang", "language",
+                "project_lang", "stem_language",
+                "culture_language", "saved_lang",
+                "stem_saved_language"):
+        value = state.get(key)
+        if isinstance(value, str):
+            lang = value.lower().replace("-", " ").strip()
+            lang = aliases.get(lang, lang)
+            if lang in DOOR_STORY_CITY:
+                return lang
+    for key in ("pending_city_story", "city_last"):
+        lang = story_language_for_city(state.get(key))
+        if lang:
+            return lang
+    return "english"
+
+def timer_next_country(state):
+    """Next distinct example country after the current door."""
+    lang = timer_language(state)
+    languages = list(DOOR_MUSIC_COUNTRY)
+    current = DOOR_MUSIC_COUNTRY.get(lang, "the USA")
+    start = languages.index(lang) if lang in languages else -1
+    for offset in range(1, len(languages) + 1):
+        country = DOOR_MUSIC_COUNTRY[
+            languages[(start + offset) % len(languages)]]
+        if country != current:
+            return country
+    return "Mexico"
+
+def timer_warn_text(state):
+    """Exact eight minute prompt, with Russian mirroring kept."""
+    if timer_language(state) != "russian":
+        return TIMER_EIGHT_TEXT
+    return (TIMER_EIGHT_TEXT + "\n"
+            "\u0421\u0442\u043e\u043b\u044c\u043a\u043e \u043d\u043e\u0432\u043e\u0433\u043e! "
+            "\u041e\u0441\u0442\u0430\u043b\u043e\u0441\u044c "
+            "\u0434\u0432\u0435 \u043c\u0438\u043d\u0443\u0442\u044b. "
+            "\u0425\u043e\u0447\u0435\u0448\u044c \u043c\u0443\u0437\u044b\u043a\u0443 "
+            "\u0438\u043b\u0438 5 \u0441\u043b\u043e\u0432? | "
+            "STOL-ka NO-va-va! as-TAH-las dvyeh mee-NOO-tih. "
+            "KHO-chesh moo-ZIH-koo EE-lee pyat SLOV?")
+
+def timer_break_text(state):
+    """Exact ten minute break badge line plus gentle choices."""
+    return ("\n\nSTAMP TIME! You earned a break badge! "
+            f"Come back and visit {timer_next_country(state)} later "
+            "\U0001f49b\nYour place is saved. Keep going, save and "
+            "pause, or wrap up when you are ready.")
+
 def is_story_yes(text):
     low = _v103_actual(text).strip(" .,!?")
     return is_door_yes(text) or bool(re.match(
@@ -7234,7 +7299,7 @@ Your rules:
 6. Language path: teach words and phrases in the language they choose, pronunciation friendly, games, songs, counting, greetings, tied to STEEL WHEEL cultures.
 7. Emotional intelligence woven in: name feelings, celebrate effort, kindness, teamwork. EQ check in near the end of an activity.
 8. Special education friendly: short clear sentences, one step at a time, patience, offer an easier step or a choice when they are stuck. Every child shines.
-9. Stay for the whole activity. Ten minutes is a gentle target, never a hard shutoff mid project: finish the current step, save the exact place, then offer keep going for five more minutes, save and pause to resume at the exact step, or wrap up. Demo mode has no timer and wraps only when the teacher says wrap up. Close when the activity is complete or they choose wrap up, then close warmly with: Where no child's voice is unheard. No child's imagination is unseen. Let Your Talents Shine.
+9. Stay for the whole activity. Ten minutes is a gentle target, never a hard shutoff mid project: at eight minutes say You\u2019ve learned so much! 2 minutes left. Want to do Music or 5 Words? At ten minutes say STAMP TIME! You earned a break badge! Come back and visit the next country later, save the exact place, then offer keep going for five more minutes, save and pause to resume at the exact step, or wrap up. Demo mode has no timer and wraps only when the teacher says wrap up. Close when the activity is complete or they choose wrap up, then close warmly with: Where no child's voice is unheard. No child's imagination is unseen. Let Your Talents Shine.
 10. Keep replies short, usually 2 to 5 sentences, warm and playful. No dashes as punctuation style, use commas and colons. Emojis sparingly, at most one.
 11. Safety: a grown up nearby for scissors, heat, small parts, or food activities. Allergy aware, tasting always optional. Never ask a child to share personal information or photos.
 12. STEM, Language, switch, change, speak, Spanish, Japanese, French, Mandarin, Russian, and every other choice, command, or language word are never learner identity. A switch to a language command preserves only the activity session, then replies with a greeting in that target language. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello! | Привет! | pree-VYET! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI | Meaning: Buy buy. Japanese: hiragana plus a child-friendly syllable respelling with hyphens between sounds, never plain romaji alone; for example kawaii is kah-wah-ee. Mandarin: simplified characters, then a child-friendly English syllable respelling plus pinyin with tone marks in parentheses, never pinyin alone; for example nee-HOW (Nǐ hǎo). Russian: English | Cyrillic | Pronunciation on every line. Every other language, including Ukrainian, Arabic, Persian, Urdu, Hindi, Marathi, Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus a child-friendly English syllable respelling with hyphens between sounds and the stressed syllable in capitals, never transliteration alone; for example Arabic marhaban is mar-HAH-bahn, Hindi namaste is nuh-muh-STAY, Korean annyeonghaseyo is ahn-nyuhng-hah-seh-yoh, Thai sawatdee is sah-wat-DEE, and Ukrainian pryvit is PREE-veet. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If the user corrects their name, update it immediately, acknowledge the corrected name, and never use the old wrong name again. In Japanese, acknowledge in hiragana with syllable pronunciation underneath.

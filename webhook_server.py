@@ -75,7 +75,10 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          story_next_buttons, story_next_text,
                          is_learn_five_words,
                          learn_five_words_language, five_words_text,
-                         is_try_another_door, DOOR_STORY_CITY)
+                         is_try_another_door, DOOR_STORY_CITY,
+                         TIMER_EIGHT_CHOICES, timer_language,
+                         timer_next_country, timer_warn_text,
+                         timer_break_text, DOOR_MUSIC_COUNTRY)
 from counters import LANES, default_store, parse_access_codes
 import voice as voice_mod
 
@@ -87,8 +90,8 @@ MAX_INPUT = 500
 SESSION_SECONDS = 600
 WARN_SECONDS = 480
 EXTENSION_SECONDS = 300
-TIMER_WARN = (" Two minutes left in our 10 minute target. Let us "
-              "finish this step strong. I will not stop you mid project.")
+TIMER_WARN = ("\n\nYou\u2019ve learned so much! 2 minutes left. "
+              "Want to do Music or 5 Words?")
 TIMER_WARN_RUSSIAN = ("\nTwo minutes left in our 10 minute target, let us finish this step strong. I will not stop you mid project. | "
     "\u041e\u0441\u0442\u0430\u043b\u043e\u0441\u044c \u0434\u0432\u0435 \u043c\u0438\u043d\u0443\u0442\u044b \u0434\u043e \u043d\u0430\u0448\u0435\u0439 \u0446\u0435\u043b\u0438, \u0437\u0430\u043a\u043e\u043d\u0447\u0438\u043c \u044d\u0442\u043e\u0442 \u0448\u0430\u0433 \u0441\u0438\u043b\u044c\u043d\u043e. | "
     "as-TAH-las dvyeh mee-NOO-tih DOH NAH-shey TSEH-lee, za-KOHN-cheem EH-tat shahk SEEL-na.")
@@ -834,7 +837,7 @@ function kiraBadgePopup(o){const old=document.getElementById('kira-badge-popup')
  p.querySelector('button').onclick=()=>p.remove();document.body.appendChild(p);
  setTimeout(()=>{if(p.parentNode)p.remove()},9000)}
 function kiraShelf(){const s=document.getElementById('kira-badge-shelf');if(!s)return;const b=kiraBadges();
- s.textContent=b.length?('My badges on this device: '+b.map(k=>kiraOutfit(k).badge).join(', ')+'.')
+ s.textContent=b.length?('My badges on this device: '+b.map(k=>k==='break'?'Break Badge':kiraOutfit(k).badge).join(', ')+'.')
   :'No badges yet on this device. Finish a door adventure to earn one.'}
 function kiraAnnieLine(o){const line='Look! Kira is wearing clothes from '+o.place+' today! She has '+o.outfit+'.';
  const kl=document.getElementById('kira-line');if(kl)kl.textContent='Kira: '+line;
@@ -903,7 +906,10 @@ window.KIRA_OUTFITS=KIRA_OUTFITS;window.kiraSVG=kiraSVG;window.kiraDress=kiraDre
  if(logEl&&window.MutationObserver){new MutationObserver(muts=>{
   muts.forEach(m=>m.addedNodes.forEach(n=>{const t=(n.textContent||'');
    if(/you got it|correct|great job|well done|badge unlocked|stamp time/i.test(t))kiraCelebrate();
-   if(/badge unlocked|explorer badge|stamp time/i.test(t)){
+   if(/earned a break badge/i.test(t)){
+    const o={...kiraOutfit(kiraKey),badge:'Break Badge',outfit:'her cozy break scarf'};
+    if(kiraSaveBadge('break'))kiraBadgePopup(o);kiraShelf()}
+   else if(/badge unlocked|explorer badge|stamp time/i.test(t)){
     const o=kiraOutfit(kiraKey);if(kiraSaveBadge(kiraKey))kiraBadgePopup(o);kiraShelf()}}))})
   .observe(logEl,{childList:true})}
  setInterval(()=>{if(userInteracted&&!annieMuted&&!document.hidden)kiraChirp()},50000);
@@ -1268,7 +1274,8 @@ def encode_session_state(sess):
                        "kira_mission_count",
                        "pending_door_offer",
                        "pending_city_story",
-                       "pending_story_next")},
+                       "pending_story_next", "break_badge",
+                       "timer_next_country")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -1482,6 +1489,11 @@ def decode_session_state(token):
                 data.get("pending_story_next")
                 if data.get("pending_story_next")
                 in DOOR_STORY_CITY else None),
+            "break_badge": bool(data.get("break_badge")),
+            "timer_next_country": (
+                data.get("timer_next_country")
+                if data.get("timer_next_country")
+                in set(DOOR_MUSIC_COUNTRY.values()) else None),
         }
     except Exception:
         return None
@@ -3668,10 +3680,12 @@ class AnnieService:
         """Gentle timer wrapper around the activity state machine.
 
         Ten minutes is a target, never a hard shutoff. The current
-        reply is processed first, finishing the step, then Annie
-        saves the exact place and offers keep going, save and
-        pause, or wrap up. Demo mode removes the timer for school
-        demonstrations. Activity state only rides the signed token.
+        reply is processed first. At eight minutes Annie offers
+        Music or 5 Words. At ten she awards a break badge, names
+        the next country, saves the exact place, and offers keep
+        going, save and pause, or wrap up. Demo mode removes the
+        timer for school demonstrations. Activity state only rides
+        the signed token.
         """
         message = (message or "").strip()
         if len(message) > MAX_INPUT or self.lane_for(access_code) is None:
@@ -3701,9 +3715,11 @@ class AnnieService:
                         "last_phrase": None,
                         "last_phrase_english": None,
                         "demo_mode": False, "wrap_pending": False,
-                        "paused": False, "resume_available": False}
+                        "paused": False, "resume_available": False,
+                        "break_badge": False,
+                        "timer_next_country": None}
             for key in ("demo_mode", "wrap_pending", "paused",
-                        "resume_available"):
+                        "resume_available", "break_badge"):
                 sess[key] = bool(sess.get(key))
             sess["last"] = now
             self.sessions[session_id] = sess
@@ -3721,7 +3737,9 @@ class AnnieService:
                 "demo_mode": bool(sess.get("demo_mode")),
                 "wrap_pending": bool(sess.get("wrap_pending")),
                 "paused": bool(sess.get("paused")),
-                "resume_available": bool(sess.get("resume_available"))}
+                "resume_available": bool(sess.get("resume_available")),
+                "break_badge": bool(sess.get("break_badge")),
+                "timer_next_country": sess.get("timer_next_country")}
 
         cmd = re.sub(r"\s+", " ", message.lower()).strip(" .,!?")
         demo_on = cmd in ("demo mode", "school demo", "start demo mode",
@@ -3758,6 +3776,8 @@ class AnnieService:
         if demo_off:
             sess["demo_mode"] = False; sess["started"] = now
             sess["warned"] = False; sess["wrap_pending"] = False
+            sess["break_badge"] = False
+            sess["timer_next_country"] = None
             reply = DEMO_OFF_ANSWER
             if sess.get("path"):
                 reply += "\n" + self._resume_prompt(sess)
@@ -3776,6 +3796,8 @@ class AnnieService:
                          "last_phrase_english": None,
                          "demo_mode": demo, "wrap_pending": False,
                          "paused": False, "resume_available": False,
+                         "break_badge": False,
+                         "timer_next_country": None,
                          "culture_progress": {}, "culture_badges": [],
                          "culture_game": None, "culture_build": None,
                          "culture_play": None, "culture_last_game": None,
@@ -3803,6 +3825,8 @@ class AnnieService:
                 sess["wrap_pending"] = False
                 sess["resume_available"] = False
                 sess["started"] = now; sess["warned"] = False
+                sess["break_badge"] = False
+                sess["timer_next_country"] = None
                 return command_payload(
                     "Welcome back. We saved your place, so we restart "
                     "right here.\n" + self._resume_prompt(sess),
@@ -3853,6 +3877,8 @@ class AnnieService:
             state["started"] = None; state["warned"] = False
             state["wrap_pending"] = False; state["paused"] = False
             state["resume_available"] = False
+            state["break_badge"] = False
+            state["timer_next_country"] = None
         elif payload.get("closed"):
             # Natural activity completion, not a timer shutoff.
             state["paused"] = False; state["wrap_pending"] = False
@@ -3864,21 +3890,27 @@ class AnnieService:
         elif not state.get("demo_mode") and state.get("started") is not None:
             elapsed = now - state["started"]
             if elapsed >= SESSION_SECONDS:
+                state["warned"] = True
                 state["wrap_pending"] = True
                 state["resume_available"] = True
-                payload["text"] = payload.get("text", "") + TIMER_WRAP
+                state["break_badge"] = True
+                state["timer_next_country"] = timer_next_country(state)
+                payload["text"] = (payload.get("text", "")
+                                   + timer_break_text(state))
                 payload["buttons"] = list(TIMER_CHOICES)
             elif elapsed >= WARN_SECONDS and not state.get("warned"):
                 state["warned"] = True
-                payload["text"] = payload.get("text", "") + (
-                    TIMER_WARN_RUSSIAN
-                    if (state.get("language") or "").lower() == "russian"
-                    else TIMER_WARN)
+                state["pending_story_next"] = timer_language(state)
+                payload["text"] = (payload.get("text", "")
+                                   + timer_warn_text(state))
+                payload["buttons"] = list(TIMER_EIGHT_CHOICES)
         payload["session_state"] = encode_session_state(state)
         payload["demo_mode"] = bool(state.get("demo_mode"))
         payload["wrap_pending"] = bool(state.get("wrap_pending"))
         payload["paused"] = bool(state.get("paused"))
         payload["resume_available"] = bool(state.get("resume_available"))
+        payload["break_badge"] = bool(state.get("break_badge"))
+        payload["timer_next_country"] = state.get("timer_next_country")
         payload["session_minutes_left"] = (
             None if state.get("demo_mode") or not state.get("started")
             else max(0, round(
