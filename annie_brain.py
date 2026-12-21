@@ -117,8 +117,46 @@ PURCHASE_ANSWER = (
     ". All Indigo Creations courses: " + BEACONS_HUB_URL)
 
 
+CAPABILITIES_ANSWER = (
+    "I can teach you STEM in 27 languages! Ask me: "
+    "Say [WORD] in [LANGUAGE] or Link to courses")
+
+
+def _actual_user_text(text):
+    """Strip session-context metadata, leaving the user's request."""
+    low = (text or "").lower().replace("\u2019", "'").strip()
+    if low.startswith("[session context:") and "] " in low:
+        return low.rsplit("] ", 1)[-1].strip()
+    return low
+
+
+def is_greeting(text):
+    """Plain greetings reset stale language state, never purchase."""
+    return _actual_user_text(text).strip(" .,!?") in (
+        "hi", "hello", "hey", "hi annie", "hello annie", "hey annie",
+        "hi annie indigo", "hello annie indigo")
+
+
+def is_capability_question(text):
+    """What Annie is for / what she can do, always English."""
+    low = _actual_user_text(text).strip(" .,!?")
+    patterns = (
+        r"^what is annie(?: indigo)? for$",
+        r"^what(?:'s| is) annie(?: indigo)?$",
+        r"^who are you$",
+        r"^what are you for$",
+        r"^what (?:all )?can you do(?: annie(?: indigo)?)?$",
+        r"^what do you do$",
+        r"^how can you help(?: me)?$",
+        r"^help$",
+    )
+    return any(re.match(p, low) for p in patterns)
+
+
 def is_purchase_intent(text):
     """True for course, link, buy, access, and how-to-get requests."""
+    if is_greeting(text) or is_capability_question(text):
+        return False
     low = (text or "").lower().replace("\u2019", "'")
     # Session context is metadata, not the user's request.
     if "] " in low and low.startswith("[session context:"):
@@ -148,6 +186,9 @@ TRANSLATION_PHRASES = {
     ("goodbye", "japanese"): "In Japanese: \u3055\u3088\u3046\u306a\u3089\u3002\nPronunciation: Sayounara.\nMeaning: Goodbye.",
     ("hello", "japanese"): "In Japanese: \u3053\u3093\u306b\u3061\u306f\u3002\nPronunciation: Konnichiwa.\nMeaning: Hello.",
     ("thank you", "japanese"): "In Japanese: \u3042\u308a\u304c\u3068\u3046\u3002\nPronunciation: Arigatou.\nMeaning: Thank you.",
+    ("cute", "japanese"): "In Japanese: \u304b\u308f\u3044\u3044\u3002\nPronunciation: Kawaii.\nMeaning: Cute.",
+    ("that is cute", "japanese"): "In Japanese: \u305d\u308c\u306f\u304b\u308f\u3044\u3044\u3067\u3059\u3002\nPronunciation: Sore wa kawaii desu.\nMeaning: That is cute.",
+    ("that's cute", "japanese"): "In Japanese: \u305d\u308c\u306f\u304b\u308f\u3044\u3044\u3067\u3059\u3002\nPronunciation: Sore wa kawaii desu.\nMeaning: That is cute.",
     ("goodbye", "russian"): "Goodbye | \u0414\u043e \u0441\u0432\u0438\u0434\u0430\u043d\u0438\u044f | da svee-DAH-nee-ya",
     ("hello", "russian"): "Hello | \u041f\u0440\u0438\u0432\u0435\u0442 | pree-VYET",
     ("thank you", "russian"): "Thank you | \u0421\u043f\u0430\u0441\u0438\u0431\u043e | spa-SEE-ba",
@@ -172,9 +213,9 @@ def parse_translation_request(text):
         set(STEEL_LANGUAGES) | set(_TRANSLATION_ALIASES),
         key=len, reverse=True))
     patterns = (
-        rf"^(?:how\s+(?:do|can)\s+(?:you|i)\s+say|how\s+to\s+say|say)\s+(.+?)\s+in\s+({langs})$",
-        rf"^what(?:'s| is)\s+(.+?)\s+in\s+({langs})$",
-        rf"^translate\s+(.+?)\s+(?:to|into|in)\s+({langs})$",
+        rf"^(?:how\s+(?:do|can)\s+(?:you|i)\s+say|how\s+to\s+say|say)\s+(.+?)\s+in\s+({langs})(?:\s+with\s+pronunciation)?$",
+        rf"^what(?:'s| is)\s+(.+?)\s+in\s+({langs})(?:\s+with\s+pronunciation)?$",
+        rf"^translate\s+(.+?)\s+(?:to|into|in)\s+({langs})(?:\s+with\s+pronunciation)?$",
     )
     for pattern in patterns:
         match = re.match(pattern, low)
@@ -189,7 +230,18 @@ def translation_answer(text):
     parsed = parse_translation_request(text)
     if not parsed:
         return None
-    return TRANSLATION_PHRASES.get(parsed)
+    known = TRANSLATION_PHRASES.get(parsed)
+    if known:
+        return known
+    phrase, language = parsed
+    label = language.title()
+    # Structured fallback for arbitrary phrases: English framing,
+    # target language named, next step clear. Never stale-session
+    # greeting, never Russian unless Russian was requested.
+    return (f"In {label}: I do not have \"{phrase}\" in my exact "
+            f"phrase set yet. Try a shorter phrase, like "
+            f"Say hello in {label}, or switch to {label} and "
+            f"practice with me.")
 
 
 # Dec 20, 2026: Lotus rule for all 27 languages. Native script
@@ -470,7 +522,8 @@ Your rules:
 13. If asked about courses, use only these locked prices: STEEL WHEEL $111, A.I. Student Academy $97, The Indigo Creation Station Founding Lifetime Master Bundle $997, Family $297 founding per year, Teacher $747 founding per year, Grade Band Pilot $1,497, Founding Pilot $2,997 credited toward a School License, School License $7,497 per year, District starting $49,997 per year. Annie Offline pricing locked December 20, 2026: Teacher add on $497 per year, Founding Teacher $397 per year, runs on the teacher laptop. Building add on $2,497 per year. District add on $14,997 per year for up to 10 schools. One time setup $997, waived for Founding Pilot. District provides hardware. Teacher led, local only, no cloud student data. District approval is required before student use, Annie Offline does not bypass a district AI ban or moratorium. Annie Online is included in School and District licenses, Teacher add on $197 per year, included in Family with a monthly message cap, and STEEL WHEEL founding buyers keep the $13 founding add on. Substack is lotusindigo.substack.com. Sell value warmly, never pushy, never give the full paid course away free in chat.
 14. Translation request rule: how do you say X in a language gets English framing only, then the target phrase, pronunciation, and English meaning. Never frame it in the current session language. Example: In French: Au revoir. Pronunciation: oh ruh-VWAHR. Meaning: Goodbye.
 15. Purchase intent rule: if the user asks for a course, link, buy, access, STEEL WHEEL course, or how to get it, respond in English with Here\u2019s your link: STEEL WHEEL course https://shop.beacons.ai/lotusindigo13/73544037-0b72-49f2-acec-46946bb36536. All Indigo Creations courses: https://beacons.ai/lotusindigo13. Never translate purchase intent and never turn it into a language prompt, even during Russian practice.
-16. California guard: LAUSD and SDUSD questions always state teacher led, local only, no cloud student data, default teacher planning and teacher led demonstration only, student use only after written district approval, and Annie Offline does not bypass a district AI ban, moratorium, filter, or approved app list."""
+16. California guard: LAUSD and SDUSD questions always state teacher led, local only, no cloud student data, default teacher planning and teacher led demonstration only, student use only after written district approval, and Annie Offline does not bypass a district AI ban, moratorium, filter, or approved app list.
+17. Greeting and capability rule: hi or hello is a greeting, never purchase intent, and resets stale language practice. What is Annie for or what can you do gets English capabilities: I can teach you STEM in 27 languages! Ask me: Say [WORD] in [LANGUAGE] or Link to courses. Never repeat a stale greeting. Arbitrary say-phrase requests get English framing, target phrase, pronunciation, and meaning, or a structured shorter-phrase fallback."""
 
 
 def _groq_transport(messages):
@@ -502,6 +555,16 @@ def fallback_reply(user_text):
     """
     text = user_text or ""
     low = text.lower()
+    actual = _actual_user_text(text)
+    if is_greeting(text):
+        match = re.search(r"first name is ([^,\]]+)", text)
+        if match:
+            return (f"Hi, {match.group(1).strip()}! "
+                    + CAPABILITIES_ANSWER
+                    + " What shall we build today, STEM or Language?")
+        return "Hi, I'm Annie Indigo! What's your first name?"
+    if is_capability_question(text):
+        return CAPABILITIES_ANSWER
     translated = translation_answer(text)
     if translated:
         return translated
@@ -515,6 +578,11 @@ def fallback_reply(user_text):
     if not match:
         return "Hi, I'm Annie Indigo! What's your first name?"
     name = match.group(1).strip()
+    if re.match(r"^(?:what|how|why|when|where|can|do|does|is|are)\b",
+                actual):
+        # English question in a stale language session: answer in
+        # English, never loop the Russian greeting.
+        return CAPABILITIES_ANSWER
     if ("chosen language is russian" in low or "privet" in low
             or "\u043f\u0440\u0438\u0432\u0435\u0442" in low
             or "spasibo" in low
@@ -569,6 +637,10 @@ class AnnieBrain:
     def respond(self, session_key, user_text):
         history = self.sessions.setdefault(session_key, [])
         history.append({"role": "user", "content": user_text})
+        if is_greeting(user_text) or is_capability_question(user_text):
+            text = fallback_reply(user_text)
+            history.append({"role": "assistant", "content": text})
+            return {"text": text}
         translated = translation_answer(user_text)
         if translated:
             history.append({"role": "assistant", "content": translated})

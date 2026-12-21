@@ -33,10 +33,11 @@ from zoneinfo import ZoneInfo
 import requests
 from flask import Flask, Response, abort, jsonify, request
 
-from annie_brain import (CALIFORNIA_GUARD_ANSWER, LANGUAGE_STARTERS,
-                         MANTRA, PURCHASE_ANSWER, STEEL_LANGUAGES,
-                         STEEL_WHEEL_ANSWER, is_purchase_intent,
-                         translation_answer,
+from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER,
+                         LANGUAGE_STARTERS, MANTRA, PURCHASE_ANSWER,
+                         STEEL_LANGUAGES, STEEL_WHEEL_ANSWER,
+                         is_capability_question, is_greeting,
+                         is_purchase_intent, translation_answer,
                          AnnieBrain, is_california_guard_question,
                          is_steel_wheel_question)
 from counters import LANES, default_store, parse_access_codes
@@ -746,6 +747,9 @@ def deterministic_continuation(sess, message):
                     "books a little wider and predict again. How wide can "
                     "your bridge stretch before it bends?", "paper_bridge")
     if sess.get("path") == "Language":
+        if re.match(r"^(?:what|how|why|when|where|can|do|does|is|are|say)\b",
+                    low.strip()):
+            return None
         language = (sess.get("language") or "").lower()
         if language == "russian":
             # Every Russian line: English | Cyrillic | Pronunciation.
@@ -793,9 +797,16 @@ def deterministic_continuation(sess, message):
     return None
 
 
-def generic_continuation(sess):
+def generic_continuation(sess, message=""):
     """Socratic continuation when the LLM reply is unusable."""
     name = sess.get("name") or "friend"
+    if is_greeting(message) or is_capability_question(message):
+        return CAPABILITIES_ANSWER
+    if re.match(r"^(?:what|how|why|when|where|can|do|does|is|are)\b",
+                (message or "").lower().strip()):
+        # English question: structured English fallback, never a
+        # stale language starter or greeting loop.
+        return CAPABILITIES_ANSWER
     if (sess.get("path") == "Language"
             and (sess.get("language") or "").lower() == "russian"):
         return (f"Good practice, {name}! | \u0425\u043e\u0440\u043e\u0448\u0430\u044f \u043f\u0440\u0430\u043a\u0442\u0438\u043a\u0430, {name}! | ha-ROH-sha-ya PRAHK-tee-ka, {name}!\n"
@@ -909,6 +920,42 @@ class AnnieService:
                     "session_state": "" if closed else encode_session_state(sess),
                     "session_minutes_left": minutes_left, "closed": closed}
 
+
+        if is_greeting(message):
+            # Hi/hello resets stale language practice and is never
+            # purchase intent. Preserve a known first name only.
+            self.brain.clear(session_id)
+            sess["path"] = None
+            sess["language"] = None
+            sess["topic"] = None
+            sess["pending_path"] = None
+            sess["pending_language"] = None
+            sess["started"] = None
+            sess["warned"] = False
+            if sess.get("name"):
+                sess["stage"] = "awaiting_path"
+                return 200, payload(
+                    f"Hi, {sess['name']}! " + CAPABILITIES_ANSWER +
+                    " What shall we build today, STEM or Language?",
+                    buttons=["STEM", "Language"])
+            sess["stage"] = "awaiting_name"
+            return 200, payload(
+                "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
+                "What's your first name?")
+
+        if is_capability_question(message):
+            # English capabilities, never stale Russian greeting.
+            if sess["stage"] == "awaiting_name":
+                return 200, payload(
+                    CAPABILITIES_ANSWER + " What's your first name?")
+            sess["path"] = None
+            sess["language"] = None
+            sess["topic"] = None
+            sess["stage"] = "awaiting_path"
+            return 200, payload(
+                CAPABILITIES_ANSWER +
+                " What shall we build today, STEM or Language?",
+                buttons=["STEM", "Language"])
 
         translated = translation_answer(message)
         if translated:
@@ -1188,7 +1235,7 @@ class AnnieService:
                 # a fresh worker: never re-ask a known name and never
                 # surface a dead end mid session. Continue Socratically.
                 log.info("chat fallback_guard lane=%s count=1", lane)
-                reply = {"text": generic_continuation(sess),
+                reply = {"text": generic_continuation(sess, message),
                          "quick_replies": []}
         text = reply["text"]
         if (not reply.get("exact") and sess["started"]
