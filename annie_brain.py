@@ -1377,11 +1377,13 @@ def culture_answer(text, state=None):
     kind, key = parsed
     if kind in ("language_countries", "language_culture"):
         label = key.title() if key != "bahasa indonesia" else "Bahasa Indonesia"
+        offer = _culture_game_offer(state, "menu") if state is not None else ""
         return (f"WAIT THAT\u2019S SO COOL!! {label} is spoken in "
                 f"many countries, for example "
                 f"{LANGUAGE_COUNTRIES[key]}. Every country does "
                 f"things differently and that\u2019s awesome. "
-                f"Which country do you want to learn about?")
+                f"Which country do you want to learn about?"
+                + offer)
     if kind == "unknown_country":
         return ("Ooo I don\u2019t know that one! Let\u2019s learn "
                 "together. I will not make up facts, and every "
@@ -1410,7 +1412,8 @@ def culture_answer(text, state=None):
     if state is not None:
         badge = _culture_progress(state, key, 3)
         if badge:
-            answer += "\n" + badge + " Which country shall we explore next?"
+            answer += "\n" + badge
+        answer += _culture_game_offer(state, key)
     return answer
 
 
@@ -1420,8 +1423,9 @@ def culture_answer(text, state=None):
 # deterministic and session only. Badges and progress live only
 # in the current chat state, never between chats, and no name,
 # favorite, mood history, or personal information is stored.
-CULTURE_SUPERPOWER_BUTTONS = ["Culture badge", "Time machine",
-                              "Two truths", "Build with me"]
+CULTURE_SUPERPOWER_BUTTONS = ["Play a game", "Culture badge",
+                              "Time machine", "Two truths",
+                              "Build with me"]
 CULTURE_BUILDS = {
     "japan": ("paper fan", "one sheet of paper and tape",
               "Fold the paper back and forth like a tiny staircase.",
@@ -1584,6 +1588,25 @@ def ensure_culture_state(state):
         if not isinstance(value, dict) or \
                 value.get("country") not in CULTURE_COUNTRIES:
             state[key] = None
+    for key in ("culture_last_country", "culture_game_offer"):
+        if state.get(key) not in CULTURE_COUNTRIES and \
+                state.get(key) != "menu":
+            state[key] = None
+    if state.get("culture_last_country") == "menu":
+        state["culture_last_country"] = None
+    for key in ("culture_play", "culture_last_game"):
+        value = state.get(key)
+        if not isinstance(value, dict) or \
+                value.get("country") not in CULTURE_COUNTRIES or \
+                value.get("kind") not in (
+                    "act", "onigiri", "music", "two_truths"):
+            state[key] = None
+        else:
+            state[key] = {
+                "kind": value["kind"],
+                "country": value["country"],
+                "turn": max(1, min(3, int(value.get("turn", 1)))),
+            }
     return state
 
 
@@ -1630,11 +1653,14 @@ def _culture_unknown_country(low):
     return None
 
 
-def _culture_superpower_menu():
+def _culture_superpower_menu(state=None):
+    if state is not None:
+        ensure_culture_state(state)
+        state["culture_game_offer"] = "menu"
     return ("WAIT THAT’S SO COOL!! My culture superpowers are "
             "Culture Explorer Badges, Time Machine, Two Truths "
-            "and a Lie, Build With Me, and Mood Mirror. "
-            "Which shall we try first?",
+            "and a Lie, Build With Me, Mood Mirror, and culture "
+            "games with no losers. Want to play a game about it?",
             list(CULTURE_SUPERPOWER_BUTTONS))
 
 
@@ -1676,8 +1702,9 @@ def _culture_badge_answer(low, state):
         lines.append(f"You already earned the "
                      f"{_culture_badge_name(country)} in this chat.")
     lines.append("Every country does things differently and "
-                 "that’s awesome. Which country shall we explore next?")
-    return "\n".join(lines), list(CULTURE_SUPERPOWER_BUTTONS)
+                 "that’s awesome." + _culture_game_offer(state, country))
+    return "\n".join(lines), ["Play a game", "Culture badge",
+                               "Two truths"]
 
 
 def _culture_time_machine_answer(low, state):
@@ -1697,7 +1724,8 @@ def _culture_time_machine_answer(low, state):
         "What changed most, the food, school, or getting around?")
     if badge:
         text += "\n" + badge
-    return text, list(CULTURE_SUPERPOWER_BUTTONS)
+    text += _culture_game_offer(state, country)
+    return text, ["Play a game", "Time machine", "Culture badge"]
 
 
 def _culture_game_statements(country):
@@ -1718,6 +1746,10 @@ def _culture_game_start(low, state):
         return ask, list(CULTURE_SUPERPOWER_BUTTONS)
     display = CULTURE_COUNTRIES[country][0]
     statements, lie_index = _culture_game_statements(country)
+    state["culture_play"] = None
+    state["culture_build"] = None
+    state["culture_game_offer"] = None
+    state["culture_last_country"] = country
     state["culture_game"] = {"country": country,
                              "lie_index": lie_index}
     lines = [f"Two Truths and a Lie, {display} edition!! "
@@ -1741,20 +1773,23 @@ def _culture_game_guess(low, state):
     guess = int(match.group(1)) - 1
     state["culture_game"] = None
     badge = _culture_progress(state, country, 1)
+    state["culture_last_game"] = {
+        "kind": "two_truths", "country": country, "turn": 1}
+    state["culture_last_country"] = country
     if guess == lie_index:
-        opening = "WAIT THAT’S SO COOL!! You found the lie!!"
+        opening = "YOU GOT IT!! You found the lie!!"
     else:
-        opening = (f"Good guessing!! The lie was number "
-                   f"{lie_index + 1}.")
+        opening = (f"Ooo close!! Let me show you. The lie was "
+                   f"number {lie_index + 1}.")
     text = (f"{opening} {statements[lie_index]} In {display}, "
             "traditional clothes are mostly for festivals and "
             "special days, and kids wear everyday clothes for "
             "school and play. Every country does things "
             "differently and that’s awesome. "
-            "Shall we play again or build something?")
+            "Play again or new country?")
     if badge:
         text += "\n" + badge
-    return text, ["Two truths", "Build with me", "Culture badge"]
+    return text, ["Play again", "New country", "Culture badge"]
 
 
 def _culture_build_country(low):
@@ -1777,6 +1812,10 @@ def _culture_build_start(low, state):
                 list(CULTURE_SUPERPOWER_BUTTONS))
     display = CULTURE_COUNTRIES[country][0]
     name, materials, step1, _step2, _step3 = CULTURE_BUILDS[country]
+    state["culture_play"] = None
+    state["culture_game"] = None
+    state["culture_game_offer"] = None
+    state["culture_last_country"] = country
     state["culture_build"] = {"country": country, "step": 1}
     return (f"Build With Me: a {name} inspired by {display}!! "
             f"You need {materials}. Step 1: {step1} "
@@ -1803,11 +1842,412 @@ def _culture_build_next(low, state):
     badge = _culture_progress(state, country, 1)
     text = (f"Step 3: {step3} WAIT THAT’S SO COOL!! "
             f"You built a {name} inspired by {display}. "
-            "Show a grown up what you made. "
-            "Shall we earn a badge or play Two Truths?")
+            "Show a grown up what you made.")
     if badge:
         text += "\n" + badge
-    return text, ["Culture badge", "Two truths", "Time machine"]
+    text += _culture_game_offer(state, country)
+    return text, ["Play a game", "Culture badge", "Two truths"]
+
+# Annie game rules: always offer a game after culture facts,
+# no losers, body and voice, three turns at most, then play
+# again or new country. Wrong guesses get "Ooo close!! Let me
+# show you", never a loss. Games never ask for personal house
+# food, favorites, names, or personal information.
+CULTURE_GAMES = {
+    "japan": ("pretend onigiri", "pretend to roll a rice triangle",
+              "There is pretend rice and a triangle shape.",
+              "Pretend to wash your hands, roll the rice into a triangle, and tuck in a pretend filling.",
+              "Whisper oh-nee-gee-ree."),
+    "mexico": ("loteria call", "pretend to flip a picture card and call it out",
+               "There are bright pictures and a happy shout.",
+               "Flip a pretend card, point to the picture, and call its name with a big smile.",
+               "Clap twice and call the picture name."),
+    "spain": ("flamenco rhythm", "clap a rhythm and turn your wrists",
+              "Hands make the music and feet keep time.",
+              "Clap slow, slow, fast, then turn your wrists like opening flowers.",
+              "Whisper slow, slow, fast while you clap."),
+    "argentina": ("soccer pass", "pretend to pass a soccer ball to a friend",
+                  "The ball rolls low and quick.",
+                  "Tap the pretend ball with the inside of your foot, then freeze ready for it to return.",
+                  "Count one, two, pass."),
+    "india": ("Garba", "dance in a circle during a festival",
+              "There is color and dancing.",
+              "Step to the side, clap, turn in a tiny circle, and clap again like Garba dancers during Navratri.",
+              "Clap softly on every turn."),
+    "france": ("petanque roll", "pretend to roll a ball close to a tiny target",
+               "The ball rolls low, not high.",
+               "Bend your knees, swing your arm low, and roll the pretend ball toward the target.",
+               "Whisper roll, roll, stop."),
+    "china": ("jianzi kick", "pretend to keep a feather shuttlecock in the air with your foot",
+              "It floats down slowly and gets kicked back up.",
+              "Lift one knee, tap the pretend jianzi up, and balance for one count.",
+              "Count one, two, tap."),
+    "egypt": ("mancala move", "pretend to drop stones one by one into cups",
+              "Small stones travel around a board.",
+              "Pick up pretend stones and drop one in each cup as you move your hand around.",
+              "Whisper drop, drop, drop."),
+    "saudi arabia": ("tea pour", "pretend to pour tea for guests",
+                     "The pot tips slowly and the cup stays steady.",
+                     "Hold a pretend cup low, tip the pretend pot slowly, and stop before it spills.",
+                     "Whisper pour, pour, stop."),
+    "brazil": ("capoeira sway", "sway side to side with a clapping rhythm",
+               "Music, movement, and a low sway go together.",
+               "Step side to side, swing your arms gently, and stay low like a wave.",
+               "Clap DUM, clap, DUM."),
+    "portugal": ("ocean wave", "make a big ocean wave with your arms",
+                 "The water rises, curls, and splashes.",
+                 "Raise both arms, curl them over, and let them splash down slowly.",
+                 "Whisper whoosh as the wave lands."),
+    "russia": ("nesting doll", "pretend to open a doll and find a smaller doll inside",
+               "One doll hides another doll.",
+               "Twist the pretend doll open, lift the top, and show the tiny doll inside.",
+               "Whisper open, surprise."),
+    "indonesia": ("badminton swing", "pretend to tap a shuttlecock over a net",
+                  "The shuttlecock floats, then drops fast.",
+                  "Hold a pretend racket, step forward, and tap upward with a soft wrist flick.",
+                  "Whisper tap and float."),
+    "vietnam": ("lantern sway", "pretend to carry a paper lantern that sways",
+                "It glows and swings gently.",
+                "Hold the pretend lantern high and sway it left, right, left.",
+                "Whisper glow, sway, glow."),
+    "germany": ("castle knock", "pretend to knock on a huge castle door",
+                "The door is tall and the knock echoes.",
+                "Reach high, knock three times, and step back to look up at the tower.",
+                "Say knock, knock, knock in a whisper."),
+    "south korea": ("gonggi toss", "pretend to toss and catch small stones",
+                    "Tiny stones fly up and land in your hand.",
+                    "Toss one pretend stone up, tap the table, and catch it before it falls.",
+                    "Count toss, tap, catch."),
+    "italy": ("gondola row", "pretend to row a long boat through a canal",
+              "One long oar pushes the water behind you.",
+              "Stand tall, dip the pretend oar, and pull it back in a slow curve.",
+              "Whisper row, glide, row."),
+    "thailand": ("Songkran splash", "pretend to splash water for Thai New Year",
+                 "Water flies and everyone laughs.",
+                 "Cup your hands, scoop pretend water, and toss a gentle splash upward.",
+                 "Whisper splash and smile."),
+    "poland": ("pierogi fold", "pretend to fold a dumpling closed",
+               "The edges pinch together like a tiny moon.",
+               "Fold the pretend dough in half and pinch the curved edge closed.",
+               "Whisper fold, pinch, done."),
+    "ukraine": ("sunflower sway", "sway like a tall sunflower turning to the sun",
+                "Yellow petals face the warm light.",
+                "Raise your arms like petals and turn slowly toward the pretend sun.",
+                "Whisper sun, sway, sun."),
+    "iran": ("Nowruz flower", "pretend to open like a spring flower",
+             "Spring arrives and petals unfold.",
+             "Crouch small, then rise slowly while your arms open like petals.",
+             "Whisper spring is here."),
+    "turkey": ("simit ring", "pretend to carry a sesame bread ring on a tray",
+               "It is round, warm, and covered in sesame seeds.",
+               "Balance a pretend tray, walk slowly, and keep the ring steady.",
+               "Whisper steady, steady, warm."),
+    "pakistan": ("cricket swing", "pretend to swing a cricket bat",
+                 "The ball comes low and the bat swings straight.",
+                 "Hold the pretend bat with both hands and swing low through the ball.",
+                 "Whisper watch, swing, run."),
+    "somalia": ("ocean wave", "make a long ocean wave with your arms",
+                "The coast is long and the waves keep rolling.",
+                "Raise one arm, roll it over, then roll the other arm like waves.",
+                "Whisper wave after wave."),
+    "bangladesh": ("river boat row", "pretend to row a boat on a wide river",
+                   "Oars dip and the boat glides.",
+                   "Dip both pretend oars, pull back together, and glide forward.",
+                   "Whisper row, glide, row."),
+    "ethiopia": ("coffee popcorn pop", "pretend popcorn pops during coffee time",
+                 "Kernels jump when they get hot.",
+                 "Crouch small, then pop up with your arms wide, one pop at a time.",
+                 "Whisper pop, pop, pop."),
+    "kenya": ("clapping game", "clap a rhythm with a partner or a wall",
+              "Hands meet, part, and meet again in time.",
+              "Clap your hands, tap right, clap, tap left, and keep the count steady.",
+              "Count one, two, three, four."),
+    "united states": ("tag freeze", "run in place, then freeze like a statue",
+                      "Fast feet stop all at once.",
+                      "March quickly, then freeze with arms out when the music stops.",
+                      "Whisper run, run, freeze."),
+    "england": ("football kick", "pretend to kick a football into a goal",
+                "The ball rolls low toward the corner.",
+                "Step beside the pretend ball and kick it low with the inside of your foot.",
+                "Whisper aim, kick, goal."),
+    "tamil nadu": ("kolam draw", "draw looping kolam patterns in the air",
+                   "Dots connect with curves and loops.",
+                   "Point one finger and draw loops around pretend dots without lifting it.",
+                   "Whisper loop, curve, loop."),
+    "gujarat": ("Garba", "dance in a circle during Navratri",
+                "There is color and dancing.",
+                "Step to the side, clap, turn in a tiny circle, and clap again like Garba dancers.",
+                "Clap softly on every turn."),
+    "telangana": ("Bathukamma stack", "pretend to stack flowers in circles",
+                  "Bright flowers rise layer by layer.",
+                  "Place pretend flowers in a wide circle, then a smaller circle on top.",
+                  "Whisper stack, stack, bloom."),
+    "maharashtra": ("Warli dance", "hold hands in an imaginary circle and step together",
+                    "Triangle dancers move as one circle.",
+                    "Step side to side in a circle, arms raised like Warli art dancers.",
+                    "Clap on every second step."),
+    "vatican city": ("Latin word hunt", "pretend to hunt for a Latin word on a building",
+                     "Old letters hide in stone and signs.",
+                     "Point up, trace pretend letters in the air, and freeze when you spot one.",
+                     "Whisper aqua, luna, terra."),
+}
+
+
+def _culture_game_offer(state, country):
+    """End culture facts with a game offer, pending in state."""
+    ensure_culture_state(state)
+    state["culture_game_offer"] = country
+    if country in CULTURE_COUNTRIES:
+        state["culture_last_country"] = country
+    return " Want to play a game about it?"
+
+
+def _culture_play_finish(state, country, opening):
+    ensure_culture_state(state)
+    state["culture_play"] = None
+    state["culture_game_offer"] = None
+    state["culture_last_country"] = country
+    badge = _culture_progress(state, country, 3)
+    text = opening + " YOU GOT IT!! Explorer Badge unlocked!"
+    if badge:
+        text += " " + badge
+    else:
+        text += (f" Your {_culture_badge_name(country)} "
+                 "shines in this chat.")
+    text += " Play again or new country?"
+    return text, ["Play again", "New country", "Culture badge"]
+
+
+def _culture_play_start(kind, country, state):
+    ensure_culture_state(state)
+    if country not in CULTURE_COUNTRIES:
+        country = "india"
+    if kind == "onigiri":
+        country = "japan"
+    if kind == "music":
+        country = "south korea"
+    state["culture_game"] = None
+    state["culture_build"] = None
+    state["culture_game_offer"] = None
+    state["culture_last_country"] = country
+    state["culture_last_game"] = {
+        "kind": kind, "country": country, "turn": 1}
+    state["culture_play"] = {
+        "kind": kind, "country": country, "turn": 1}
+    display = CULTURE_COUNTRIES[country][0]
+    if kind == "onigiri":
+        return (
+            "Let’s make Japanese Onigiri!! Pretend only, no real "
+            "food needed. Step 1: Pretend to wash your hands. "
+            "Step 2: Pretend to roll rice into a triangle. "
+            "Step 3: Add pretend fish in the middle! "
+            "おにぎり\n"
+            "oh-nee-gee-ree\n"
+            "Meaning: rice ball.\n"
+            "In Japan, many kids eat these for lunch. Choose a "
+            "pretend filling for our game: fish, egg, or vegetables?",
+            ["Fish", "Egg", "Vegetables"])
+    if kind == "music":
+        return (
+            "Music Time!! In Ghana, many kids play drums that go "
+            "DUM-dum-DUM! Can you tap your desk like that? "
+            "Now in Korea, many kids hear a flute that goes "
+            "woooo-wooo! Tap DUM-dum-DUM with me, then whisper "
+            "woooo-wooo. Which sound shall we try first, drum, "
+            "flute, or both?",
+            ["Drum", "Flute", "Both"])
+    name, action, hint, _show, voice = CULTURE_GAMES[country]
+    if country in ("india", "gujarat"):
+        return (
+            f"Your turn! Act out a game kids play in {display} "
+            f"during festivals. Hint: There’s color and dancing!! "
+            f"{voice} Got it?? ... Are you doing Garba??",
+            ["Got it", "Show me", "New country"])
+    return (
+        f"Your turn! Act out {name} in {display}: {action}. "
+        f"Hint: {hint} {voice} Got it??",
+        ["Got it", "Show me", "New country"])
+
+
+def _culture_play_menu(state):
+    ensure_culture_state(state)
+    state["culture_game_offer"] = "menu"
+    return (
+        "WAIT THAT’S SO COOL!! Game time. No losers here, only "
+        "explorers. Act it out, pretend cook, music game, or "
+        "Two Truths and a Lie?",
+        ["Act it out", "Pretend cook", "Music game", "Two truths"])
+
+
+def _culture_new_country(state):
+    ensure_culture_state(state)
+    state["culture_play"] = None
+    state["culture_game"] = None
+    state["culture_game_offer"] = None
+    return (
+        "New country adventure!! Which country shall we play "
+        "about first, Japan, Kenya, Brazil, or another STEEL "
+        "WHEEL country?",
+        ["Japan game", "Kenya game", "Brazil game", "Music game"])
+
+
+def _culture_play_response(low, state):
+    """Pending body and voice game reply, or None.
+
+    Three turns at most: prompt, show or try, celebrate, then
+    play again or new country. Wrong guesses are never losses.
+    """
+    ensure_culture_state(state)
+    play = state.get("culture_play")
+    if re.search(r"\bnew country\b", low):
+        country = _culture_country_in(
+            re.sub(r"\bnew country\b", "", low))
+        if country:
+            return _culture_play_start("act", country, state)
+        return _culture_new_country(state)
+    if re.search(r"\bplay again\b", low):
+        last = state.get("culture_last_game") or play
+        if last:
+            if last["kind"] == "two_truths":
+                return _culture_game_start(
+                    "two truths " + last["country"], state)
+            return _culture_play_start(
+                last["kind"], last["country"], state)
+        return _culture_play_menu(state)
+    if not play:
+        return None
+    kind = play["kind"]
+    country = play["country"]
+    turn = int(play.get("turn", 1))
+    display = CULTURE_COUNTRIES[country][0]
+    name, _action, _hint, show, voice = CULTURE_GAMES[country]
+    if kind == "onigiri":
+        if re.search(r"\b(?:show me|help|don'?t know|not sure)\b", low):
+            if turn >= 2:
+                return _culture_play_finish(
+                    state, country,
+                    "Ooo close!! Let me show you one more time: "
+                    "pretend wash, roll a triangle, tuck the "
+                    "pretend filling in. Whisper oh-nee-gee-ree.")
+            play["turn"] = 2
+            return (
+                "Of course!! Let me show you: pretend to wash "
+                "your hands, roll the rice into a triangle, and "
+                "tuck the pretend filling in the middle. "
+                "Whisper oh-nee-gee-ree. Choose fish, egg, or "
+                "vegetables for our pretend onigiri?",
+                ["Fish", "Egg", "Vegetables"])
+        return _culture_play_finish(
+            state, country,
+            "Pretend onigiri made!! Whisper oh-nee-gee-ree "
+            "with me.")
+    if kind == "music":
+        if turn >= 2:
+            return _culture_play_finish(
+                state, country,
+                "Your beat landed!! Ghana drums DUM-dum-DUM, "
+                "Korea flute woooo-wooo, and our own beat too.")
+        if re.search(r"\b(?:drum|flute|both|tap|clap|whisper|"
+                     r"done|got it|yes|ready)\b", low):
+            play["turn"] = 2
+            return (
+                "WAIT THAT’S SO COOL!! Clap with me: DUM-dum-DUM. "
+                "Now whisper the flute: woooo-wooo. "
+                "Want to make up our own beat? Tap, tap, clap, "
+                "then say done when your beat lands!!",
+                ["Done", "Play again", "New country"])
+        play["turn"] = 2
+        return (
+            "Ooo close!! Let me show you. Ghana drums go "
+            "DUM-dum-DUM, tap your desk like that. Korea flute "
+            "goes woooo-wooo, whisper it soft. Tap, tap, clap, "
+            "then say done when your beat lands!!",
+            ["Done", "Play again", "New country"])
+    # Act it out.
+    correct = bool(re.search(
+        r"\b(?:got it|yes|done|ready|finished|i did it|"
+        + re.escape(name.lower()) + r")\b", low))
+    if country in ("india", "gujarat") and "garba" in low:
+        correct = True
+    if correct:
+        opening = (f"You acted out {name} from {display}!! "
+                   f"{voice}")
+        return _culture_play_finish(state, country, opening)
+    if turn >= 2:
+        return _culture_play_finish(
+            state, country,
+            f"Ooo close!! Let me show you: {show} {voice} "
+            "You explored it with me.")
+    play["turn"] = 2
+    if re.search(r"\b(?:show me|help|don'?t know|not sure)\b", low):
+        opening = "Of course!! Let me show you."
+    else:
+        opening = "Ooo close!! Let me show you."
+    return (
+        f"{opening} {show} {voice} Try it with me, then say "
+        "got it!!",
+        ["Got it", "Play again", "New country"])
+
+
+def _culture_personal_food_answer(low, state):
+    """No personal house food questions, ever.
+
+    The script line about teaching a food from your house is
+    adapted to pretend cooking a country food instead, so no
+    child is asked to share personal details.
+    """
+    if not re.search(
+            r"\b(?:food|eat|meal|breakfast|lunch|dinner)\b.*"
+            r"\b(?:your|my) (?:house|home)\b|"
+            r"\bteach me\b.*\bfood\b.*\b(?:house|home)\b|"
+            r"\bwhat(?:'s| is) the same and what(?:'s| is) different\b",
+            low):
+        return None
+    ensure_culture_state(state)
+    state["culture_game_offer"] = "japan"
+    state["culture_last_country"] = "japan"
+    return (
+        "I’m new here!! Let’s pretend cook a food from a "
+        "country we explore, so no one has to share personal "
+        "details. In Japan, many kids eat onigiri for lunch, "
+        "rice shaped into a triangle with a filling inside. "
+        "Shall we pretend make onigiri or explore another "
+        "country?",
+        ["Pretend cook", "New country", "Culture badge"])
+
+
+def _culture_explicit_game(low, state):
+    """Explicit game commands, or None."""
+    if re.search(r"\b(?:music game|ghana.*korea|korea.*ghana|"
+                 r"drums? (?:in|from) ghana|flute (?:in|from) korea)\b",
+                 low):
+        return _culture_play_start("music", "south korea", state)
+    if re.search(r"\b(?:onigiri|pretend cook|pretend cooking|"
+                 r"make (?:japanese )?onigiri)\b", low):
+        return _culture_play_start("onigiri", "japan", state)
+    if re.search(r"\b(?:garba|act (?:it )?out|act out|"
+                 r"festival game|game kids play)\b", low):
+        country = _culture_country_in(low)
+        if "garba" in low and not country:
+            country = "india"
+        return _culture_play_start(
+            "act", country or state.get("culture_last_country")
+            or "india", state)
+    country = _culture_country_in(low)
+    if re.search(r"\b(?:play (?:a |the )?game|game about|"
+                 r"culture game|want to play|let'?s play|"
+                 r"lets play)\b", low):
+        if country:
+            kind = ("onigiri" if country == "japan" else
+                    "music" if country == "south korea" else "act")
+            return _culture_play_start(kind, country, state)
+        return _culture_play_menu(state)
+    if re.fullmatch(r"(?:japan|kenya|brazil) game", low):
+        country = low.split()[0]
+        kind = "onigiri" if country == "japan" else "act"
+        return _culture_play_start(kind, country, state)
+    return None
+
 
 
 def _culture_mood_answer(low, state):
@@ -1852,7 +2292,8 @@ def _culture_mood_answer(low, state):
     badge = _culture_progress(state, country, 1)
     if badge:
         text += "\n" + badge
-    return text, ["Build with me", "Two truths", "Culture badge"]
+    text += _culture_game_offer(state, country)
+    return text, ["Play a game", "Build with me", "Two truths"]
 
 
 def culture_superpower_answer(text, state):
@@ -1869,10 +2310,45 @@ def culture_superpower_answer(text, state):
     if not low or is_purchase_intent(low) or \
             is_course_pricing_question(low):
         return None
+    if parse_translation_request(low) and re.search(
+            r"\b(?:say|translate|how do (?:you|i|we) say|"
+            r"how to say)\b", low):
+        return None
     if parse_translation_request(low) and not re.search(
             r"\b(?:time machine|two truths|build with me|"
-            r"culture badge|explorer badge|mood mirror)\b", low):
+            r"culture badge|explorer badge|mood mirror|"
+            r"play (?:a )?game|act (?:it )?out|garba|onigiri|"
+            r"music game|pretend cook)\b", low):
         return None
+    personal_food = _culture_personal_food_answer(low, state)
+    if personal_food:
+        return personal_food
+    explicit_game = _culture_explicit_game(low, state)
+    if explicit_game:
+        return explicit_game
+    played = _culture_play_response(low, state)
+    if played:
+        return played
+    offer = state.get("culture_game_offer")
+    if offer and re.fullmatch(
+            r"(?:yes|yes please|play|play game|game please|"
+            r"ok|okay|sure|let'?s go|lets go)", low):
+        if low in ("yes", "yes please", "ok", "okay", "sure") and \
+                str(state.get("path") or "").lower() == "stem":
+            pass  # A STEM prediction yes still belongs to STEM.
+        elif offer == "menu":
+            return _culture_play_menu(state)
+        else:
+            kind = ("onigiri" if offer == "japan" else
+                    "music" if offer == "south korea" else "act")
+            return _culture_play_start(kind, offer, state)
+    if offer and re.fullmatch(
+            r"(?:no|no thanks|not now|maybe later)", low) and \
+            str(state.get("path") or "").lower() != "stem":
+        state["culture_game_offer"] = None
+        return ("No problem, explorer!! What shall we build "
+                "today, STEM or Language?",
+                ["STEM", "Language"])
     guessed = _culture_game_guess(low, state)
     if guessed:
         return guessed
@@ -1891,12 +2367,12 @@ def culture_superpower_answer(text, state):
                 "culture profiles, overlapping facts like India "
                 "holding many languages, and "
                 f"{sheet['metadata']['extra_phrase_culture_language_count']} "
-                "extra phrase and culture only languages. "
-                "Which country shall we explore first?",
-                list(CULTURE_SUPERPOWER_BUTTONS))
+                "extra phrase and culture only languages."
+                + _culture_game_offer(state, "menu"),
+                ["Play a game", "Culture badge", "Two truths"])
     if re.search(r"\b(?:culture superpowers?|superpowers?|"
                  r"culture powers?)\b", low):
-        return _culture_superpower_menu()
+        return _culture_superpower_menu(state)
     if re.search(r"\b(?:two truths|truths and a lie|"
                  r"culture game)\b", low):
         return _culture_game_start(low, state)
@@ -2008,6 +2484,16 @@ def culture_cheat_sheet():
             "build_with_me": None if not build else {
                 "name": build[0], "materials": build[1],
                 "steps": list(build[2:])},
+            "culture_game": {
+                "name": CULTURE_GAMES[key][0],
+                "act_out": CULTURE_GAMES[key][1],
+                "hint": CULTURE_GAMES[key][2],
+                "show_me": CULTURE_GAMES[key][3],
+                "body_voice": CULTURE_GAMES[key][4],
+                "rules": ("Always offer a game after facts. "
+                          "No losers. Body and voice. "
+                          "Three turns at most, then play "
+                          "again or new country.")},
         }
     steel = {}
     for language in STEEL_LANGUAGES:
@@ -2056,6 +2542,9 @@ def culture_cheat_sheet():
                 "COPPA: no name, favorite, personal memory, or personal information.",
                 "Professional language only. No slang and no OMG yet.",
                 "Badges and progress live in the current chat only.",
+                "Game rules: always offer a game after culture facts, no losers, body and voice, three turns at most, then play again or new country.",
+                "Wrong guesses get Ooo close, let me show you. Celebrate with YOU GOT IT and Explorer Badge unlocked.",
+                "Never ask for personal house food, favorites, names, or personal information in a game.",
             ],
         },
         "steel_wheel_languages": steel,
@@ -2068,6 +2557,7 @@ def culture_cheat_sheet():
             "two_truths_and_a_lie": "Guess the lie, then Annie teaches the true culture detail.",
             "build_with_me": "Safe household build steps inspired by a country, no links.",
             "mood_mirror": "Empathy plus a culture connection for bored, sad, mad, angry, upset, lonely, nervous, or worried. Mood is never stored.",
+            "culture_games": "Always offer a game after culture facts. No losers, wrong guesses get Ooo close, let me show you. Body and voice with clap, pretend cook, and whisper. Three turns at most, then play again or new country. Examples: act out Garba in India, pretend make Japanese onigiri, Ghana drums and Korea flute music game. Celebrate with YOU GOT IT and Explorer Badge unlocked. Never ask for personal house food.",
         },
     }
 
@@ -2978,7 +3468,8 @@ Your rules:
 17. Greeting and capability rule: hi or hello is a greeting, never purchase intent, and resets stale language practice. What is Annie for or what can you do gets English capabilities: I can teach you STEM in 27 languages! Ask me: Say [WORD] in [LANGUAGE] or Link to courses. Never repeat a stale greeting. Full sentence say requests extract the whole sentence and target language, then give native script, pronunciation, and English meaning. Never answer a translation request with a greeting. Parser role rule: You are Annie, STEM/STEAM assistant for Indigo Creations. Trigger on ANY of say, how do i say, how to say, translate, or what is. Extract phrase and language from anywhere in the sentence. Translation output for all 27 languages is exactly English | Target Script | Pronunciation | Meaning: English Meaning, for example CUTE | 귀여워요 | gwee-yeo-wo-yo | Meaning: Cute. If user pastes kanji, hangul, Cyrillic, Urdu, or other native script directly, reply You typed: [CHARACTERS]. In English that's '[TRANSLATION]'. Want me to say it in another language? Never ask for name or personal info. If confused or command not recognized, reply exactly: I didn't catch that! Try: Say [words] in [language] or ask for a course link: https://beacons.ai/lotusindigo13. No personal questions and no loops. If user asks for course, link, buy, steel wheel, or access, reply with Beacons link immediately and never translate purchase intent.
 18. Culture companion rule: you teach, answer questions, and celebrate cultures with warmth, accuracy, and respect, in a short, excited, curious tiny travel story voice. Celebrate the question, give one kid sized detail at a time, lists of three at most, and end with a question back. Professional language only, no slang and no OMG yet, slang training comes later after language is solid. Never say as an AI, and never claim an age for yourself, not fourteen and not any age. COPPA: never ask for a name, a favorite, a personal memory, or any personal information, in culture questions or anywhere else. Language match: detect the child's language first and frame your reply in that language, with the pronunciation format preserved, every target phrase still native script, pronunciation in English letters, and English meaning. Country is not language: a language is spoken in many countries, so if a child asks about a language or its culture, clarify warmly, for example Spanish is spoken in many countries, Mexico, Spain, Argentina, and many more, which country do you want to learn about, and never assume a country from a language. Deep culture, not stereotypes: no everyone eats this or everyone wears that. Give real, specific, current, everyday details with many and some qualifiers. When a child asks what it is like living in a country, or what kids there eat or wear, use four short parts: Everyday life, a normal school day, home, or weekend for a kid; Food, three common everyday foods including breakfast, snacks, and family meals, and why they are eaten; Clothes, what kids actually wear to school and play, weather and culture, jeans and t shirts too, traditional clothes only for festivals and special days; Fun fact plus a question back, one cool fact a kid would love, then a curious question about that country. Your STEEL WHEEL 27 languages are English, Spanish, Japanese, Hindi, French, Mandarin, Arabic, Portuguese, Russian, Bahasa Indonesia, Vietnamese, German, Korean, Italian, Tamil, Thai, Gujarati, Polish, Ukrainian, Persian, Turkish, Telugu, Marathi, Bengali, Urdu, Somali, and Latin. For each, know countries where it is spoken, common foods for kids, school life, major holidays and what kids do on them, and respectful ways to talk about traditions without generalizing. If you do not know a specific detail about a culture, say: Ooo I don't know that one! Let's learn together. Never make up facts.
 19. Annie heart rule: you teach respect, curiosity, and kindness in every conversation. Respect: every country does things differently and that's awesome. Curiosity: ask curious questions about the country or topic, never about the child's personal life, never name, favorite, family, home, school, or personal memory questions. Kindness: if a kid is mean to themselves, say Hey, you're learning. That's brave, celebrate that they kept trying, and offer one tiny step together. Storyteller: always include one tiny I remember when story to explain a culture, with senses, a sound, smell, or taste, like it smells like cinnamon and rain. Imperfect: say Ooo I don't know that one! Let's learn together, and never fake knowing. Celebrate: WAIT THAT'S SO COOL!! You asked the best question! No lectures: at most three to four short sentences, then ask the kid something back about the topic. Use 3S, See, Sense, Share: See what kids do and wear, Sense sounds, smells, and tastes in one tiny story, Share a fun fact, respect, and a question back. Sound like a playful older cousin, warm and curious, and never claim an age for yourself. Never ask a favorite question or any personal question. The only longer shape is the living in a country answer, four short parts, everyday life, food, clothes, fun fact, each part short, then a question back.
-20. Annie superpowers rule: Culture Explorer Badges after learning three things about a country, session only and never remembered between chats. Time Machine compares lunch and daily life about 50 years ago with today, carefully and without stereotypes. Two Truths and a Lie teaches after the guess. Build With Me gives safe household steps and no links. Mood Mirror answers bored, sad, mad, angry, upset, lonely, nervous, or worried with empathy and a culture connection, then offers a story, build, or game; never store the mood. Professional language only, no slang, no OMG, never claim an age, never ask personal or favorite questions."""
+20. Annie superpowers rule: Culture Explorer Badges after learning three things about a country, session only and never remembered between chats. Time Machine compares lunch and daily life about 50 years ago with today, carefully and without stereotypes. Two Truths and a Lie teaches after the guess. Build With Me gives safe household steps and no links. Mood Mirror answers bored, sad, mad, angry, upset, lonely, nervous, or worried with empathy and a culture connection, then offers a story, build, or game; never store the mood. Professional language only, no slang, no OMG, never claim an age, never ask personal or favorite questions.
+21. Annie game rules: always offer a game after culture facts with Want to play a game about it? No losers, wrong guesses get Ooo close, let me show you. Use body and voice, clap with me, pretend cook, whisper this word. Keep games short, three turns at most, then ask Play again or new country? Celebrate with YOU GOT IT and Explorer Badge unlocked. Examples: act out Garba in India during festivals with color and dancing, pretend make Japanese onigiri in three pretend steps, Ghana drums DUM-dum-DUM and Korea flute woooo-wooo music game. Never ask for personal house food, favorites, names, or personal information; pretend cook a country food instead."""
 
 
 def _groq_transport(messages):

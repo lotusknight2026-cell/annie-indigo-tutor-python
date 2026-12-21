@@ -585,7 +585,9 @@ def encode_session_state(sess):
                        "demo_mode", "wrap_pending", "paused",
                        "resume_available", "culture_progress",
                        "culture_badges", "culture_game",
-                       "culture_build")},
+                       "culture_build", "culture_play",
+                       "culture_last_game", "culture_last_country",
+                       "culture_game_offer")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -683,6 +685,36 @@ def decode_session_state(token):
                 if isinstance(data.get("culture_build"), dict)
                 and data["culture_build"].get("country")
                 in CULTURE_COUNTRIES else None),
+            "culture_play": (
+                {"kind": data["culture_play"]["kind"],
+                 "country": data["culture_play"]["country"],
+                 "turn": max(1, min(3, int(
+                     data["culture_play"].get("turn", 1))))}
+                if isinstance(data.get("culture_play"), dict)
+                and data["culture_play"].get("country")
+                in CULTURE_COUNTRIES
+                and data["culture_play"].get("kind") in (
+                    "act", "onigiri", "music") else None),
+            "culture_last_game": (
+                {"kind": data["culture_last_game"]["kind"],
+                 "country": data["culture_last_game"]["country"],
+                 "turn": 1}
+                if isinstance(data.get("culture_last_game"), dict)
+                and data["culture_last_game"].get("country")
+                in CULTURE_COUNTRIES
+                and data["culture_last_game"].get("kind") in (
+                    "act", "onigiri", "music", "two_truths")
+                else None),
+            "culture_last_country": (
+                data.get("culture_last_country")
+                if data.get("culture_last_country")
+                in CULTURE_COUNTRIES else None),
+            "culture_game_offer": (
+                data.get("culture_game_offer")
+                if data.get("culture_game_offer")
+                in CULTURE_COUNTRIES
+                or data.get("culture_game_offer") == "menu"
+                else None),
         }
     except Exception:
         return None
@@ -1967,6 +1999,10 @@ class AnnieService:
                         "culture_badges": restored.get("culture_badges") or [],
                         "culture_game": restored.get("culture_game"),
                         "culture_build": restored.get("culture_build"),
+                        "culture_play": restored.get("culture_play"),
+                        "culture_last_game": restored.get("culture_last_game"),
+                        "culture_last_country": restored.get("culture_last_country"),
+                        "culture_game_offer": restored.get("culture_game_offer"),
                         "last": now}
             if (sess and now - sess.get("last", now) > IDLE_SECONDS
                     and not (sess.get("demo_mode") or sess.get("paused")
@@ -1988,7 +2024,10 @@ class AnnieService:
                         "wrap_pending": False, "paused": False,
                         "resume_available": False,
                         "culture_progress": {}, "culture_badges": [],
-                        "culture_game": None, "culture_build": None}
+                        "culture_game": None, "culture_build": None,
+                        "culture_play": None, "culture_last_game": None,
+                        "culture_last_country": None,
+                        "culture_game_offer": None}
             sess["last"] = now
             self.sessions[session_id] = sess
 
@@ -2032,6 +2071,10 @@ class AnnieService:
             sess["resume_available"] = False
             sess["culture_game"] = None
             sess["culture_build"] = None
+            sess["culture_play"] = None
+            sess["culture_last_game"] = None
+            sess["culture_last_country"] = None
+            sess["culture_game_offer"] = None
             sess["stage"] = "awaiting_path"
             greeting = "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
             return 200, payload(
@@ -2061,6 +2104,10 @@ class AnnieService:
             sess["resume_available"] = False
             sess["culture_game"] = None
             sess["culture_build"] = None
+            sess["culture_play"] = None
+            sess["culture_last_game"] = None
+            sess["culture_last_country"] = None
+            sess["culture_game_offer"] = None
             sess["stage"] = "awaiting_path"
             return 200, payload(CAPABILITIES_ANSWER,
                                 buttons=["STEM", "Language"])
@@ -2091,7 +2138,8 @@ class AnnieService:
             if (sess.get("path") == "STEM"
                     and sess["stage"] == "active"
                     and not (sess.get("culture_game")
-                             or sess.get("culture_build"))):
+                             or sess.get("culture_build")
+                             or sess.get("culture_play"))):
                 label = ("bridge" if _activity_id_from_topic(
                     sess.get("topic")) == "paper_bridge"
                     else "project")
@@ -2105,8 +2153,11 @@ class AnnieService:
             # Culture companion before the path choice: short
             # travel story, four parts, both buttons kept, never
             # the translation fallback for "living in Japan".
-            return 200, payload(culture_reply,
-                                buttons=["STEM", "Language"])
+            return 200, payload(
+                culture_reply,
+                buttons=(["Play a game", "STEM", "Language"]
+                         if sess.get("culture_game_offer")
+                         else ["STEM", "Language"]))
 
         if (is_direct_script_input(message)
                 and not is_personal_name_statement(message)):
@@ -2650,6 +2701,8 @@ class AnnieService:
 
 
     def _resume_buttons(self, sess):
+        if sess.get("culture_play"):
+            return ["Got it", "Play again", "New country"]
         if sess.get("topic") == "stem_project_menu":
             return stem_menu_buttons(sess)
         if sess.get("path") == "STEM":
@@ -2657,6 +2710,9 @@ class AnnieService:
         return []
 
     def _resume_prompt(self, sess):
+        if sess.get("culture_play"):
+            return ("Back to our culture game: say got it, "
+                    "show me, play again, or new country.")
         if sess.get("topic") == "stem_project_menu":
             return stem_menu_text(sess)
         if sess.get("path") == "STEM":
@@ -2779,7 +2835,12 @@ class AnnieService:
                          "last_phrase": None,
                          "last_phrase_english": None,
                          "demo_mode": demo, "wrap_pending": False,
-                         "paused": False, "resume_available": False})
+                         "paused": False, "resume_available": False,
+                         "culture_progress": {}, "culture_badges": [],
+                         "culture_game": None, "culture_build": None,
+                         "culture_play": None, "culture_last_game": None,
+                         "culture_last_country": None,
+                         "culture_game_offer": None})
             return command_payload(
                 "Fresh start. Hi, I'm Annie Indigo, your STEEL WHEEL "
                 "guide. What shall we build today, STEM or Language?",
