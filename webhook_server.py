@@ -40,7 +40,7 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          PERSONAL_INFO_ANSWER, is_personal_name_statement,
                          random_word_answer,
                          LANGUAGE_STARTERS, MANTRA, PURCHASE_ANSWER,
-                         STEEL_LANGUAGES, STEEL_WHEEL_ANSWER,
+                         STEEL_LANGUAGES, STEEL_SINGLE_ANSWER, STEEL_WHEEL_ANSWER,
                          is_capability_question, is_greeting,
                          is_active_sentence_translation_candidate,
                          is_purchase_intent, known_translation_answer,
@@ -48,7 +48,7 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          parse_translation_request, direct_script_answer,
                          is_direct_script_input,
                          AnnieBrain, is_california_guard_question,
-                         is_steel_wheel_question)
+                         is_steel_single_word, is_steel_wheel_question)
 from counters import LANES, default_store, parse_access_codes
 import voice as voice_mod
 
@@ -959,6 +959,13 @@ class AnnieService:
                 return 200, payload(translated, buttons=["STEM", "Language"])
             return 200, payload(translated)
 
+        if is_steel_single_word(message):
+            # Single word steel: locked STEEL WHEEL info plus link.
+            if sess["stage"] == "awaiting_path":
+                return 200, payload(STEEL_SINGLE_ANSWER,
+                                    buttons=["STEM", "Language"])
+            return 200, payload(STEEL_SINGLE_ANSWER)
+
         if is_purchase_intent(message):
             # Purchase intent wins before language, switch, and
             # path handling. Always English links, never translation.
@@ -1017,8 +1024,8 @@ class AnnieService:
             return 200, payload(self.brain.translate_sentence(
                 message.strip(" .!?"), sess["language"].lower()))
 
-        if sess["stage"] == "awaiting_path" and message.lower().strip(" .,!?") in LANGUAGE_STARTERS:
-            lang = message.lower().strip(" .,!?")
+        if sess["stage"] == "awaiting_path" and language_answer:
+            lang = language_answer
             sess["stage"] = "active"
             sess["path"] = "Language"
             sess["language"] = _language_label(lang)
@@ -1026,10 +1033,10 @@ class AnnieService:
             sess["started"] = now
             return 200, payload(LANGUAGE_STARTERS[lang])
         if sess["stage"] == "awaiting_path":
-            low = message.lower()
-            if "stem" in low:
+            low = message.lower().strip(" .,!?")
+            if re.match(r"^(?:choose\s+)?stem(?:\s+please)?$", low):
                 path = "STEM"
-            elif "language" in low:
+            elif re.match(r"^(?:choose\s+)?language(?:\s+please)?$", low):
                 path = "Language"
             else:
                 if len(message.split()) == 1:
@@ -1114,10 +1121,11 @@ class AnnieService:
                      "quick_replies": []}
         elif any(k in low for k in ("price", "pricing", "cost", "how much")):
             reply = {"text": PRICING_ANSWER, "quick_replies": []}
-        elif (sess.get("path") == "Language"
-              and low.strip(" .,!?") in LANGUAGE_STARTERS):
-            # A bare language name selects or switches language.
-            lang = low.strip(" .,!?")
+        elif language_answer:
+            # A bare language name starts or switches language from
+            # any path, including Spanish right after STEM.
+            lang = language_answer
+            sess["path"] = "Language"
             sess["language"] = _language_label(lang)
             sess["topic"] = f"{lang}_practice"
             reply = {"text": LANGUAGE_STARTERS[lang], "quick_replies": []}

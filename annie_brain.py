@@ -122,6 +122,16 @@ CAPABILITIES_ANSWER = (
     "I can teach you STEM in 27 languages! Ask me: "
     "Say [WORD] in [LANGUAGE] or Link to courses")
 
+# Single word "steel" is shorthand for STEEL WHEEL: give the locked
+# info and the course link together, never the random-word fallback.
+# "steel wheel" alone stays link-only (sales rule) and "what is
+# steel wheel" stays info-only.
+STEEL_SINGLE_ANSWER = STEEL_WHEEL_ANSWER + " " + PURCHASE_ANSWER
+
+
+def is_steel_single_word(text):
+    return _actual_user_text(text).strip(" .,!?") == "steel"
+
 PERSONAL_INFO_ANSWER = (
     "I do not collect names or personal information. "
     "Want me to say a word in another language? "
@@ -189,6 +199,7 @@ def is_capability_question(text):
         r"^what do you do$",
         r"^how can you help(?: me)?$",
         r"^help$",
+        r"^capabilit(?:y|ies)$",
     )
     return any(re.match(p, low) for p in patterns)
 
@@ -1001,6 +1012,8 @@ def fallback_reply(user_text):
     translated = translation_answer(text)
     if translated:
         return translated
+    if is_steel_single_word(text):
+        return STEEL_SINGLE_ANSWER
     if is_purchase_intent(text):
         return PURCHASE_ANSWER
     if is_california_guard_question(text):
