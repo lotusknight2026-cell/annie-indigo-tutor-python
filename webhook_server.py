@@ -725,12 +725,15 @@ def with_stem_return(sess, reply):
 
 
 def with_language_return(sess, reply, target_language):
-    """Hindi interrupt during Mandarin answers, then returns to
-    Mandarin without changing its state. India context parses to
-    Hindi. Other cross-language translations stay exact."""
+    """Translation interrupt during Mandarin answers, then returns
+    to Mandarin without changing its state. Hindi for hello and
+    Somali for goodbye both preserve the Mandarin prompt. Other
+    active-language translations stay exact."""
     active = (sess.get("language") or "").lower()
+    target = (target_language or "").lower()
     if (sess.get("stage") == "active" and sess.get("path") == "Language"
-            and active == "mandarin" and target_language == "hindi"):
+            and active == "mandarin" and target in LANGUAGE_STARTERS
+            and target != active):
         prompt = "\n".join(
             LANGUAGE_STARTERS[active].splitlines()[-3:])
         return reply + f"\nBack to {_language_label(active)}: " + prompt
