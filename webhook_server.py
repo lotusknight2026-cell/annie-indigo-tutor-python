@@ -650,7 +650,7 @@ def decode_session_state(token):
 
 PRICING_ANSWER = (
     "The Indigo Creation Station Founding Lifetime Master Bundle is $997. "
-    "STEEL WHEEL is $111, A.I. Student Academy is $97, Family is $297 founding, "
+    "STEEL WHEEL is $247 list, $197 founding, A.I. Student Academy is $97, Family is $297 founding, "
     "Teacher is $747 founding, and the Founding Pilot School is $2,997 credited "
     "toward a School License. What would you like to build next?")
 
