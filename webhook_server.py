@@ -535,7 +535,8 @@ def encode_session_state(sess):
     raw = json.dumps({k: sess.get(k) for k in
                       ("stage", "name", "path", "language", "topic",
                        "started", "warned", "pending_path",
-                       "pending_language", "pending_translation")},
+                       "pending_language", "pending_translation",
+                       "name_asked")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -631,6 +632,10 @@ def _clean_name(raw):
     name = (raw or "").strip(" .,!?\"'")[:30]
     if not name or name.lower() in RESERVED_NON_NAMES:
         return None
+    # Unicode letters/marks: Latin, kanji/CJK, kana, Hangul, Cyrillic,
+    # Arabic, Devanagari and other scripts are valid first names.
+    if not re.fullmatch(r"[^\W\d_][\w'\u2019-]*", name, re.UNICODE):
+        return None
     return name[:1].upper() + name[1:]
 
 
@@ -642,11 +647,15 @@ def parse_name_correction(message):
     parse as the corrected name.
     """
     text = (message or "").strip()
+    token = r"([^\W\d_][\w'\u2019-]*)"
     patterns = (
-        r"(?i)\bchange\s+my\s+name\s+to\s+([A-Za-z][A-Za-z'\-]*)",
-        r"(?i)\bmy\s+name\s+is\s+([A-Za-z][A-Za-z'\-]*)",
-        r"(?i)\bcall\s+me\s+([A-Za-z][A-Za-z'\-]*)",
-        r"(?i)\bname\s+is\s+([A-Za-z][A-Za-z'\-]*)",
+        r"(?i)\bchange\s+my\s+name\s+to\s+" + token,
+        r"(?i)\bmy\s+name\s+is\s+" + token,
+        r"(?i)\bcall\s+me\s+" + token,
+        r"(?i)\bname\s+is\s+" + token,
+        r"私の名前は([^\s、。,.!?]+?)(?:です)?$",
+        r"我的名字是([^\s，。,.!?]+)$",
+        r"내 이름은\s*([^\s,.!?]+?)(?:입니다|이에요|예요)?$",
     )
     for pattern in patterns:
         match = re.search(pattern, text)
@@ -914,6 +923,7 @@ class AnnieService:
                         "pending_path": restored.get("pending_path"),
                         "pending_language": restored.get("pending_language"),
                         "pending_translation": (restored.get("pending_translation") if isinstance(restored.get("pending_translation"), str) and len(restored.get("pending_translation")) <= 500 else None),
+                        "name_asked": bool(restored.get("name_asked")),
                         "last": now}
             if sess and now - sess.get("last", now) > IDLE_SECONDS:
                 self.brain.clear(session_id)
@@ -923,7 +933,7 @@ class AnnieService:
                         "language": None, "topic": None,
                         "started": None, "last": now, "warned": False,
                         "pending_path": None, "pending_language": None,
-                        "pending_translation": None}
+                        "pending_translation": None, "name_asked": False}
             sess["last"] = now
             self.sessions[session_id] = sess
 
@@ -959,15 +969,17 @@ class AnnieService:
                     " What shall we build today, STEM or Language?",
                     buttons=["STEM", "Language"])
             sess["stage"] = "awaiting_name"
+            sess["name_asked"] = True
             return 200, payload(
                 "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
                 "What's your first name?")
 
         if is_capability_question(message):
             # English capabilities, never stale Russian greeting.
-            if sess["stage"] == "awaiting_name":
-                return 200, payload(
-                    CAPABILITIES_ANSWER + " What's your first name?")
+            if not sess.get("name"):
+                # Answer only. Never append a name ask to capabilities;
+                # greeting flow may ask once, answers never loop it.
+                return 200, payload(CAPABILITIES_ANSWER)
             sess["path"] = None
             sess["language"] = None
             sess["topic"] = None
@@ -989,8 +1001,7 @@ class AnnieService:
             if sess["stage"] == "awaiting_name":
                 sess["pending_path"] = "Language"
                 sess["pending_language"] = _language_label(language_answer)
-                return 200, payload(
-                    translated + "\nWhat's your first name?")
+                return 200, payload(translated)
             sess["stage"] = "active"
             sess["path"] = "Language"
             sess["language"] = _language_label(language_answer)
@@ -1019,7 +1030,7 @@ class AnnieService:
             sess["pending_translation"] = None
             # English framing only, regardless of session language.
             if sess["stage"] == "awaiting_name":
-                return 200, payload(translated + "\nWhat's your first name?")
+                return 200, payload(translated)
             if sess["stage"] == "awaiting_path":
                 return 200, payload(translated, buttons=["STEM", "Language"])
             return 200, payload(translated)
@@ -1028,8 +1039,7 @@ class AnnieService:
             # Purchase intent wins before language, switch, name, and
             # path handling. Always English links, never translation.
             if sess["stage"] == "awaiting_name":
-                return 200, payload(
-                    PURCHASE_ANSWER + " What's your first name?")
+                return 200, payload(PURCHASE_ANSWER)
             if sess["stage"] == "awaiting_path":
                 return 200, payload(PURCHASE_ANSWER,
                                     buttons=["STEM", "Language"])
