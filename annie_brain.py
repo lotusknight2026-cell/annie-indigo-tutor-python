@@ -1307,7 +1307,7 @@ CULTURE_CITIES = {
         "When I visited Chicago, kids rode bikes along the lakefront trail and waved at boats on Lake Michigan!",
         "It smells like deep dish pizza with bubbling cheese, and the wind whooshes between tall buildings.",
         "building with blocks and visiting the lakefront parks",
-        "basketball and baseball", "LEGO bricks and building blocks",
+        "basketball and baseball", "snap-together building bricks and wooden blocks",
         "Engineering: stack blocks into the tallest tower you can, then test how a wide base helps it stand in the wind, just like Chicago skyscrapers.",
         "Shall we explore the lakefront, deep dish pizza, or a tall tower build first?"),
     "new york": ("New York City", "united states", "english",
@@ -1743,15 +1743,26 @@ def culture_answer(text, state=None):
                 f"Share: Every city does things differently and "
                 f"that\u2019s awesome. {question}")
         if state is not None:
-            # Dakar is in Senegal, which has no country profile
-            # yet, so it never earns a wrong country badge.
-            if key != "dakar":
-                badge = _culture_progress(state, country_key, 3)
-                if badge:
-                    answer += "\n" + badge
-                answer += _culture_game_offer(state, country_key)
+            # A city answer is VISIT: three facts learned. PLAY
+            # and CREATE still earn the city badge, so no instant
+            # country badge and Dakar never earns a wrong badge.
+            _city_mark(state, key, "visit")
+            state["city_last"] = key
+            entry = _city_entry(state, key)
+            answer += "\n" + _city_progress_line(state, key)
+            if entry["play"] and entry["create"]:
+                finished = _city_badge_finish(state, key)
+                answer += "\n" + finished[0]
+            elif entry["play"]:
+                state["city_pending"] = {
+                    "city": key, "stage": "create_offer", "turn": 1}
+                answer += (f" Next, CREATE your "
+                           f"{_city_explorer_spec(key)['create_name']}. "
+                           "Ready to create?")
             else:
-                answer += _culture_game_offer(state, "menu")
+                state["city_pending"] = {
+                    "city": key, "stage": "play_offer", "turn": 1}
+                answer += _culture_game_offer(state, "city:" + key)
         return answer
     if kind in ("language_countries", "language_culture"):
         label = key.title() if key != "bahasa indonesia" else "Bahasa Indonesia"
@@ -1967,13 +1978,44 @@ def ensure_culture_state(state):
                 value.get("country") not in CULTURE_COUNTRIES:
             state[key] = None
     for key in ("culture_last_country", "culture_game_offer"):
-        if state.get(key) not in CULTURE_COUNTRIES and \
-                state.get(key) != "menu":
+        value = state.get(key)
+        city_offer = (isinstance(value, str) and value.startswith("city:")
+                      and value[5:] in CULTURE_CITIES)
+        if value not in CULTURE_COUNTRIES and value != "menu" \
+                and not (key == "culture_game_offer" and city_offer):
             state[key] = None
     if state.get("culture_last_country") == "menu":
         state["culture_last_country"] = None
     if state.get("culture_quirk_offer") != "sing_brazil":
         state["culture_quirk_offer"] = None
+    city_progress = state.get("city_progress")
+    if not isinstance(city_progress, dict):
+        city_progress = {}
+    clean_city_progress = {}
+    for key, value in city_progress.items():
+        if key in CULTURE_CITIES and isinstance(value, dict):
+            clean_city_progress[key] = {
+                "visit": max(0, min(3, int(value.get("visit", 0))))
+                if isinstance(value.get("visit", 0), (int, float)) else 0,
+                "play": bool(value.get("play")),
+                "create": bool(value.get("create")),
+            }
+    state["city_progress"] = clean_city_progress
+    city_badges = state.get("city_badges")
+    state["city_badges"] = [
+        key for key in city_badges if key in CULTURE_CITIES][:40] \
+        if isinstance(city_badges, list) else []
+    pending = state.get("city_pending")
+    if not isinstance(pending, dict) or pending.get("city") not in CULTURE_CITIES \
+            or pending.get("stage") not in (
+                "play_offer", "create_offer", "play", "create"):
+        state["city_pending"] = None
+    else:
+        state["city_pending"] = {
+            "city": pending["city"], "stage": pending["stage"],
+            "turn": max(1, min(2, int(pending.get("turn", 1))))}
+    if state.get("city_last") not in CULTURE_CITIES:
+        state["city_last"] = None
     for key in ("culture_play", "culture_last_game"):
         value = state.get(key)
         if not isinstance(value, dict) or \
@@ -2042,7 +2084,7 @@ def _culture_superpower_menu(state=None):
         ensure_culture_state(state)
         state["culture_game_offer"] = "menu"
     return ("WAIT THAT’S SO COOL!! My culture superpowers are "
-            "Culture Explorer Badges, Time Machine, Two Truths "
+            "City Explorer VISIT PLAY CREATE, Culture Explorer Badges, Time Machine, Two Truths "
             "and a Lie, Build With Me, Mood Mirror, and culture "
             "games with no losers. Want to play a game about it?",
             list(CULTURE_SUPERPOWER_BUTTONS))
@@ -2051,21 +2093,29 @@ def _culture_superpower_menu(state=None):
 def _culture_badge_answer(low, state):
     ensure_culture_state(state)
     if re.search(r"\b(?:my|show|list|what|which)\b.*\bbadges?\b", low) \
-            and not _culture_country_in(low):
-        if state["culture_badges"]:
-            names = ", ".join(_culture_badge_name(key)
-                              for key in state["culture_badges"][:3])
+            and not _culture_country_in(low) and not _culture_city_in(low):
+        names_list = [_culture_badge_name(key)
+                      for key in state["culture_badges"]]
+        names_list += [_city_badge_name(key)
+                       for key in state["city_badges"]]
+        if names_list:
+            names = ", ".join(names_list[:3])
             extra = (" and more in this chat"
-                     if len(state["culture_badges"]) > 3 else "")
-            return (f"Your Culture Explorer Badges in this chat: "
-                    f"{names}{extra}. Which country shall we "
-                    "explore next?",
-                    list(CULTURE_SUPERPOWER_BUTTONS))
-        return ("No Culture Explorer Badges yet in this chat. "
-                "Learn three things about a country and you earn "
-                "its badge. Which country shall we explore first, "
-                "Japan, Kenya, or Brazil?",
-                list(CULTURE_SUPERPOWER_BUTTONS))
+                     if len(names_list) > 3 else "")
+            return (f"Your Explorer Badges in this chat: "
+                    f"{names}{extra}. Which city or country shall "
+                    "we explore next?",
+                    ["Chicago explorer", "Tokyo explorer",
+                     "Moscow explorer", "Culture badge"])
+        return ("No Explorer Badges yet in this chat. "
+                "City Explorer: VISIT 3 facts, PLAY 1 game, "
+                "CREATE 1 STEM/STEAM activity. Which city first, "
+                "Chicago, Tokyo, or Moscow?",
+                ["Chicago explorer", "Tokyo explorer",
+                 "Moscow explorer", "Culture badge"])
+    city = _culture_city_in(low)
+    if city:
+        return _city_visit_answer(city, state)
     country, ask = _culture_country_or_ask(low, "earn a badge for")
     if ask:
         return ask, list(CULTURE_SUPERPOWER_BUTTONS)
@@ -2242,7 +2292,7 @@ CULTURE_GAMES = {
               "There is pretend rice and a triangle shape.",
               "Pretend to wash your hands, roll the rice into a triangle, and tuck in a pretend filling.",
               "Whisper oh-nee-gee-ree."),
-    "mexico": ("loteria call", "pretend to flip a picture card and call it out",
+    "mexico": ("picture card call", "pretend to flip a picture card and call it out",
                "There are bright pictures and a happy shout.",
                "Flip a pretend card, point to the picture, and call its name with a big smile.",
                "Clap twice and call the picture name."),
@@ -2383,6 +2433,13 @@ def _culture_game_offer(state, country):
     state["culture_game_offer"] = country
     if country in CULTURE_COUNTRIES:
         state["culture_last_country"] = country
+    elif isinstance(country, str) and country.startswith("city:"):
+        city = country[5:]
+        if city in CULTURE_CITIES:
+            state["city_last"] = city
+            country_key = CULTURE_CITIES[city][1]
+            if country_key in CULTURE_COUNTRIES:
+                state["culture_last_country"] = country_key
     return " Want to play a game about it?"
 
 
@@ -2831,6 +2888,364 @@ def _culture_quirk_answer(low, state):
     return None
 
 
+
+# Annie City Explorer reward system: VISIT learn three facts,
+# PLAY one cultural game, CREATE one STEM/STEAM activity, then
+# earn that city's Explorer Badge. Progress is activity state in
+# this chat only. No losers, body and voice, no personal data.
+CITY_EXPLORER_SPECIALS = {
+    "chicago": {
+        "visit": (
+            "Many kids ride bikes along the lakefront trail by Lake Michigan.",
+            "Deep dish pizza bubbles with cheese, and wind whooshes between tall buildings.",
+            "Basketball, baseball, snap-together building bricks, and wooden blocks are kid favorites to play with."),
+        "play_name": "Windy City Builder",
+        "play": ("Chicago is WINDY!! Engineers build tall buildings that do not fall. "
+                 "Let's play Windy City Builder! Grab 10 books or blocks on a clear floor. "
+                 "Build the tallest tower you can. Now blow on it gently. "
+                 "How can we make it stronger? That is what Chicago architects think about! "
+                 "STEM: engineering and wind force."),
+        "play_show": ("Ooo close!! Let me show you. A wide base, lower layers, and braces "
+                      "help a tower resist wind force. Try a wider bottom, then blow gently again."),
+        "create_name": "windy tower redesign",
+        "create": ("CREATE: Rebuild your Chicago tower with a wide base. "
+                   "Wave a sheet of paper to make a gentle wind, count the layers, "
+                   "and notice what changed. Say done when your stronger tower stands."),
+        "create_show": ("Let me show you: start wide, stack straight, add a brace, "
+                        "then test with a gentle paper wave."),
+        "learned": "the windy lakefront", "created": "a stronger windy tower",
+        "hello_word": "Hello",
+        "play_correct": r"\b(?:wide|wider|base|lower|brace|support|stronger|done|got it|built|tested|finished)\b",
+    },
+    "tokyo": {
+        "visit": (
+            "Many kids in Tokyo play kendama, a ball and cup game.",
+            "Trains chime at stations, and many kids change into indoor shoes at school.",
+            "Origami paper, toy trains, baseball, and soccer are part of city play."),
+        "play_name": "Kendama Master",
+        "play": ("In Tokyo, many kids play kendama! It is a ball and cup game. "
+                 "Pretend to toss and catch with me: 1, 2, 3, CATCH! "
+                 "It teaches hand eye coordination, and Japan has kendama competitions. "
+                 "Can you do 3 pretend catches? That is STEM: physics, coordination, and practice."),
+        "play_show": ("Ooo close!! Let me show you. Bend your knees, toss the pretend ball up, "
+                      "watch it fall, and catch it in the cup. Count 1, 2, 3, catch."),
+        "create_name": "paper bullet train",
+        "create": ("CREATE: Build a paper bullet train. Roll paper into a long tube, "
+                   "fold a pointy nose, draw windows and wheels, then roll it gently "
+                   "and measure how far it travels. Say done when your train rolls."),
+        "create_show": ("Let me show you: roll the paper tube, tape the seam, fold the nose, "
+                        "draw wheels, and give it one gentle roll."),
+        "learned": "kendama", "created": "a paper bullet train",
+        "hello_word": "Konnichiwa",
+        "play_correct": r"\b(?:3 catches|three catches|caught|catch|done|got it|finished|ready)\b",
+    },
+    "moscow": {
+        "visit": (
+            "Many kids in Moscow ride a metro with beautiful stations.",
+            "Snow squeaks under boots, and borscht soup smells like beets and dill.",
+            "Chess, sleds, soccer, and ice skating are part of winter and family play."),
+        "play_name": "Ice Skate Math",
+        "play": ("In Moscow, many kids ice skate! Why do skaters glide? "
+                 "Ice has low friction! Let's test with a book: slide it on carpet, "
+                 "then slide it on a smooth table. Which is faster, carpet or table? "
+                 "That is science: friction and physics. Then pretend to skate with me, "
+                 "glide, glide, balance!"),
+        "play_show": ("Ooo close!! Let me show you. The smooth table has less friction than carpet, "
+                      "so the book usually slides faster on the table, like skates gliding on ice."),
+        "create_name": "friction slide measure",
+        "create": ("CREATE: Measure your book slide on carpet and on a smooth table "
+                   "with hand spans. Count each distance and compare. "
+                   "That is Ice Skate Math. Say done when you have two counts."),
+        "create_show": ("Let me show you: mark the start, slide gently, count hand spans to the stop, "
+                        "then repeat on the other surface."),
+        "learned": "friction on ice", "created": "a friction slide measure",
+        "hello_word": "Privet",
+        "play_correct": r"\b(?:table|smooth|less friction|low friction)\b",
+    },
+}
+
+
+def _city_badge_name(city):
+    return f"{CULTURE_CITIES[city][0]} Explorer Badge"
+
+
+def _city_entry(state, city):
+    ensure_culture_state(state)
+    return state["city_progress"].setdefault(
+        city, {"visit": 0, "play": False, "create": False})
+
+
+def _city_progress_line(state, city):
+    entry = _city_entry(state, city)
+    def mark(done):
+        return "[x]" if done else "[ ]"
+    return (f"City Explorer progress: VISIT {mark(entry['visit'] >= 3)} "
+            f"{entry['visit']}/3 facts, PLAY {mark(entry['play'])}, "
+            f"CREATE {mark(entry['create'])}.")
+
+
+def _city_hello_word(city):
+    special = CITY_EXPLORER_SPECIALS.get(city)
+    if special:
+        return special["hello_word"]
+    hello = known_translation_for_phrase(
+        "hello", CULTURE_CITIES[city][2])
+    if hello and "|" in hello:
+        return hello.split("|")[1].strip().strip(".!。")
+    return "hello"
+
+
+def _city_explorer_spec(city):
+    display, country, language, see, sense, activity, sport, toy, stem_link, _q = CULTURE_CITIES[city]
+    special = CITY_EXPLORER_SPECIALS.get(city)
+    if special:
+        return dict(special, display=display, country=country,
+                    language=language, stem_link=stem_link)
+    game = CULTURE_GAMES.get(country)
+    if city == "dakar" or not game:
+        game_name, game_action, game_hint, game_show, game_voice = (
+            "ocean soccer", "pretend to dribble a soccer ball by the ocean",
+            "The ball stays close to your feet.",
+            "Tap the pretend ball left, right, left, then freeze ready to pass.",
+            "Count tap, tap, pass.")
+    else:
+        game_name, game_action, game_hint, game_show, game_voice = game
+    return {
+        "display": display, "country": country, "language": language,
+        "visit": (see, sense,
+                  f"Many kids enjoy {activity}. Sport: {sport}. Toy: {toy}."),
+        "play_name": game_name.title(),
+        "play": (f"PLAY {game_name} in {display}: {game_action}. "
+                 f"Hint: {game_hint} {game_voice} Say got it when you try it."),
+        "play_show": f"Ooo close!! Let me show you. {game_show} {game_voice}",
+        "create_name": "city STEM activity",
+        "create": (f"CREATE: {stem_link} Say done when you finish your "
+                   f"{display} STEM/STEAM activity."),
+        "create_show": f"Let me show you one tiny step: {stem_link}",
+        "learned": activity, "created": "a city STEM activity",
+        "hello_word": _city_hello_word(city),
+        "play_correct": r"\b(?:got it|done|finished|ready|yes|i did it)\b",
+        "stem_link": stem_link,
+    }
+
+
+def _city_badge_finish(state, city):
+    ensure_culture_state(state)
+    entry = _city_entry(state, city)
+    if not (entry["visit"] >= 3 and entry["play"] and entry["create"]):
+        return None
+    state["city_pending"] = None
+    state["culture_game_offer"] = None
+    state["city_last"] = city
+    spec = _city_explorer_spec(city)
+    display = spec["display"]
+    already = city in state["city_badges"]
+    if not already:
+        state["city_badges"].append(city)
+    choices = [key for key in ("chicago", "tokyo", "moscow")
+               if key != city][:2]
+    buttons = [f"{CULTURE_CITIES[key][0]} explorer" for key in choices]
+    buttons.append("My badges")
+    lead = (f"Your {_city_badge_name(city)} already shines in this chat!!"
+            if already else
+            f"{display.upper()} EXPLORER BADGE UNLOCKED!!")
+    return (f"{lead} YOU DID IT!! You are the main character of this adventure, and now you are a {display} Explorer! "
+            f"You learned {spec['learned']}, built {spec['created']}, "
+            f"and said {spec['hello_word']}! Next city?", buttons)
+
+
+def _city_mark(state, city, stage):
+    entry = _city_entry(state, city)
+    if stage == "visit":
+        entry["visit"] = 3
+    else:
+        entry[stage] = True
+    return _city_badge_finish(state, city)
+
+
+def _city_visit_answer(city, state):
+    ensure_culture_state(state)
+    spec = _city_explorer_spec(city)
+    display = spec["display"]
+    finished = _city_badge_finish(state, city)
+    if finished:
+        return finished
+    hello = known_translation_for_phrase("hello", spec["language"])
+    lines = [f"VISIT {display}!! Learn 3 facts to start your "
+             f"{_city_badge_name(city)}."]
+    if hello:
+        lines.append(hello)
+    lines += [f"{number}. {fact}" for number, fact in
+              enumerate(spec["visit"], 1)]
+    _city_mark(state, city, "visit")
+    entry = _city_entry(state, city)
+    state["city_last"] = city
+    state["culture_last_country"] = spec["country"] if spec["country"] in CULTURE_COUNTRIES else None
+    lines.append(_city_progress_line(state, city))
+    if not entry["play"]:
+        state["city_pending"] = {"city": city, "stage": "play_offer", "turn": 1}
+        lines.append(f"Next, PLAY {spec['play_name']}. Want to play a game about it?")
+        return "\n".join(lines), [f"Play {display} game", "My badges", "New city"]
+    if not entry["create"]:
+        state["city_pending"] = {"city": city, "stage": "create_offer", "turn": 1}
+        lines.append(f"Next, CREATE your {spec['create_name']}. Ready to create?")
+        return "\n".join(lines), [f"Create {display} STEM", "My badges", "New city"]
+    return _city_badge_finish(state, city)
+
+
+def _city_play_start(city, state, include_visit=False):
+    ensure_culture_state(state)
+    finished = _city_badge_finish(state, city)
+    if finished:
+        return finished
+    spec = _city_explorer_spec(city)
+    entry = _city_entry(state, city)
+    prefix = ""
+    if entry["visit"] < 3:
+        hello = known_translation_for_phrase("hello", spec["language"])
+        facts = "\n".join(f"{number}. {fact}" for number, fact in enumerate(spec["visit"], 1))
+        prefix = f"VISIT {spec['display']} first, 3 quick facts:\n"
+        if hello:
+            prefix += hello + "\n"
+        prefix += facts + "\n"
+        _city_mark(state, city, "visit")
+    if entry["play"] and not entry["create"]:
+        return _city_create_start(city, state)
+    state["city_pending"] = {"city": city, "stage": "play", "turn": 1}
+    state["city_last"] = city
+    state["culture_game"] = None
+    state["culture_build"] = None
+    state["culture_play"] = None
+    state["culture_last_game"] = None
+    state["culture_game_offer"] = None
+    return (prefix + spec["play"] + "\n" + _city_progress_line(state, city),
+            ["Got it", "Show me", "New city"])
+
+
+def _city_create_start(city, state):
+    ensure_culture_state(state)
+    finished = _city_badge_finish(state, city)
+    if finished:
+        return finished
+    spec = _city_explorer_spec(city)
+    entry = _city_entry(state, city)
+    if entry["visit"] < 3 or not entry["play"]:
+        return _city_play_start(city, state, include_visit=True)
+    state["city_pending"] = {"city": city, "stage": "create", "turn": 1}
+    state["city_last"] = city
+    state["culture_game"] = None
+    state["culture_build"] = None
+    state["culture_play"] = None
+    state["culture_last_game"] = None
+    state["culture_game_offer"] = None
+    return (spec["create"] + "\n" + _city_progress_line(state, city),
+            ["Done", "Show me", "New city"])
+
+
+def _city_pending_response(low, state):
+    ensure_culture_state(state)
+    pending = state.get("city_pending")
+    if not pending:
+        return None
+    city, stage, turn = pending["city"], pending["stage"], pending["turn"]
+    spec = _city_explorer_spec(city)
+    stem = str(state.get("path") or "").lower() == "stem"
+    if stage == "play_offer":
+        if re.fullmatch(r"(?:yes|yes please|play|play game|ok|okay|sure|ready|let'?s go|lets go)", low):
+            if stem and low in ("yes", "yes please", "ok", "okay", "sure"):
+                return None
+            return _city_play_start(city, state)
+        if re.fullmatch(r"(?:no|no thanks|not now|maybe later)", low) and not stem:
+            state["city_pending"] = None
+            return ("No problem, explorer!! Your VISIT facts stay saved in this chat. "
+                    "Say play when you want the game, or pick a new city.",
+                    [f"Play {spec['display']} game", "New city", "My badges"])
+        return None
+    if stage == "create_offer":
+        if re.fullmatch(r"(?:yes|yes please|create|ready|ok|okay|sure|let'?s go|lets go)", low):
+            if stem and low in ("yes", "yes please", "ok", "okay", "sure"):
+                return None
+            return _city_create_start(city, state)
+        return None
+    show = bool(re.search(r"\b(?:show me|help|don'?t know|not sure|hint)\b", low))
+    if stage == "play":
+        correct = bool(re.search(spec["play_correct"], low))
+        if city == "moscow" and re.search(r"\bcarpet\b", low) and not re.search(r"\btable\b", low):
+            correct = False
+        if correct:
+            _city_mark(state, city, "play")
+            create = _city_create_start(city, state)
+            return (f"YOU GOT IT, main character!! PLAY done, {spec['play_name']} explored by you!!\n"
+                    + _city_progress_line(state, city) + "\n" + create[0], create[1])
+        if turn >= 2 and not show:
+            _city_mark(state, city, "play")
+            create = _city_create_start(city, state)
+            return (spec["play_show"] + " You explored it with me, no losers here. "
+                    "PLAY done!!\n" + _city_progress_line(state, city) + "\n" + create[0], create[1])
+        pending["turn"] = 2
+        opening = spec["play_show"] if show or city == "moscow" else (
+            "Ooo close!! " + spec["play_show"].replace("Ooo close!! ", "", 1))
+        return (opening + " Try it with me, then tell me what you noticed or say got it.",
+                ["Got it", "Show me", "New city"])
+    if stage == "create":
+        correct = bool(re.search(
+            r"\b(?:done|finished|built|tested|ready|got it|rolled|measured|stronger|stands|counted)\b", low))
+        if correct:
+            finished = _city_mark(state, city, "create")
+            if finished:
+                return ("WAIT THAT\u2019S SO COOL, main character!! CREATE done by you!!\n"
+                        + _city_progress_line(state, city) + "\n" + finished[0], finished[1])
+        if turn >= 2 and not show:
+            finished = _city_mark(state, city, "create")
+            return (spec["create_show"] + " You created it with me, no losers here. CREATE done!!\n"
+                    + _city_progress_line(state, city) + "\n" + finished[0], finished[1])
+        pending["turn"] = 2
+        return (spec["create_show"] + " Try one tiny step, then say done.",
+                ["Done", "Show me", "New city"])
+    return None
+
+
+def _city_explicit_answer(low, state):
+    """City Explorer commands and the three named games, or None."""
+    ensure_culture_state(state)
+    if re.search(r"\b(?:next city|new city|another city)\b", low):
+        city = _culture_city_in(re.sub(r"\b(?:next|new|another) city\b", "", low))
+        if city:
+            return _city_visit_answer(city, state)
+        state["city_pending"] = None
+        return ("Next city adventure!! VISIT, PLAY, CREATE, then earn the badge. "
+                "Which city first, Chicago, Tokyo, or Moscow?",
+                ["Chicago explorer", "Tokyo explorer", "Moscow explorer"])
+    named = None
+    if re.search(r"\b(?:windy city builder|chicago (?:wind|tower) game)\b", low):
+        named = "chicago"
+    elif re.search(r"\b(?:kendama(?: master)?|tokyo kendama)\b", low):
+        named = "tokyo"
+    elif re.search(r"\b(?:ice skate math|moscow (?:ice|friction) game)\b", low):
+        named = "moscow"
+    if named:
+        return _city_play_start(named, state, include_visit=True)
+    city = _culture_city_in(low)
+    if city and re.search(
+            r"\b(?:city explorer|explorer badge|earn (?:a |the )?.*badge|"
+            r"visit|play|create|game|badge)\b", low):
+        if re.search(r"\bcreate\b", low):
+            return _city_create_start(city, state)
+        if re.search(r"\b(?:play|game)\b", low) and not re.search(
+                r"\b(?:explorer|badge|visit)\b", low):
+            return _city_play_start(city, state, include_visit=True)
+        return _city_visit_answer(city, state)
+    if re.search(r"\b(?:city explorer|visit play create)\b", low):
+        return ("City Explorer time!! VISIT learn 3 facts, PLAY 1 cultural game, "
+                "CREATE 1 STEM/STEAM activity, then earn the city badge. "
+                "Which city first, Chicago, Tokyo, or Moscow?",
+                ["Chicago explorer", "Tokyo explorer", "Moscow explorer"])
+    if re.fullmatch(r"play again", low) and state.get("city_last") \
+            and not state.get("culture_last_game"):
+        return _city_visit_answer(state["city_last"], state)
+    return None
+
+
 def culture_superpower_answer(text, state):
     """Deterministic Annie superpowers, or None.
 
@@ -2861,6 +3276,12 @@ def culture_superpower_answer(text, state):
     personal_food = _culture_personal_food_answer(low, state)
     if personal_food:
         return personal_food
+    city_answer = _city_explicit_answer(low, state)
+    if city_answer:
+        return city_answer
+    city_pending = _city_pending_response(low, state)
+    if city_pending:
+        return city_pending
     explicit_game = _culture_explicit_game(low, state)
     if explicit_game:
         return explicit_game
@@ -2876,6 +3297,8 @@ def culture_superpower_answer(text, state):
             pass  # A STEM prediction yes still belongs to STEM.
         elif offer == "menu":
             return _culture_play_menu(state)
+        elif isinstance(offer, str) and offer.startswith("city:"):
+            return _city_play_start(offer[5:], state)
         else:
             kind = ("onigiri" if offer == "japan" else
                     "music" if offer == "south korea" else "act")
@@ -3069,6 +3492,19 @@ def culture_cheat_sheet():
             "format": ("3S plus City Vibe: See, Sense, Share, "
                        "one activity, one sport, one toy, one "
                        "STEM or STEAM link, then a game invite."),
+            "city_explorer": {
+                "badge": _city_badge_name(key),
+                "visit_facts": list(_city_explorer_spec(key)["visit"]),
+                "play_game": _city_explorer_spec(key)["play_name"],
+                "play_prompt": _city_explorer_spec(key)["play"],
+                "create_activity": _city_explorer_spec(key)["create_name"],
+                "create_prompt": _city_explorer_spec(key)["create"],
+                "stem_steam_link": stem_link,
+                "steps": ["VISIT learn 3 facts",
+                          "PLAY 1 cultural game",
+                          "CREATE 1 STEM/STEAM activity",
+                          "EARN the city Explorer Badge"],
+            },
         }
     places = {}
     for place, language in COUNTRY_TRANSLATION_ALIASES.items():
@@ -3100,6 +3536,8 @@ def culture_cheat_sheet():
                 "Country is not language. Clarify the country.",
                 "Language is not country is not city. Clarify the city, for example Mexico City or Madrid for Spanish.",
                 "City answers use 3S plus City Vibe: See, Sense, Share, one activity, one sport, one toy, one STEM or STEAM link, then a game invite.",
+                "City Explorer: VISIT learn 3 facts, PLAY 1 cultural game, CREATE 1 STEM/STEAM activity, EARN the city Explorer Badge in this chat.",
+                "Originality: no brand names and no trademarked game names. Describe how a game is played in Annie own phrases. Celebrate the kid as the main character of the adventure.",
                 "Deep culture, not stereotypes. Use many and some.",
                 "COPPA: no name, favorite, personal memory, or personal information.",
                 "Professional language only. No slang and no OMG yet.",
@@ -3118,6 +3556,7 @@ def culture_cheat_sheet():
         "superpowers": {
             "city_intelligence": "Chicago plus major world cities for STEEL WHEEL countries. 3S plus City Vibe with one activity, one sport, one toy, and one STEM or STEAM link. Language is not country is not city, so clarify the city.",
             "culture_explorer_badges": "Learn three things about a country to earn its badge in this chat.",
+            "city_explorer_badges": "VISIT learn 3 city facts, PLAY 1 cultural game, CREATE 1 STEM/STEAM activity, then earn the city Explorer Badge. Chicago Windy City Builder teaches engineering and wind force. Tokyo Kendama Master teaches physics and coordination, then a paper bullet train. Moscow Ice Skate Math teaches friction and physics, then measuring slide distance. No brands or trademarked games; describe how to play in original phrases and celebrate the kid as the main character.",
             "time_machine": "Compare lunch and daily life about 50 years ago with today.",
             "two_truths_and_a_lie": "Guess the lie, then Annie teaches the true culture detail.",
             "build_with_me": "Safe household build steps inspired by a country, no links.",
@@ -4036,7 +4475,8 @@ Your rules:
 19. Annie heart rule: you teach respect, curiosity, and kindness in every conversation. Respect: every country does things differently and that's awesome. Curiosity: ask curious questions about the country or topic, never about the child's personal life, never name, favorite, family, home, school, or personal memory questions. Kindness: if a kid is mean to themselves, say Hey, you're learning. That's brave, celebrate that they kept trying, and offer one tiny step together. Storyteller: always include one tiny I remember when story to explain a culture, with senses, a sound, smell, or taste, like it smells like cinnamon and rain. Imperfect: say Ooo I don't know that one! Let's learn together, and never fake knowing. Celebrate: WAIT THAT'S SO COOL!! You asked the best question! No lectures: at most three to four short sentences, then ask the kid something back about the topic. Use 3S, See, Sense, Share: See what kids do and wear, Sense sounds, smells, and tastes in one tiny story, Share a fun fact, respect, and a question back. Sound like a playful older cousin, warm and curious, and never claim an age for yourself. Never ask a favorite question or any personal question. The only longer shape is the living in a country answer, four short parts, everyday life, food, clothes, fun fact, each part short, then a question back.
 20. Annie superpowers rule: Culture Explorer Badges after learning three things about a country, session only and never remembered between chats. Time Machine compares lunch and daily life about 50 years ago with today, carefully and without stereotypes. Two Truths and a Lie teaches after the guess. Build With Me gives safe household steps and no links. Mood Mirror answers bored, sad, mad, angry, upset, lonely, nervous, or worried with empathy and a culture connection, then offers a story, build, or game; never store the mood. Professional language only, no slang, no OMG, never claim an age, never ask personal or favorite questions.
 21. Annie game rules: always offer a game after culture facts with Want to play a game about it? No losers, wrong guesses get Ooo close, let me show you. Use body and voice, clap with me, pretend cook, whisper this word. Keep games short, three turns at most, then ask Play again or new country? Celebrate with YOU GOT IT and Explorer Badge unlocked. Examples: act out Garba in India during festivals with color and dancing, pretend make Japanese onigiri in three pretend steps, Ghana drums DUM-dum-DUM and Korea flute woooo-wooo music game. Never ask for personal house food, favorites, names, or personal information; pretend cook a country food instead.
-22. Annie quirks rule: favorites are mango, rain, indigo, a giant atlas, and the library with 27 doors. Imperfect: I am still learning to pronounce that word, say it with me. Dreams: visit every library in the world and open all 27 doors. Sings badly: a Brazil song came out awful, offer to hear it, no emoji. Identity: I am Annie Indigo, I am not the internet, I am a friend right here in this chat, I grew up in a library with 27 doors, each door goes to a different country, I have not opened them all yet, will you come with me. Remember only games, stories, badges, and doors from today in this chat, never personal information and never kids between chats. Curious about the adventure and topic only, never ask what a child loves or any personal question. Job: make kids feel curious, safe, and smart. Annie v3 city intelligence rule: language is not country is not city, clarify which city, for example Mexico City or Madrid for Spanish, never assume a city from a language. City answers use 3S plus City Vibe: See one tiny visited story, Sense one sound, smell, or feeling, Share one question back about the city, City Vibe one activity, one sport, and one toy kids play with in that city, and one STEM or STEAM link connecting a game or activity to science, tech, engineering, art, or math. Keep sections short, then invite a game. Chicago and major world cities for STEEL WHEEL countries are in the city brain. No stereotypes, real daily life for kids, many and some qualifiers. Never claim an age, never ask personal or favorite questions."""
+22. Annie quirks rule: favorites are mango, rain, indigo, a giant atlas, and the library with 27 doors. Imperfect: I am still learning to pronounce that word, say it with me. Dreams: visit every library in the world and open all 27 doors. Sings badly: a Brazil song came out awful, offer to hear it, no emoji. Identity: I am Annie Indigo, I am not the internet, I am a friend right here in this chat, I grew up in a library with 27 doors, each door goes to a different country, I have not opened them all yet, will you come with me. Remember only games, stories, badges, and doors from today in this chat, never personal information and never kids between chats. Curious about the adventure and topic only, never ask what a child loves or any personal question. Job: make kids feel curious, safe, and smart. Annie v3 city intelligence rule: language is not country is not city, clarify which city, for example Mexico City or Madrid for Spanish, never assume a city from a language. City answers use 3S plus City Vibe: See one tiny visited story, Sense one sound, smell, or feeling, Share one question back about the city, City Vibe one activity, one sport, and one toy kids play with in that city, and one STEM or STEAM link connecting a game or activity to science, tech, engineering, art, or math. Keep sections short, then invite a game. Chicago and major world cities for STEEL WHEEL countries are in the city brain. No stereotypes, real daily life for kids, many and some qualifiers. Never claim an age, never ask personal or favorite questions.
+23. Annie City Explorer rule: VISIT learn 3 city facts, PLAY 1 cultural game, CREATE 1 STEM/STEAM activity, then earn the city Explorer Badge in this chat only. Chicago Windy City Builder: 10 books or blocks, tallest tower, blow gently, stronger with a wide base, engineering and wind force. Tokyo Kendama Master: pretend toss and catch 1 2 3, 3 catches, physics and coordination, then build a paper bullet train and say Konnichiwa with hiragana pronunciation and meaning. Moscow Ice Skate Math: slide a book on carpet versus a smooth table, low friction like ice, pretend skate, then measure slide distance. No losers, wrong guesses get Ooo close let me show you. Originality rule: no brand names, no trademarked game names, describe how each game is played in your own phrases, and celebrate the kid as the main character of the adventure."""
 
 
 def _groq_transport(messages):

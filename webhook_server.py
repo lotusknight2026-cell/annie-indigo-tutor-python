@@ -58,7 +58,7 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          parse_contextual_translation_request,
                          is_direct_script_input,
                          AnnieBrain, is_california_guard_question,
-                         culture_answer, culture_superpower_answer,
+                         culture_answer, culture_superpower_answer, CULTURE_CITIES,
                          CULTURE_COUNTRIES, heart_answer,
                          is_steel_single_word, is_steel_wheel_question)
 from counters import LANES, default_store, parse_access_codes
@@ -588,7 +588,8 @@ def encode_session_state(sess):
                        "culture_build", "culture_play",
                        "culture_last_game", "culture_last_country",
                        "culture_game_offer",
-                       "culture_quirk_offer")},
+                       "culture_quirk_offer", "city_progress",
+                       "city_badges", "city_pending", "city_last")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -720,6 +721,34 @@ def decode_session_state(token):
                 data.get("culture_quirk_offer")
                 if data.get("culture_quirk_offer")
                 == "sing_brazil" else None),
+            "city_progress": {
+                key: {
+                    "visit": max(0, min(3, int(value.get("visit", 0))))
+                    if isinstance(value.get("visit", 0), (int, float)) else 0,
+                    "play": bool(value.get("play")),
+                    "create": bool(value.get("create")),
+                }
+                for key, value in (
+                    data.get("city_progress") or {}).items()
+                if key in CULTURE_CITIES and isinstance(value, dict)}
+            if isinstance(data.get("city_progress"), dict) else {},
+            "city_badges": [
+                key for key in (data.get("city_badges") or [])
+                if key in CULTURE_CITIES][:40]
+            if isinstance(data.get("city_badges"), list) else [],
+            "city_pending": (
+                {"city": data["city_pending"]["city"],
+                 "stage": data["city_pending"]["stage"],
+                 "turn": max(1, min(2, int(
+                     data["city_pending"].get("turn", 1))))}
+                if isinstance(data.get("city_pending"), dict)
+                and data["city_pending"].get("city") in CULTURE_CITIES
+                and data["city_pending"].get("stage") in (
+                    "play_offer", "create_offer", "play", "create")
+                else None),
+            "city_last": (
+                data.get("city_last")
+                if data.get("city_last") in CULTURE_CITIES else None),
         }
     except Exception:
         return None
@@ -2009,6 +2038,10 @@ class AnnieService:
                         "culture_last_country": restored.get("culture_last_country"),
                         "culture_game_offer": restored.get("culture_game_offer"),
                         "culture_quirk_offer": restored.get("culture_quirk_offer"),
+                        "city_progress": restored.get("city_progress") or {},
+                        "city_badges": restored.get("city_badges") or [],
+                        "city_pending": restored.get("city_pending"),
+                        "city_last": restored.get("city_last"),
                         "last": now}
             if (sess and now - sess.get("last", now) > IDLE_SECONDS
                     and not (sess.get("demo_mode") or sess.get("paused")
@@ -2034,7 +2067,9 @@ class AnnieService:
                         "culture_play": None, "culture_last_game": None,
                         "culture_last_country": None,
                         "culture_game_offer": None,
-                        "culture_quirk_offer": None}
+                        "culture_quirk_offer": None, "city_progress": {},
+                        "city_badges": [], "city_pending": None,
+                        "city_last": None}
             sess["last"] = now
             self.sessions[session_id] = sess
 
@@ -2083,6 +2118,7 @@ class AnnieService:
             sess["culture_last_country"] = None
             sess["culture_game_offer"] = None
             sess["culture_quirk_offer"] = None
+            sess["city_pending"] = None
             sess["stage"] = "awaiting_path"
             greeting = "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
             return 200, payload(
@@ -2117,6 +2153,7 @@ class AnnieService:
             sess["culture_last_country"] = None
             sess["culture_game_offer"] = None
             sess["culture_quirk_offer"] = None
+            sess["city_pending"] = None
             sess["stage"] = "awaiting_path"
             return 200, payload(CAPABILITIES_ANSWER,
                                 buttons=["STEM", "Language"])
@@ -2148,7 +2185,8 @@ class AnnieService:
                     and sess["stage"] == "active"
                     and not (sess.get("culture_game")
                              or sess.get("culture_build")
-                             or sess.get("culture_play"))):
+                             or sess.get("culture_play")
+                             or sess.get("city_pending"))):
                 label = ("bridge" if _activity_id_from_topic(
                     sess.get("topic")) == "paper_bridge"
                     else "project")
@@ -2850,7 +2888,9 @@ class AnnieService:
                          "culture_play": None, "culture_last_game": None,
                          "culture_last_country": None,
                          "culture_game_offer": None,
-                         "culture_quirk_offer": None})
+                         "culture_quirk_offer": None, "city_progress": {},
+                        "city_badges": [], "city_pending": None,
+                        "city_last": None})
             return command_payload(
                 "Fresh start. Hi, I'm Annie Indigo, your STEEL WHEEL "
                 "guide. What shall we build today, STEM or Language?",
