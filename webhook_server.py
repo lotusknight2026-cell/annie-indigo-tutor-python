@@ -664,26 +664,43 @@ STEM_PROJECT_MENU = (
 
 
 def is_stem_project_menu_request(message):
-    """Ask for other STEM projects without advancing the bridge."""
+    """Ask for STEM projects/activities without advancing the bridge.
+
+    Tolerates common kid/parent typos (activites, activties,
+    actvities, projcts) and word-order variants, anchored so
+    translation or pricing asks are never hijacked.
+    """
     low = (message or "").strip().lower().strip(" .,!?")
+    low = re.sub(r"\s+", " ", low)
+    for typo, fixed in (
+            ("activites", "activities"), ("activties", "activities"),
+            ("actvities", "activities"), ("activitites", "activities"),
+            ("activitys", "activities"), ("activitie", "activity"),
+            ("projcts", "projects"), ("proejcts", "projects"),
+            ("projets", "projects"), ("projct", "project"),
+            ("steem", "stem"), ("stemm", "stem")):
+        low = re.sub(r"\b" + typo + r"\b", fixed, low)
+    noun = r"(?:projects?|activit(?:y|ies)|builds?|experiments?)"
     patterns = (
-        r"^what other (?:stem )?(?:project|activity|build)s? "
-        r"(?:can|could|should) we (?:do|build|try)"
+        r"^what (?:other )?(?:stem )?" + noun +
+        r" (?:can|could|should) we (?:do|build|try|make)"
         r"(?: today)?(?: in stem)?$",
-        r"^what (?:other )?(?:stem )?(?:project|activity|build)s? "
-        r"(?:can|could|should) we (?:do|build|try)"
-        r"(?: today)?(?: in stem)?$",
-        r"^what else can we (?:do|build|try)(?: in stem)?$",
-        r"^what (?:stem )?(?:projects|activities|builds) can we "
-        r"(?:do|build|try) today(?: in stem)?$",
+        r"^what (?:stem )?" + noun +
+        r" (?:can|could|should) we (?:do|build|try|make) today"
+        r"(?: in stem)?$",
+        r"^what else can we (?:do|build|try|make)(?: today)?"
+        r"(?: in stem)?$",
+        r"^what can we (?:do|build|try|make)(?: today)? in stem$",
+        r"^what stem can we (?:do|build|try|make)(?: today)?$",
+        r"^(?:what )?(?:stem )?" + noun + r"(?: for)? today$",
         r"^(?:show|list|give me) (?:me )?(?:the )?(?:other )?"
-        r"(?:stem )?(?:projects|activities|builds)$",
+        r"(?:stem )?" + noun + r"(?: for today| today)?$",
         r"^(?:another|a different|a new|other) "
-        r"(?:stem )?(?:project|activity|build)(?: please)?$",
+        r"(?:stem )?" + noun + r"(?: please)?$",
         r"^(?:switch|change) (?:the )?(?:stem )?"
-        r"(?:project|activity|build)(?: please)?$",
-        r"^what (?:stem )?(?:projects|activities|builds) "
-        r"(?:are there|do you have)$",
+        + noun + r"(?: please)?$",
+        r"^what (?:stem )?" + noun +
+        r" (?:are there|do you have)(?: today)?$",
     )
     return any(re.match(pattern, low) for pattern in patterns)
 
