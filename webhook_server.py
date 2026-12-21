@@ -58,7 +58,7 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          parse_contextual_translation_request,
                          is_direct_script_input,
                          AnnieBrain, is_california_guard_question,
-                         culture_answer,
+                         culture_answer, heart_answer,
                          is_steel_single_word, is_steel_wheel_question)
 from counters import LANES, default_store, parse_access_codes
 import voice as voice_mod
@@ -2026,6 +2026,26 @@ class AnnieService:
             sess["stage"] = "awaiting_path"
             return 200, payload(CAPABILITIES_ANSWER,
                                 buttons=["STEM", "Language"])
+
+        heart_reply = heart_answer(message)
+        if heart_reply:
+            # Annie heart: kindness first, state preserved, the
+            # feeling never stored. Self harm gets a trusted
+            # grown-up safety reply with no buttons.
+            if "trusted grown-up" in heart_reply:
+                return 200, payload(heart_reply, buttons=[])
+            if sess.get("path") == "STEM" and sess["stage"] == "active":
+                label = ("bridge" if _activity_id_from_topic(
+                    sess.get("topic")) == "paper_bridge"
+                    else "project")
+                return 200, payload(
+                    heart_reply + f"\nBack to our {label}: "
+                    + self._resume_prompt(sess),
+                    buttons=["More choices"])
+            if sess["stage"] == "awaiting_path":
+                return 200, payload(heart_reply,
+                                    buttons=["STEM", "Language"])
+            return 200, payload(heart_reply, buttons=[])
 
         culture_reply = culture_answer(message)
         if culture_reply and sess["stage"] == "awaiting_path":

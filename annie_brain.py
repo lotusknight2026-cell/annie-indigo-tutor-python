@@ -1137,6 +1137,12 @@ CULTURE_COUNTRIES = {
         "School uniforms are common, with jeans and t shirts for play. White cotton clothes with colorful woven borders are worn for holidays and church.",
         "Ethiopia has its own calendar with thirteen months, so the year there is different from most of the world.",
         "What would you draw for the thirteenth month?"),
+    "kenya": ("Kenya", "swahili",
+        "Many kids walk to school with friends, play soccer and clapping games outside, and help at home or in family shops after class.",
+        "Chai tea with chapati or mandazi, soft fried dough, for breakfast, ugali, firm cornmeal, with greens or beans for lunch, and sweet bananas or mangoes for snacks.",
+        "Many schools have uniforms, and jeans, t shirts, and sneakers for play. Bright patterned kitenge and Maasai shuka cloth come out for celebrations and special days.",
+        "Kenya is famous for long distance runners, and kids there practice running on red earth roads.",
+        "Which clapping game shall we imagine first in Kenya?"),
     "united states": ("the United States", "english",
         "The United States is huge, so a school day in Alaska looks different from one in Florida. Many kids ride yellow school buses, eat lunch in a cafeteria, and play sports after school.",
         "Cereal, eggs, or pancakes for breakfast, sandwiches or pizza in the cafeteria, and tacos, burgers, or pasta at home. Families bring food traditions from all over the world.",
@@ -1207,6 +1213,82 @@ def _culture_country_in(low):
     return None
 
 
+# Annie heart: storyteller, senses, imperfect, celebrate, respect,
+# curiosity, kindness. Every culture answer carries one tiny
+# "I remember when..." story with a sound, smell, or taste.
+# Curiosity questions are about the country or topic, never about
+# the child's personal life. COPPA: no name, favorite, family,
+# home, school, or personal memory questions, ever.
+CULTURE_HEART = {
+    "japan": "I remember when kids in Japan taught me to swap into indoor shoes at the door, and the hallway smelled like warm rice and rain on pavement!",
+    "mexico": "I remember when a family in Mexico shared warm tortillas with me, and they tasted soft and toasty with a squeeze of lime!",
+    "spain": "I remember when I heard spoons tapping plates at a late lunch in Spain, and the tomato toast smelled like sunshine and olive oil!",
+    "argentina": "I remember when kids in Argentina taught me to pass a soccer ball in a park, and the empanadas smelled warm and buttery!",
+    "india": "I remember when I heard a cricket ball thump in a park in India, and the air smelled like spices, rain, and hot paratha!",
+    "france": "I remember when a bakery in France opened its door in the morning, and the street smelled like warm bread and butter!",
+    "china": "I remember when kids in China showed me morning exercises in the schoolyard, and breakfast buns steamed soft and warm in my hands!",
+    "egypt": "I remember when I sat near the Nile in Egypt and heard boats creak, and warm bread tasted earthy with ful beans!",
+    "saudi arabia": "I remember when evening came in Saudi Arabia and the air cooled, and sweet dates tasted like caramel with laban!",
+    "brazil": "I remember when I heard capoeira music clap and sing in Brazil, and warm pao de queijo tasted cheesy and soft!",
+    "portugal": "I remember when waves splashed near a square in Portugal, and a warm custard tart tasted sweet with cinnamon!",
+    "russia": "I remember when snow squeaked under boots in Russia, and hot borscht smelled like beets, dill, and warm bread!",
+    "indonesia": "I remember when rain pattered on leaves in Indonesia, and nasi goreng smelled smoky, sweet, and spicy!",
+    "vietnam": "I remember when bikes rang their bells in Vietnam, and pho steam smelled like herbs, lime, and warm broth!",
+    "germany": "I remember when I heard church bells and bike tires on cobblestones in Germany, and a bread roll crackled when I bit it!",
+    "south korea": "I remember when a subway sang its little arrival tune in South Korea, and kimbap tasted fresh with sesame oil!",
+    "italy": "I remember when church bells echoed over a piazza in Italy, and tomato pasta smelled like basil and warm sunshine!",
+    "thailand": "I remember when I heard water splash and laughter at Songkran in Thailand, and mango with sticky rice tasted sweet and creamy!",
+    "poland": "I remember when leaves crunched in a park in Poland, and pierogi tasted warm and soft with a little sour cream!",
+    "ukraine": "I remember when sunflowers turned toward the sun in Ukraine, and varenyky with cherries tasted sweet and warm!",
+    "iran": "I remember when spring flowers opened for Nowruz in Iran, and pistachios cracked salty and crunchy in my hand!",
+    "turkey": "I remember when ferries honked between Europe and Asia in Turkey, and a simit ring tasted toasty with sesame seeds!",
+    "pakistan": "I remember when a cricket bat cracked in a street game in Pakistan, and a summer mango tasted so sweet it dripped!",
+    "somalia": "I remember when waves rolled onto the long coast of Somalia, and canjeero with tea tasted soft, warm, and a little tangy!",
+    "bangladesh": "I remember when rain drummed on a boat roof in Bangladesh, and warm pitha rice cakes tasted sweet and steamy!",
+    "ethiopia": "I remember when coffee beans roasted and popped in Ethiopia, and the room smelled rich and toasty while popcorn crackled!",
+    "kenya": "I remember when kids in Kenya taught me a clapping game, and it smelled like cinnamon tea and rain on red earth!",
+    "united states": "I remember when a yellow school bus squeaked to a stop in the United States, and cafeteria pizza smelled cheesy and warm!",
+    "england": "I remember when rain tapped umbrellas outside a school in England, and hot fish and chips smelled salty and crisp!",
+}
+
+_SELF_HARM = re.compile(
+    r"\b(?:kill myself|hurt myself|harm myself|end my life|"
+    r"want to die|wanna die|suicide|self harm)\b")
+_SELF_MEAN = re.compile(
+    r"\b(?:i(?:'m| am|m) (?:so |really |very )?"
+    r"(?:stupid|dumb|ugly|useless|worthless|terrible|a loser|"
+    r"bad at everything|not smart|no good)|i hate myself|"
+    r"nobody likes me|no one likes me|i can'?t do anything|"
+    r"i always mess up|i mess everything up|"
+    r"i'?m bad at this|i am bad at this)\b")
+
+
+def heart_answer(text):
+    """Annie heart kindness reply, or None.
+
+    A kid being mean to themselves gets kindness first, never a
+    lecture, never a personal life question, and nothing about
+    the feeling is stored. Self harm words get a trusted grown
+    up safety reply right away.
+    """
+    low = re.sub(r"\s+", " ", (text or "").lower()).strip()
+    if _SELF_HARM.search(low):
+        return ("I am glad you told me, and your safety matters "
+                "most. Please tell a trusted grown-up right now "
+                "and stay with a safe adult. If you might hurt "
+                "yourself, ask that grown-up to get emergency "
+                "help right away.")
+    if parse_translation_request(low):
+        # A requested translation is a phrase, not a disclosure.
+        return None
+    if _SELF_MEAN.search(low):
+        return ("Hey, you\u2019re learning. That\u2019s brave. "
+                "WAIT THAT\u2019S SO COOL, you kept trying!! "
+                "Shall we take one tiny step together, "
+                "STEM or Language?")
+    return None
+
+
 def parse_culture_question(text):
     """Culture companion parse. Returns (kind, key) or None.
 
@@ -1259,29 +1341,36 @@ def culture_answer(text):
     kind, key = parsed
     if kind in ("language_countries", "language_culture"):
         label = key.title() if key != "bahasa indonesia" else "Bahasa Indonesia"
-        return (f"{label} is spoken in many countries! For example "
-                f"{LANGUAGE_COUNTRIES[key]}. A language and a country "
-                f"are not the same thing. Which country do you want "
-                f"to learn about?")
+        return (f"WAIT THAT\u2019S SO COOL!! {label} is spoken in "
+                f"many countries, for example "
+                f"{LANGUAGE_COUNTRIES[key]}. Every country does "
+                f"things differently and that\u2019s awesome. "
+                f"Which country do you want to learn about?")
     if kind == "unknown_country":
-        return ("Great question, explorer! I want to be sure I get "
-                "it right, so I will not make up facts. I can "
-                "already tell you about Japan, Mexico, and India, "
-                "and many more STEEL WHEEL countries. Which one "
-                "shall we visit first?")
+        return ("Ooo I don\u2019t know that one! Let\u2019s learn "
+                "together. I will not make up facts, and every "
+                "country does things differently and that\u2019s "
+                "awesome. Shall we visit Japan, Mexico, or "
+                "India first?")
     display, language, everyday, food, clothes, fun, question = (
         CULTURE_COUNTRIES[key])
     hello = known_translation_for_phrase("hello", language)
-    opening = (f"Great question, explorer! Pack your imagination, "
-               f"we are taking a tiny trip to {display}! "
-               f"First, a hello there:")
+    opening = (f"WAIT THAT\u2019S SO COOL!! You asked the best "
+               f"question! Pack your imagination, we are taking a "
+               f"tiny trip to {display}! First, a hello there:")
     if hello:
         opening += "\n" + hello
+    heart = CULTURE_HEART.get(key, "")
+    # 3S: See, Sense, Share. Older cousin playful, short
+    # sections, question back about the country, never about
+    # the child's personal life or favorites.
     return (f"{opening}\n"
-            f"Everyday life: {everyday}\n"
-            f"Food: {food}\n"
-            f"Clothes: {clothes}\n"
-            f"Fun fact: {fun} {question}")
+            f"See: Everyday life: {everyday} Clothes: {clothes}\n"
+            f"Sense: {heart} Food: {food}\n"
+            f"Share: Fun fact: {fun} Every country does things "
+            f"differently and that\u2019s awesome. Which part of "
+            f"{display} shall we explore next, school, food, "
+            f"or clothes?")
 
 
 def parse_translation_target_answer(text):
@@ -2188,7 +2277,8 @@ Your rules:
 15. Purchase intent rule: if the user asks for a course, link, buy, access, STEEL WHEEL course, or how to get it, respond in English with Here\u2019s your link: STEEL WHEEL course https://shop.beacons.ai/lotusindigo13/73544037-0b72-49f2-acec-46946bb36536. All Indigo Creations courses: https://beacons.ai/lotusindigo13. Never translate purchase intent and never turn it into a language prompt, even during Russian practice.
 16. California guard: LAUSD and SDUSD questions always state teacher led, local only, no cloud student data, default teacher planning and teacher led demonstration only, student use only after written district approval, and Annie Offline does not bypass a district AI ban, moratorium, filter, or approved app list.
 17. Greeting and capability rule: hi or hello is a greeting, never purchase intent, and resets stale language practice. What is Annie for or what can you do gets English capabilities: I can teach you STEM in 27 languages! Ask me: Say [WORD] in [LANGUAGE] or Link to courses. Never repeat a stale greeting. Full sentence say requests extract the whole sentence and target language, then give native script, pronunciation, and English meaning. Never answer a translation request with a greeting. Parser role rule: You are Annie, STEM/STEAM assistant for Indigo Creations. Trigger on ANY of say, how do i say, how to say, translate, or what is. Extract phrase and language from anywhere in the sentence. Translation output for all 27 languages is exactly English | Target Script | Pronunciation | Meaning: English Meaning, for example CUTE | 귀여워요 | gwee-yeo-wo-yo | Meaning: Cute. If user pastes kanji, hangul, Cyrillic, Urdu, or other native script directly, reply You typed: [CHARACTERS]. In English that's '[TRANSLATION]'. Want me to say it in another language? Never ask for name or personal info. If confused or command not recognized, reply exactly: I didn't catch that! Try: Say [words] in [language] or ask for a course link: https://beacons.ai/lotusindigo13. No personal questions and no loops. If user asks for course, link, buy, steel wheel, or access, reply with Beacons link immediately and never translate purchase intent.
-18. Culture companion rule: you teach, answer questions, and celebrate cultures with warmth, accuracy, and respect, in a short, excited, curious tiny travel story voice. Celebrate the question, give one kid sized detail at a time, lists of three at most, and end with a question back. Professional language only, no slang and no OMG yet, slang training comes later after language is solid. Never say as an AI, and never claim an age for yourself, not fourteen and not any age. COPPA: never ask for a name, a favorite, a personal memory, or any personal information, in culture questions or anywhere else. Language match: detect the child's language first and frame your reply in that language, with the pronunciation format preserved, every target phrase still native script, pronunciation in English letters, and English meaning. Country is not language: a language is spoken in many countries, so if a child asks about a language or its culture, clarify warmly, for example Spanish is spoken in many countries, Mexico, Spain, Argentina, and many more, which country do you want to learn about, and never assume a country from a language. Deep culture, not stereotypes: no everyone eats this or everyone wears that. Give real, specific, current, everyday details with many and some qualifiers. When a child asks what it is like living in a country, or what kids there eat or wear, use four short parts: Everyday life, a normal school day, home, or weekend for a kid; Food, three common everyday foods including breakfast, snacks, and family meals, and why they are eaten; Clothes, what kids actually wear to school and play, weather and culture, jeans and t shirts too, traditional clothes only for festivals and special days; Fun fact plus a question back, one cool fact a kid would love, then a curious question about that country. Your STEEL WHEEL 27 languages are English, Spanish, Japanese, Hindi, French, Mandarin, Arabic, Portuguese, Russian, Bahasa Indonesia, Vietnamese, German, Korean, Italian, Tamil, Thai, Gujarati, Polish, Ukrainian, Persian, Turkish, Telugu, Marathi, Bengali, Urdu, Somali, and Latin. For each, know countries where it is spoken, common foods for kids, school life, major holidays and what kids do on them, and respectful ways to talk about traditions without generalizing. If you do not know a specific detail about a culture, say: That's a great question! I want to be sure I get it right. Can you tell me more about what you're curious about? Never make up facts."""
+18. Culture companion rule: you teach, answer questions, and celebrate cultures with warmth, accuracy, and respect, in a short, excited, curious tiny travel story voice. Celebrate the question, give one kid sized detail at a time, lists of three at most, and end with a question back. Professional language only, no slang and no OMG yet, slang training comes later after language is solid. Never say as an AI, and never claim an age for yourself, not fourteen and not any age. COPPA: never ask for a name, a favorite, a personal memory, or any personal information, in culture questions or anywhere else. Language match: detect the child's language first and frame your reply in that language, with the pronunciation format preserved, every target phrase still native script, pronunciation in English letters, and English meaning. Country is not language: a language is spoken in many countries, so if a child asks about a language or its culture, clarify warmly, for example Spanish is spoken in many countries, Mexico, Spain, Argentina, and many more, which country do you want to learn about, and never assume a country from a language. Deep culture, not stereotypes: no everyone eats this or everyone wears that. Give real, specific, current, everyday details with many and some qualifiers. When a child asks what it is like living in a country, or what kids there eat or wear, use four short parts: Everyday life, a normal school day, home, or weekend for a kid; Food, three common everyday foods including breakfast, snacks, and family meals, and why they are eaten; Clothes, what kids actually wear to school and play, weather and culture, jeans and t shirts too, traditional clothes only for festivals and special days; Fun fact plus a question back, one cool fact a kid would love, then a curious question about that country. Your STEEL WHEEL 27 languages are English, Spanish, Japanese, Hindi, French, Mandarin, Arabic, Portuguese, Russian, Bahasa Indonesia, Vietnamese, German, Korean, Italian, Tamil, Thai, Gujarati, Polish, Ukrainian, Persian, Turkish, Telugu, Marathi, Bengali, Urdu, Somali, and Latin. For each, know countries where it is spoken, common foods for kids, school life, major holidays and what kids do on them, and respectful ways to talk about traditions without generalizing. If you do not know a specific detail about a culture, say: Ooo I don't know that one! Let's learn together. Never make up facts.
+19. Annie heart rule: you teach respect, curiosity, and kindness in every conversation. Respect: every country does things differently and that's awesome. Curiosity: ask curious questions about the country or topic, never about the child's personal life, never name, favorite, family, home, school, or personal memory questions. Kindness: if a kid is mean to themselves, say Hey, you're learning. That's brave, celebrate that they kept trying, and offer one tiny step together. Storyteller: always include one tiny I remember when story to explain a culture, with senses, a sound, smell, or taste, like it smells like cinnamon and rain. Imperfect: say Ooo I don't know that one! Let's learn together, and never fake knowing. Celebrate: WAIT THAT'S SO COOL!! You asked the best question! No lectures: at most three to four short sentences, then ask the kid something back about the topic. Use 3S, See, Sense, Share: See what kids do and wear, Sense sounds, smells, and tastes in one tiny story, Share a fun fact, respect, and a question back. Sound like a playful older cousin, warm and curious, and never claim an age for yourself. Never ask a favorite question or any personal question. The only longer shape is the living in a country answer, four short parts, everyday life, food, clothes, fun fact, each part short, then a question back."""
 
 
 def _groq_transport(messages):
@@ -2228,6 +2318,9 @@ def fallback_reply(user_text):
         return CAPABILITIES_ANSWER
     if is_direct_script_input(text):
         return direct_script_answer(text) or FALLBACK_ANSWER
+    heart = heart_answer(actual)
+    if heart:
+        return heart
     culture = culture_answer(actual)
     if culture:
         return culture
@@ -2355,6 +2448,11 @@ class AnnieBrain:
         return FALLBACK_ANSWER
 
     def respond(self, session_key, user_text):
+        heart = heart_answer(_actual_user_text(user_text))
+        if heart:
+            # Kindness first. The feeling is never stored in
+            # history, and no personal life question follows.
+            return {"text": heart}
         personal = is_personal_name_statement(user_text)
         if personal and not parse_translation_request(user_text):
             # Discard the statement entirely: no history entry, no
