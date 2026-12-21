@@ -587,15 +587,22 @@ PATH_REPLIES = {
 LANGUAGE_STARTERS = {
     "spanish": ("\u00a1Hola, {name}! Spanish it is. Hola means hello. "
                 "Can you say hola back to me?"),
-    "french": ("Bonjour, {name}! French it is. Bonjour means hello. "
-               "Can you say bonjour back to me?"),
+    "french": ("Bonjour, {name} ! On parle fran\u00e7ais maintenant. "
+               "Bonjour est notre salutation. Peux-tu me dire "
+               "bonjour ?"),
     "japanese": ("\u3053\u3093\u306b\u3061\u306f, {name}! Japanese it is. "
                  "That greeting sounds like konnichiwa. Can you say it "
                  "back to me?"),
-    "mandarin": ("\u4f60\u597d, {name}! Mandarin it is. "
-                 "N\u01d0 h\u01ceo means hello. Can you say it back to me?"),
-    "chinese": ("\u4f60\u597d, {name}! Mandarin it is. "
-                "N\u01d0 h\u01ceo means hello. Can you say it back to me?"),
+    "mandarin": ("\u4f60\u597d\uff0c{name}\uff01\nN\u01d0 h\u01ceo, {name}!\n"
+                 "\u6211\u4eec\u73b0\u5728\u8bf4\u4e2d\u6587\u3002\n"
+                 "W\u01d2men xi\u00e0nz\u00e0i shu\u014d Zh\u014dngw\u00e9n.\n"
+                 "\u4f60\u80fd\u8bf4\u4f60\u597d\u5417\uff1f\n"
+                 "N\u01d0 n\u00e9ng shu\u014d n\u01d0 h\u01ceo ma?"),
+    "chinese": ("\u4f60\u597d\uff0c{name}\uff01\nN\u01d0 h\u01ceo, {name}!\n"
+                "\u6211\u4eec\u73b0\u5728\u8bf4\u4e2d\u6587\u3002\n"
+                "W\u01d2men xi\u00e0nz\u00e0i shu\u014d Zh\u014dngw\u00e9n.\n"
+                "\u4f60\u80fd\u8bf4\u4f60\u597d\u5417\uff1f\n"
+                "N\u01d0 n\u00e9ng shu\u014d n\u01d0 h\u01ceo ma?"),
     "somali": ("Salaam, {name}! Somali it is. Salaam is a warm hello. "
                "Can you say salaam back to me?"),
     "hindi": ("Namaste, {name}! Hindi it is. Namaste is a warm hello. "
@@ -608,8 +615,11 @@ LANGUAGE_STARTERS = {
                 "Can you say ciao back to me?"),
     "portuguese": ("Ol\u00e1, {name}! Portuguese it is. "
                    "Ol\u00e1 means hello. Can you say it back to me?"),
-    "russian": ("Privet, {name}! Russian it is. Privet means hello. "
-                "Can you say privet back to me?"),
+    "russian": ("\u041f\u0440\u0438\u0432\u0435\u0442, {name}! "
+                "\u0422\u0435\u043f\u0435\u0440\u044c \u0433\u043e\u0432\u043e\u0440\u0438\u043c "
+                "\u043f\u043e-\u0440\u0443\u0441\u0441\u043a\u0438. "
+                "\u041c\u043e\u0436\u0435\u0448\u044c \u0441\u043a\u0430\u0437\u0430\u0442\u044c "
+                "\u043f\u0440\u0438\u0432\u0435\u0442?"),
     "korean": ("Annyeong, {name}! Korean it is. Annyeong means hello. "
                "Can you say annyeong back to me?"),
 }
@@ -639,7 +649,9 @@ RESERVED_NON_NAMES = {
     "stem", "language", "spanish", "japanese", "french", "mandarin",
     "chinese", "somali", "hindi", "arabic", "german", "italian",
     "portuguese", "russian", "korean", "english", "hello", "hi",
-    "hey", "start", "yes", "no", "ok", "okay",
+    "hey", "start", "yes", "no", "ok", "okay", "switch", "change",
+    "speak", "talk", "say", "to", "in", "please", "now", "lets",
+    "let's", "use", "using", "language", "languages",
 }
 
 _JAPANESE_NAME_READINGS = {"lotus": "\u308d\u30fc\u305f\u3059"}
@@ -675,6 +687,32 @@ def parse_name_correction(message):
 
 def _is_reserved_non_name(message):
     return (message or "").strip().lower().strip(" .,!?") in RESERVED_NON_NAMES
+
+
+def parse_language_switch(message):
+    """Target language key for switch/change/speak commands, or None.
+
+    Switch, change, speak, and language names are commands, never
+    first names. Covers switch to French, change to Mandarin, speak
+    Russian, talk in French, and let's speak Japanese.
+    """
+    low = (message or "").strip().lower().strip(" .,!?")
+    langs = "|".join(sorted(LANGUAGE_STARTERS, key=len, reverse=True))
+    patterns = (
+        rf"^(?:please\s+)?(?:switch|change)(?:\s+(?:over|it|the language))?\s+(?:to|into)\s+({langs})(?:\s+please)?$",
+        rf"^(?:please\s+)?(?:speak|talk|say it|use)\s+(?:in\s+)?({langs})(?:\s+please)?$",
+        rf"^(?:let'?s|lets)\s+(?:speak|talk|use)\s+(?:in\s+)?({langs})(?:\s+please)?$",
+        rf"^(?:in\s+)?({langs})\s+please$",
+    )
+    for pattern in patterns:
+        match = re.match(pattern, low)
+        if match:
+            return match.group(1)
+    return None
+
+
+def _language_label(lang_key):
+    return "Mandarin" if lang_key == "chinese" else lang_key.title()
 
 
 def _japanese_name_ack(name):
@@ -732,6 +770,12 @@ def deterministic_continuation(sess, message):
                     "your bridge stretch before it bends?", "paper_bridge")
     if sess.get("path") == "Language":
         language = (sess.get("language") or "").lower()
+        if language == "russian" and any(
+                k in low for k in ("privet", "\u043f\u0440\u0438\u0432\u0435\u0442")):
+            return (f"\u041f\u0440\u0438\u0432\u0435\u0442, {name}! "
+                    "\u041a\u0430\u043a \u0442\u044b \u0441\u0435\u0433\u043e\u0434\u043d\u044f "
+                    "\u0441\u0435\u0431\u044f \u0447\u0443\u0432\u0441\u0442\u0432\u0443\u0435\u0448\u044c?",
+                    "russian_practice")
         if language == "spanish" or "spanish" in low:
             if "gracias" in low:
                 return (f"\u00a1De nada, {name}! Gracias means thank "
@@ -822,7 +866,7 @@ class AnnieService:
         with self.lock:
             sess = self.sessions.get(session_id)
             restored = decode_session_state(session_state)
-            if restored and restored.get("name"):
+            if restored:
                 # Signed client state wins: Render may route each request
                 # to a different worker with empty in memory sessions.
                 sess = {"stage": restored["stage"], "name": restored.get("name"),
@@ -857,6 +901,27 @@ class AnnieService:
                     "session_state": "" if closed else encode_session_state(sess),
                     "session_minutes_left": minutes_left, "closed": closed}
 
+
+        switch_lang = parse_language_switch(message)
+        if switch_lang:
+            label = _language_label(switch_lang)
+            if sess["stage"] == "awaiting_name":
+                # Fresh worker: remember pending language, ask name,
+                # never capture Switch as the name.
+                sess["pending_path"] = "Language"
+                sess["pending_language"] = label
+                return 200, payload(f"{label} it is. What's your first name?")
+            # Preserve name, started timer, and session stage. From
+            # awaiting_path this starts Language; active STEM or
+            # another language switches deterministically.
+            sess["stage"] = "active"
+            sess["path"] = "Language"
+            sess["language"] = label
+            sess["topic"] = f"{switch_lang}_practice"
+            if not sess.get("started"):
+                sess["started"] = now
+            return 200, payload(
+                LANGUAGE_STARTERS[switch_lang].format(name=sess["name"]))
 
         correction = parse_name_correction(message)
         if correction and sess["stage"] != "awaiting_name":
@@ -909,6 +974,11 @@ class AnnieService:
                     return 200, payload(
                         f"{sess['pending_language']} it is. "
                         "What's your first name?")
+                return 200, payload(
+                    "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
+                    "What's your first name?")
+            first_word = low_msg.split()[0] if low_msg.split() else ""
+            if first_word in RESERVED_NON_NAMES and not correction:
                 return 200, payload(
                     "Hi, I'm Annie Indigo, your STEEL WHEEL guide. "
                     "What's your first name?")
@@ -1003,13 +1073,21 @@ class AnnieService:
             # Deterministic: zero LLM spend, no greeting reset possible.
             reply = {"text": PATH_REPLIES[just_chose_path].format(
                 name=sess["name"]), "quick_replies": []}
-        elif low.strip(" .,!?") in ("stem", "language") and not sess.get("language"):
-            # Repeating the chosen path (Dec 20 transcript) restates
-            # the starter deterministically, never an LLM rename.
+        elif low.strip(" .,!?") in ("stem", "language"):
+            # Repeating the chosen path restates it deterministically.
+            # Language with a chosen language restates that starter,
+            # preserving name and language, never an LLM rename.
             repeat_path = "STEM" if low.strip(" .,!?") == "stem" else "Language"
             sess["path"] = repeat_path
-            reply = {"text": PATH_REPLIES[repeat_path].format(
-                name=sess["name"]), "quick_replies": []}
+            if repeat_path == "Language" and sess.get("language"):
+                lang_key = sess["language"].lower()
+                reply = {"text": LANGUAGE_STARTERS[lang_key].format(
+                    name=sess["name"]), "quick_replies": []}
+            else:
+                if repeat_path == "STEM":
+                    sess["language"] = None
+                reply = {"text": PATH_REPLIES[repeat_path].format(
+                    name=sess["name"]), "quick_replies": []}
         elif is_steel_wheel_question(message):
             reply = {"text": STEEL_WHEEL_ANSWER, "quick_replies": [],
                      "exact": True}
@@ -1023,9 +1101,10 @@ class AnnieService:
                      "quick_replies": []}
         elif any(k in low for k in ("price", "pricing", "cost", "how much")):
             reply = {"text": PRICING_ANSWER, "quick_replies": []}
-        elif (sess.get("path") == "Language" and not sess.get("language")
-              and any(lang in low for lang in LANGUAGE_STARTERS)):
-            lang = next(lang for lang in LANGUAGE_STARTERS if lang in low)
+        elif (sess.get("path") == "Language"
+              and low.strip(" .,!?") in LANGUAGE_STARTERS):
+            # A bare language name selects or switches language.
+            lang = low.strip(" .,!?")
             sess["language"] = "Mandarin" if lang == "chinese" else lang.title()
             sess["topic"] = f"{lang}_practice"
             reply = {"text": LANGUAGE_STARTERS[lang].format(
