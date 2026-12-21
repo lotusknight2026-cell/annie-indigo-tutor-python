@@ -65,7 +65,8 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          STEM_STEAM_ANSWER, STEEL_WHEEL_LINK_ANSWER,
                          ENGLISH_FALLBACK_ANSWER, is_stem_steam_question,
                          is_what_language_question, is_english_question,
-                         romanized_thanks_answer, is_music_request_text)
+                         romanized_thanks_answer, is_music_request_text,
+                         shuffle_reminder, is_door_yes, is_door_no)
 from counters import LANES, default_store, parse_access_codes
 import voice as voice_mod
 
@@ -590,6 +591,10 @@ window.annieSpeak=(t,k)=>speakAnnie(t,k);
         if (data.session_state) sessionState = data.session_state;
         closed = Boolean(data.closed) && !data.resume_available;
         if (data.text) addMessage(data.text, "annie");
+        if (data.open_door && window.annieRevealDoor)
+          window.annieRevealDoor(data.open_door);
+        else if (data.scroll_top)
+          window.scrollTo({top: 0, behavior: "smooth"});
         showButtons(data.buttons);
         updateStatus(data);
         input.placeholder = data.resume_available
@@ -1175,6 +1180,45 @@ if(doorsEl)renderDoors();
   mainEl.appendChild(footer);
  const marker=document.createElement('span');marker.dataset.version='annie-v103';marker.id='annie-polish';marker.hidden=true;document.body.appendChild(marker);
 })();
+
+/* Annie v1.0.4: yes opens the pending door at the top of the
+   page. Reveal Kira in that outfit, mark the door visited,
+   pulse Shuffle, and scroll to the top. The lesson text itself
+   already arrived in chat, so nothing is sent twice. */
+(function annieV104(){
+ const style=document.createElement('style');
+ style.textContent='@keyframes shufflePulse{0%,100%{box-shadow:0 0 0 0 #ffd95e00}50%{box-shadow:0 0 0 8px #ffd95eaa}}'+
+  '#music-shuffle.shuffle-pulse{animation:shufflePulse .85s ease-in-out 3;outline:3px solid #ffd95e}';
+ if(document.head)document.head.appendChild(style);
+ window.annieRevealDoor=function(key){
+  const doors=window.LOBBY_DOORS||[];
+  const d=doors.find(x=>x.language_key===key||
+   x.language_key===String(key||'').replace(/ /g,'-'));
+  if(!d)return;
+  window.__annieSelectedKey=d.language_key;
+  document.querySelectorAll('.door').forEach(el=>{
+   el.classList.toggle('opening',
+    (el.getAttribute('aria-label')||'').startsWith(d.language+' door'))});
+  if(window.annieRevealKira)window.annieRevealKira(d);
+  try{
+   if(typeof visited!=='undefined'&&!visited.includes(d.id)){
+    visited.push(d.id);
+    sessionStorage.setItem('annie-doors',JSON.stringify(visited))}
+   const kl=document.getElementById('kira-line');
+   if(kl)kl.textContent='Kira: STAMP TIME energy! '+d.language+
+    ' door, '+d.example_cities+'.';
+   if(typeof updateProgress==='function')updateProgress();
+   if(typeof renderDoorsKeep==='function')renderDoorsKeep();
+  }catch(e){}
+  const mb=document.getElementById('music-shuffle');
+  if(mb){mb.classList.add('shuffle-pulse');
+   setTimeout(()=>mb.classList.remove('shuffle-pulse'),2700)}
+  window.scrollTo({top:0,behavior:'smooth'});
+ };
+ const marker=document.createElement('span');
+ marker.dataset.version='annie-v104';marker.id='annie-v104';
+ marker.hidden=true;if(document.body&&document.body.appendChild)document.body.appendChild(marker);
+})();
 </script>
 </body>
 </html>
@@ -1210,7 +1254,8 @@ def encode_session_state(sess):
                        "culture_quirk_offer", "city_progress",
                        "city_badges", "city_pending", "city_last",
                        "kira_stamps", "kira_mission",
-                       "kira_mission_count")},
+                       "kira_mission_count",
+                       "pending_door_offer")},
                      separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
     sig = hmac.new(_state_secret().encode(), body.encode(),
@@ -1412,6 +1457,10 @@ def decode_session_state(token):
                 max(0, int(data.get("kira_mission_count")))
                 if isinstance(data.get("kira_mission_count"),
                               (int, float)) else 0),
+            "pending_door_offer": (
+                data.get("pending_door_offer")
+                if data.get("pending_door_offer")
+                in STEEL_LANGUAGES else None),
         }
     except Exception:
         return None
@@ -2393,8 +2442,9 @@ def with_language_return(sess, reply, target_language):
 
 def _language_starter(sess, lang):
     sess["culture_language"] = None if lang == "english" else lang
-    return LANGUAGE_STARTERS[lang] + kira_award_stamp(
+    return (LANGUAGE_STARTERS[lang] + kira_award_stamp(
         sess, "language", lang, language=lang)
+        + shuffle_reminder(lang))
 
 
 def _build_stamp(sess, project):
@@ -2612,7 +2662,7 @@ def generic_continuation(sess, message=""):
     if sess.get("path") == "Language" and sess.get("language"):
         starter = LANGUAGE_STARTERS.get(sess["language"].lower())
         if starter:
-            return starter
+            return starter + shuffle_reminder(sess["language"])
     if sess.get("path") == "STEM":
         english = ("Good building. What did you notice just now, "
                    "and what is one small change we can test next?")
@@ -2730,6 +2780,7 @@ class AnnieService:
                         "kira_stamps": restored.get("kira_stamps") or [],
                         "kira_mission": restored.get("kira_mission"),
                         "kira_mission_count": restored.get("kira_mission_count") or 0,
+                        "pending_door_offer": restored.get("pending_door_offer"),
                         "last": now}
             if (sess and now - sess.get("last", now) > IDLE_SECONDS
                     and not (sess.get("demo_mode") or sess.get("paused")
@@ -2762,13 +2813,19 @@ class AnnieService:
             self.sessions[session_id] = sess
 
         just_chose_path = None
+        # v1.0.4: pending door offer, answered by yes/no below.
+        # Any other reply clears it, so a stale yes never opens a
+        # door already moved past, and yes is never a random word.
+        pending_door = sess.get("pending_door_offer")
+        sess["pending_door_offer"] = None
 
-        def payload(text, buttons=None, remaining=None, closed=False):
+        def payload(text, buttons=None, remaining=None, closed=False,
+                    **extra):
             minutes_left = None
             if sess["started"] and not sess.get("demo_mode"):
                 minutes_left = max(
                     0, round((SESSION_SECONDS - (now - sess["started"])) / 60, 1))
-            return {"text": text, "buttons": buttons or [],
+            result = {"text": text, "buttons": buttons or [],
                     "lane": lane, "remaining": remaining,
                     "session_state": encode_session_state(sess),
                     "session_minutes_left": minutes_left, "closed": closed,
@@ -2776,7 +2833,34 @@ class AnnieService:
                     "wrap_pending": bool(sess.get("wrap_pending")),
                     "paused": bool(sess.get("paused")),
                     "resume_available": bool(sess.get("resume_available"))}
+            result.update(extra)
+            return result
 
+
+        if pending_door in LANGUAGE_STARTERS and is_door_yes(message):
+            if (sess.get("path") == "STEM"
+                    and sess.get("topic") != "stem_project_menu"):
+                preserve_stem_place(sess)
+            sess["stem_menu_options"] = []
+            sess["stem_language"] = None
+            sess["stage"] = "active"
+            sess["path"] = "Language"
+            sess["language"] = _language_label(pending_door)
+            sess["topic"] = f"{pending_door}_practice"
+            if not sess.get("started"):
+                sess["started"] = now
+            return 200, payload(
+                "Opening the " + _language_label(pending_door)
+                + " door at the top of the page!\n"
+                + _language_starter(sess, pending_door),
+                buttons=["\u266b Shuffle", "Language", "STEM"],
+                open_door=pending_door.replace(" ", "-"),
+                scroll_top=True)
+        if pending_door in LANGUAGE_STARTERS and is_door_no(message):
+            return 200, payload(
+                "No problem! Pick any door at the top of the page, "
+                "or tap Language or STEM.",
+                buttons=["Language", "STEM"], scroll_top=True)
 
         if is_greeting(message):
             # Hi/hello resets stale language practice and is never
@@ -2869,7 +2953,11 @@ class AnnieService:
         # Annie v1.0.3 deterministic knowledge, English first.
         _thanks103 = romanized_thanks_answer(message)
         if _thanks103:
-            return 200, payload(_thanks103, buttons=["Language", "STEM"])
+            sess["pending_door_offer"] = "japanese"
+            return 200, payload(
+                _thanks103,
+                buttons=["Yes, open the Japanese door",
+                         "Language", "STEM"])
         if is_music_request_text(message):
             return 200, payload(
                 "Tap \u266b Shuffle by Kira and I will play a short "
@@ -3031,7 +3119,9 @@ class AnnieService:
                 if not sess.get("started"):
                     sess["started"] = now
                 starter = LANGUAGE_STARTERS.get(language.lower(), "")
-                return 200, payload("Back to " + language + ":\n" + starter)
+                return 200, payload(
+                    "Back to " + language + ":\n" + starter
+                    + shuffle_reminder(language))
             saved_topic = top.get("topic") or sess.get("stem_topic")
             if not saved_topic and sess.get("topic") != "stem_project_menu":
                 saved_topic = sess.get("topic")

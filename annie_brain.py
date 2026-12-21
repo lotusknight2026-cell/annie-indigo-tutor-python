@@ -245,6 +245,48 @@ def romanized_thanks_answer(text):
                 "That is Japanese. Want to open the Japanese door?")
     return None
 
+
+# Annie v1.0.4: door offer yes/no plus Shuffle reminder.
+# Country labels match the page MUSIC map, so the reminder names
+# the country whose clip the Shuffle button actually plays.
+DOOR_MUSIC_COUNTRY = {
+    "english": "the USA", "spanish": "Mexico", "japanese": "Japan",
+    "hindi": "India", "french": "France", "mandarin": "China",
+    "arabic": "Egypt", "portuguese": "Brazil", "russian": "Russia",
+    "bahasa indonesia": "Indonesia", "vietnamese": "Vietnam",
+    "german": "Germany", "korean": "Korea", "italian": "Italy",
+    "tamil": "India", "thai": "Thailand", "gujarati": "India",
+    "polish": "Poland", "ukrainian": "Ukraine", "persian": "Iran",
+    "turkish": "Turkey", "telugu": "India", "marathi": "India",
+    "bengali": "Bangladesh", "urdu": "Pakistan", "somali": "Somalia",
+    "latin": "Italy",
+}
+
+def shuffle_reminder(lang):
+    """End of door lesson line pointing at the Shuffle button."""
+    key = (lang or "").lower().replace("-", " ")
+    country = DOOR_MUSIC_COUNTRY.get(key)
+    if not country:
+        return ""
+    return ("\n\nPress the \u266b Shuffle button at the top of "
+            f"the page to hear a music clip from {country}!")
+
+def is_door_yes(text):
+    """Yes to a pending door offer, never a random word."""
+    low = _v103_actual(text).strip(" .,!?")
+    if prediction_answer(text) == "yes":
+        return True
+    return bool(re.match(
+        r"(?:yes|yeah|yep|sure|ok|okay)(?:\s+please)?$"
+        r"|(?:yes[, ]+)?(?:please\s+)?open(?:\s+it|\s+the\s+"
+        r"[a-z ]+?\s+door|\s+the\s+door)?(?:\s+please)?$"
+        r"|let'?s\s+(?:go|explore|open\s+it)$", low))
+
+def is_door_no(text):
+    low = _v103_actual(text).strip(" .,!?")
+    return prediction_answer(text) == "no" or low in (
+        "not now", "no thanks", "no thank you", "later")
+
 def is_music_request_text(text):
     low = _v103_actual(text).strip(" .,!?")
     return bool(re.match(
@@ -7144,7 +7186,7 @@ def fallback_reply(user_text):
                 "Ahora di gracias.\nah-OH-rah dee GRAH-see-ahs.\nMeaning: Now say thank you.")
     for lang_key, starter in LANGUAGE_STARTERS.items():
         if f"chosen language is {lang_key}" in low:
-            return starter
+            return starter + shuffle_reminder(lang_key)
     if "language" in low and "chosen path is language" in low:
         return (f"Good practice. Say the greeting one more time, "
                 "slow and proud. Which word felt easiest to say?")
@@ -7174,11 +7216,13 @@ class AnnieBrain:
 
     def __init__(self, transport=None):
         self.sessions = {}
+        self.pending_door = {}
         self.transport = transport or _groq_transport
         self.calls = 0
 
     def clear(self, session_key):
         self.sessions.pop(session_key, None)
+        self.pending_door.pop(session_key, None)
 
     def translate_sentence(self, phrase, language):
         """Phrasebook first, then structured LLM, then fallback."""
@@ -7226,6 +7270,28 @@ class AnnieBrain:
         return FALLBACK_ANSWER
 
     def respond(self, session_key, user_text):
+        # v1.0.4: yes opens the pending door offer. Any other
+        # reply clears it, so yes is never a random word.
+        pending_door = self.pending_door.pop(session_key, None)
+        if pending_door in LANGUAGE_STARTERS and is_door_yes(
+                _actual_user_text(user_text)):
+            label = ("Bahasa Indonesia"
+                     if pending_door == "bahasa indonesia"
+                     else pending_door.title())
+            return {"text": ("Opening the " + label + " door at "
+                             "the top of the page!\n"
+                             + LANGUAGE_STARTERS[pending_door]
+                             + shuffle_reminder(pending_door)),
+                    "quick_replies": ["\u266b Shuffle", "Language",
+                                      "STEM"],
+                    "open_door": pending_door.replace(" ", "-"),
+                    "scroll_top": True}
+        if pending_door in LANGUAGE_STARTERS and is_door_no(
+                _actual_user_text(user_text)):
+            return {"text": ("No problem! Pick any door at the top "
+                             "of the page, or tap Language or STEM."),
+                    "quick_replies": ["Language", "STEM"],
+                    "scroll_top": True}
         heart = heart_answer(_actual_user_text(user_text))
         if heart:
             # Kindness first. The feeling is never stored in
@@ -7239,7 +7305,10 @@ class AnnieBrain:
         _actual103 = _actual_user_text(user_text)
         _thanks103 = romanized_thanks_answer(_actual103)
         if _thanks103:
-            return {"text": _thanks103, "quick_replies": ["Language", "STEM"]}
+            self.pending_door[session_key] = "japanese"
+            return {"text": _thanks103,
+                    "quick_replies": ["Yes, open the Japanese door",
+                                      "Language", "STEM"]}
         if is_stem_steam_question(user_text):
             return {"text": STEM_STEAM_ANSWER, "quick_replies": ["STEM", "Language"]}
         if is_what_language_question(user_text):
