@@ -34,7 +34,9 @@ import requests
 from flask import Flask, Response, abort, jsonify, request
 
 from annie_brain import (CALIFORNIA_GUARD_ANSWER, LANGUAGE_STARTERS,
-                         MANTRA, STEEL_LANGUAGES, STEEL_WHEEL_ANSWER,
+                         MANTRA, PURCHASE_ANSWER, STEEL_LANGUAGES,
+                         STEEL_WHEEL_ANSWER, is_purchase_intent,
+                         translation_answer,
                          AnnieBrain, is_california_guard_question,
                          is_steel_wheel_question)
 from counters import LANES, default_store, parse_access_codes
@@ -697,15 +699,10 @@ def _japanese_name_ack(name):
 
 
 def _russian_name_ack(name):
-    """Name correction in Russian, Cyrillic plus pronunciation."""
-    return (f"\u041f\u043e\u043d\u044f\u0442\u043d\u043e, {name}.\n"
-            f"Ponyatno, {name}.\nMeaning: Got it, {name}.\n"
-            "\u0421\u043f\u0430\u0441\u0438\u0431\u043e \u0437\u0430 "
-            "\u043f\u043e\u043f\u0440\u0430\u0432\u043a\u0443.\n"
-            "Spasibo za popravku.\nMeaning: Thank you for the correction.\n"
-            "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u043c.\n"
-            "Prodolzhim.\nMeaning: Let us continue.")
-
+    """Name correction: English | Cyrillic | Pronunciation."""
+    return (f"Got it, {name}. | \u041f\u043e\u043d\u044f\u0442\u043d\u043e, {name}. | pa-NYAT-na, {name}.\n"
+            "Thank you for the correction. | \u0421\u043f\u0430\u0441\u0438\u0431\u043e \u0437\u0430 \u043f\u043e\u043f\u0440\u0430\u0432\u043a\u0443. | spa-SEE-ba za pa-PRAHF-koo.\n"
+            "Let us continue. | \u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u043c. | pra-DOHL-zhim.")
 
 def deterministic_continuation(sess, message):
     """Known follow ups answered in code, zero LLM spend.
@@ -751,71 +748,36 @@ def deterministic_continuation(sess, message):
     if sess.get("path") == "Language":
         language = (sess.get("language") or "").lower()
         if language == "russian":
-            # Every Russian phrase below is Cyrillic first, with its
-            # Latin transliteration pronunciation directly underneath.
-            if any(k in low for k in ("privet",
-                                      "\u043f\u0440\u0438\u0432\u0435\u0442")):
-                return (f"\u041f\u0440\u0438\u0432\u0435\u0442, {name}!\n"
-                        f"Privet, {name}!\nMeaning: Hello, {name}!\n"
-                        "\u041a\u0430\u043a \u0442\u044b \u0441\u0435\u0433\u043e\u0434\u043d\u044f "
-                        "\u0441\u0435\u0431\u044f "
-                        "\u0447\u0443\u0432\u0441\u0442\u0432\u0443\u0435\u0448\u044c?\n"
-                        "Kak ty segodnya sebya chuvstvuyesh?\nMeaning: How do you feel today?",
+            # Every Russian line: English | Cyrillic | Pronunciation.
+            if any(k in low for k in ("privet", "\u043f\u0440\u0438\u0432\u0435\u0442")):
+                return (f"Hello, {name}! | \u041f\u0440\u0438\u0432\u0435\u0442, {name}! | pree-VYET, {name}!\n"
+                        "How do you feel today? | \u041a\u0430\u043a \u0442\u044b \u0441\u0435\u0433\u043e\u0434\u043d\u044f \u0441\u0435\u0431\u044f \u0447\u0443\u0432\u0441\u0442\u0432\u0443\u0435\u0448\u044c? | kahk tih see-VOHD-nya see-BYA CHOOST-voo-yesh?",
                         "russian_feelings")
-            if topic == "russian_feelings" and any(
-                    k in low for k in (
-                        "khorosho", "normalno", "plokho", "good", "okay",
-                        "ok", "bad", "fine", "great",
-                        "\u0445\u043e\u0440\u043e\u0448\u043e",
-                        "\u043d\u043e\u0440\u043c\u0430\u043b\u044c\u043d\u043e",
-                        "\u043f\u043b\u043e\u0445\u043e")):
-                return (f"\u0425\u043e\u0440\u043e\u0448\u043e "
-                        f"\u0441\u043b\u044b\u0448\u0430\u0442\u044c, {name}!\n"
-                        f"Khorosho slyshat, {name}!\nMeaning: Good to hear, {name}!\n"
-                        "\u0422\u0435\u043f\u0435\u0440\u044c \u0441\u043a\u0430\u0436\u0438: "
-                        "\u0441\u043f\u0430\u0441\u0438\u0431\u043e.\n"
-                        "Teper skazhi: spasibo.\nMeaning: Now say thank you.",
+            if topic == "russian_feelings" and any(k in low for k in (
+                    "khorosho", "normalno", "plokho", "good", "okay", "ok",
+                    "bad", "fine", "great", "\u0445\u043e\u0440\u043e\u0448\u043e",
+                    "\u043d\u043e\u0440\u043c\u0430\u043b\u044c\u043d\u043e", "\u043f\u043b\u043e\u0445\u043e")):
+                return (f"Good to hear, {name}! | \u0425\u043e\u0440\u043e\u0448\u043e \u0441\u043b\u044b\u0448\u0430\u0442\u044c, {name}! | ha-ra-SHOH SLIH-shat, {name}!\n"
+                        "Now say thank you. | \u0422\u0435\u043f\u0435\u0440\u044c \u0441\u043a\u0430\u0436\u0438: \u0441\u043f\u0430\u0441\u0438\u0431\u043e. | tee-PYEHR ska-ZHEE: spa-SEE-ba.",
                         "russian_thanks")
-            if any(k in low for k in ("spasibo",
-                                      "\u0441\u043f\u0430\u0441\u0438\u0431\u043e")):
-                return (f"\u041f\u043e\u0436\u0430\u043b\u0443\u0439\u0441\u0442\u0430, {name}!\n"
-                        f"Pozhaluysta, {name}!\nMeaning: You are welcome, {name}!\n"
-                        "\u0422\u0435\u043f\u0435\u0440\u044c \u0441\u0447\u0438\u0442\u0430\u0435\u043c: "
-                        "\u043e\u0434\u0438\u043d, \u0434\u0432\u0430, "
-                        "\u0442\u0440\u0438.\n"
-                        "Teper schitayem: odin, dva, tri.\nMeaning: Now we count: one, two, three.\n"
-                        "\u041c\u043e\u0436\u0435\u0448\u044c "
-                        "\u043f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c?\n"
-                        "Mozhesh povtorit?\nMeaning: Can you repeat it?",
+            if any(k in low for k in ("spasibo", "\u0441\u043f\u0430\u0441\u0438\u0431\u043e")):
+                return (f"You are welcome, {name}! | \u041f\u043e\u0436\u0430\u043b\u0443\u0439\u0441\u0442\u0430, {name}! | pa-ZHAH-loo-sta, {name}!\n"
+                        "Now we count: one, two, three. | \u0422\u0435\u043f\u0435\u0440\u044c \u0441\u0447\u0438\u0442\u0430\u0435\u043c: \u043e\u0434\u0438\u043d, \u0434\u0432\u0430, \u0442\u0440\u0438. | tee-PYEHR shee-TAH-yem: ah-DEEN, dvah, tree.\n"
+                        "Can you repeat it? | \u041c\u043e\u0436\u0435\u0448\u044c \u043f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c? | MOH-zhesh pa-vta-REECH?",
                         "russian_counting")
-            if topic == "russian_counting" and any(
-                    k in low for k in ("odin", "dva", "tri",
-                                       "\u043e\u0434\u0438\u043d",
-                                       "\u0434\u0432\u0430",
-                                       "\u0442\u0440\u0438")):
-                return (f"\u041c\u043e\u043b\u043e\u0434\u0435\u0446, {name}!\n"
-                        f"Molodets, {name}!\nMeaning: Well done, {name}!\n"
-                        "\u0427\u0442\u043e \u0442\u044b \u043b\u044e\u0431\u0438\u0448\u044c "
-                        "\u0441\u0442\u0440\u043e\u0438\u0442\u044c?\n"
-                        "Chto ty lyubish stroit?\nMeaning: What do you like to build?",
+            if topic == "russian_counting" and any(k in low for k in (
+                    "odin", "dva", "tri", "\u043e\u0434\u0438\u043d",
+                    "\u0434\u0432\u0430", "\u0442\u0440\u0438")):
+                return (f"Well done, {name}! | \u041c\u043e\u043b\u043e\u0434\u0435\u0446, {name}! | ma-la-DYETS, {name}!\n"
+                        "What do you like to build? | \u0427\u0442\u043e \u0442\u044b \u043b\u044e\u0431\u0438\u0448\u044c \u0441\u0442\u0440\u043e\u0438\u0442\u044c? | shtoh tih LYOO-beesh STROH-eet?",
                         "russian_building")
             if topic == "russian_building":
-                return ("\u041e\u0442\u043b\u0438\u0447\u043d\u0430\u044f "
-                        "\u0438\u0434\u0435\u044f!\n"
-                        "Otlichnaya ideya!\nMeaning: Great idea!\n"
-                        "\u041a\u0430\u043a\u043e\u0433\u043e \u0446\u0432\u0435\u0442\u0430 "
-                        "\u0431\u0443\u0434\u0435\u0442 \u0442\u0432\u043e\u044f "
-                        "\u043f\u043e\u0441\u0442\u0440\u043e\u0439\u043a\u0430?\n"
-                        "Kakogo tsveta budet tvoya postroyka?\nMeaning: What color will your build be?",
+                return ("Great idea! | \u041e\u0442\u043b\u0438\u0447\u043d\u0430\u044f \u0438\u0434\u0435\u044f! | at-LEECH-na-ya ee-DYEH-ya!\n"
+                        "What color will your build be? | \u041a\u0430\u043a\u043e\u0433\u043e \u0446\u0432\u0435\u0442\u0430 \u0431\u0443\u0434\u0435\u0442 \u0442\u0432\u043e\u044f \u043f\u043e\u0441\u0442\u0440\u043e\u0439\u043a\u0430? | ka-KOH-va TSVYEH-ta BOO-deet tva-YA pa-STROY-ka?",
                         "russian_color")
             if topic == "russian_color":
-                return (f"\u041a\u0440\u0430\u0441\u0438\u0432\u044b\u0439 "
-                        f"\u0432\u044b\u0431\u043e\u0440, {name}!\n"
-                        f"Krasivyy vybor, {name}!\nMeaning: Beautiful choice, {name}!\n"
-                        "\u0427\u0442\u043e \u043c\u044b \u043f\u043e\u0441\u0442\u0440\u043e\u0438\u043c "
-                        "\u0438\u0437 \u044d\u0442\u043e\u0433\u043e "
-                        "\u0446\u0432\u0435\u0442\u0430?\n"
-                        "Chto my postroim iz etogo tsveta?\nMeaning: What shall we build from this color?",
+                return (f"Beautiful choice, {name}! | \u041a\u0440\u0430\u0441\u0438\u0432\u044b\u0439 \u0432\u044b\u0431\u043e\u0440, {name}! | kra-SEE-vih VHIH-bar, {name}!\n"
+                        "What shall we build from this color? | \u0427\u0442\u043e \u043c\u044b \u043f\u043e\u0441\u0442\u0440\u043e\u0438\u043c \u0438\u0437 \u044d\u0442\u043e\u0433\u043e \u0446\u0432\u0435\u0442\u0430? | shtoh mih pa-STROH-eem eez EH-ta-va TSVYEH-ta?",
                         "russian_building_idea")
         if language == "spanish" or "spanish" in low:
             if "gracias" in low:
@@ -836,17 +798,9 @@ def generic_continuation(sess):
     name = sess.get("name") or "friend"
     if (sess.get("path") == "Language"
             and (sess.get("language") or "").lower() == "russian"):
-        return (f"\u0425\u043e\u0440\u043e\u0448\u0430\u044f "
-                f"\u043f\u0440\u0430\u043a\u0442\u0438\u043a\u0430, {name}!\n"
-                f"Khoroshaya praktika, {name}!\nMeaning: Good practice, {name}!\n"
-                "\u0421\u043a\u0430\u0436\u0438 \u043f\u0440\u0438\u0432\u0435\u0442 "
-                "\u0435\u0449\u0451 \u0440\u0430\u0437, \u043c\u0435\u0434\u043b\u0435\u043d\u043d\u043e "
-                "\u0438 \u0433\u043e\u0440\u0434\u043e.\n"
-                "Skazhi privet eshchyo raz, medlenno i gordo.\nMeaning: Say hello one more time, slow and proud.\n"
-                "\u041a\u0430\u043a\u043e\u0435 \u0441\u043b\u043e\u0432\u043e "
-                "\u0431\u044b\u043b\u043e \u0441\u0430\u043c\u044b\u043c "
-                "\u043b\u0451\u0433\u043a\u0438\u043c?\n"
-                "Kakoye slovo bylo samym lyogkim?\nMeaning: Which word was easiest?")
+        return (f"Good practice, {name}! | \u0425\u043e\u0440\u043e\u0448\u0430\u044f \u043f\u0440\u0430\u043a\u0442\u0438\u043a\u0430, {name}! | ha-ROH-sha-ya PRAHK-tee-ka, {name}!\n"
+                "Say hello one more time, slow and proud. | \u0421\u043a\u0430\u0436\u0438 \u043f\u0440\u0438\u0432\u0435\u0442 \u0435\u0449\u0451 \u0440\u0430\u0437, \u043c\u0435\u0434\u043b\u0435\u043d\u043d\u043e \u0438 \u0433\u043e\u0440\u0434\u043e. | ska-ZHEE pree-VYET yesh-CHOH rahs, MYED-leen-na ee GOR-da.\n"
+                "Which word was easiest? | \u041a\u0430\u043a\u043e\u0435 \u0441\u043b\u043e\u0432\u043e \u0431\u044b\u043b\u043e \u0441\u0430\u043c\u044b\u043c \u043b\u0451\u0433\u043a\u0438\u043c? | ka-KOH-yeh SLOH-va BIH-la SAH-mihm LYOHK-keem?")
     if sess.get("path") == "Language" and sess.get("language"):
         starter = LANGUAGE_STARTERS.get(sess["language"].lower())
         if starter:
@@ -955,6 +909,26 @@ class AnnieService:
                     "session_state": "" if closed else encode_session_state(sess),
                     "session_minutes_left": minutes_left, "closed": closed}
 
+
+        translated = translation_answer(message)
+        if translated:
+            # English framing only, regardless of session language.
+            if sess["stage"] == "awaiting_name":
+                return 200, payload(translated + "\nWhat's your first name?")
+            if sess["stage"] == "awaiting_path":
+                return 200, payload(translated, buttons=["STEM", "Language"])
+            return 200, payload(translated)
+
+        if is_purchase_intent(message):
+            # Purchase intent wins before language, switch, name, and
+            # path handling. Always English links, never translation.
+            if sess["stage"] == "awaiting_name":
+                return 200, payload(
+                    PURCHASE_ANSWER + " What's your first name?")
+            if sess["stage"] == "awaiting_path":
+                return 200, payload(PURCHASE_ANSWER,
+                                    buttons=["STEM", "Language"])
+            return 200, payload(PURCHASE_ANSWER)
 
         switch_lang = parse_language_switch(message)
         if switch_lang:
@@ -1111,13 +1085,8 @@ class AnnieService:
             log.info("chat session_close lane=%s count=1", lane)
             if (sess.get("language") or "").lower() == "russian":
                 return 200, payload(
-                    "\u041d\u0430\u0448\u0438 \u0434\u0435\u0441\u044f\u0442\u044c "
-                    "\u043c\u0438\u043d\u0443\u0442 "
-                    "\u043f\u0440\u043e\u043b\u0435\u0442\u0435\u043b\u0438!\n"
-                    "Nashi desyat minut proleteli!\n"
-                    "\u041f\u043e\u043a\u0430\u0436\u0438 \u0432\u0437\u0440\u043e\u0441\u043b\u043e\u043c\u0443 "
-                    "\u0441\u0432\u043e\u044e \u0440\u0430\u0431\u043e\u0442\u0443.\n"
-                    "Pokazhi vzroslomu svoyu rabotu.\n" + MANTRA,
+                    "Our ten minutes flew by! | \u041d\u0430\u0448\u0438 \u0434\u0435\u0441\u044f\u0442\u044c \u043c\u0438\u043d\u0443\u0442 \u043f\u0440\u043e\u043b\u0435\u0442\u0435\u043b\u0438! | NAH-shee DYEH-syat mee-NOOT pra-lee-TYEH-lee!\n"
+                    "Show a grown up your work. | \u041f\u043e\u043a\u0430\u0436\u0438 \u0432\u0437\u0440\u043e\u0441\u043b\u043e\u043c\u0443 \u0441\u0432\u043e\u044e \u0440\u0430\u0431\u043e\u0442\u0443. | pa-ka-ZHEE VZROHS-la-moo sva-YOO ra-BOH-too.\n" + MANTRA,
                     closed=True)
             return 200, payload(
                 "Our 10 minutes flew by. Show a grown up what you made. "
@@ -1205,8 +1174,8 @@ class AnnieService:
                               "target-language phrase first in native "
                               "script, then Line 2 pronunciation in English letters, then Line 3 English meaning.  Japanese hiragana "
                               "plus romaji, Mandarin simplified plus "
-                              "pinyin, Russian Cyrillic plus "
-                              "transliteration, and the same native plus "
+                              "pinyin, Russian English | Cyrillic | "
+                              "Pronunciation on every line, and the same native plus "
                               "pronunciation pairing for every other "
                               "language.")
             context = (f"[Session context: first name is {sess.get('name')}, "
@@ -1227,11 +1196,9 @@ class AnnieService:
                 and now - sess["started"] >= WARN_SECONDS):
             sess["warned"] = True
             if (sess.get("language") or "").lower() == "russian":
-                text += ("\n\u041e\u0441\u0442\u0430\u043b\u043e\u0441\u044c "
-                         "\u0434\u0432\u0435 \u043c\u0438\u043d\u0443\u0442\u044b, "
-                         "\u0437\u0430\u043a\u043e\u043d\u0447\u0438\u043c "
-                         "\u0441\u0438\u043b\u044c\u043d\u043e.\n"
-                         "Ostalos dve minuty, zakonchim silno.\nMeaning: Two minutes left, let us finish strong.")
+                text += ("\nTwo minutes left, let us finish strong. | "
+                         "\u041e\u0441\u0442\u0430\u043b\u043e\u0441\u044c \u0434\u0432\u0435 \u043c\u0438\u043d\u0443\u0442\u044b, \u0437\u0430\u043a\u043e\u043d\u0447\u0438\u043c \u0441\u0438\u043b\u044c\u043d\u043e. | "
+                         "as-TAH-las dvyeh mee-NOO-tih, za-KOHN-cheem SEEL-na.")
             else:
                 text += " Two minutes left, let us finish strong."
         remaining = None

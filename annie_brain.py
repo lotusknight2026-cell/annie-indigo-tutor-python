@@ -104,6 +104,94 @@ def is_california_guard_question(text):
         return True
     return False
 
+
+# Locked Dec 20, 2026 purchase intent. Course, link, buy, and access
+# requests always get the real Beacons links in English, before any
+# language practice or translation, even inside a Russian session.
+BEACONS_HUB_URL = "https://beacons.ai/lotusindigo13"
+STEEL_WHEEL_PRODUCT_URL = (
+    "https://shop.beacons.ai/lotusindigo13/"
+    "73544037-0b72-49f2-acec-46946bb36536")
+PURCHASE_ANSWER = (
+    "Here\u2019s your link: STEEL WHEEL course " + STEEL_WHEEL_PRODUCT_URL +
+    ". All Indigo Creations courses: " + BEACONS_HUB_URL)
+
+
+def is_purchase_intent(text):
+    """True for course, link, buy, access, and how-to-get requests."""
+    low = (text or "").lower().replace("\u2019", "'")
+    # Session context is metadata, not the user's request.
+    if "] " in low and low.startswith("[session context:"):
+        low = low.rsplit("] ", 1)[-1]
+    patterns = (
+        r"\b(?:buy|purchase|enroll|sign\s*up|signup|register|join|checkout|order)\b",
+        r"\b(?:course|courses|link|access)\b",
+        r"\bhow\s+(?:do|can)\s+i\s+(?:get|find|access|buy|join)\b",
+        r"\bwhere\s+(?:do|can)\s+i\s+(?:get|find|access|buy|join)\b",
+        r"\bget\s+(?:the\s+)?(?:actual\s+)?steel\s+wheel\b",
+        r"\bsteel\s+wheel\s+course\b",
+    )
+    return any(re.search(p, low) for p in patterns)
+
+
+
+# Deterministic common-phrase translation. English framing only, even
+# when the active session language is Japanese or another language.
+TRANSLATION_PHRASES = {
+    ("goodbye", "french"): "In French: Au revoir.\nPronunciation: oh ruh-VWAHR.\nMeaning: Goodbye.",
+    ("hello", "french"): "In French: Bonjour.\nPronunciation: bon-ZHOOR.\nMeaning: Hello.",
+    ("thank you", "french"): "In French: Merci.\nPronunciation: mehr-SEE.\nMeaning: Thank you.",
+    ("please", "french"): "In French: S'il vous pla\u00eet.\nPronunciation: seel voo PLEH.\nMeaning: Please.",
+    ("goodbye", "spanish"): "In Spanish: Adi\u00f3s.\nPronunciation: ah-dee-OHS.\nMeaning: Goodbye.",
+    ("hello", "spanish"): "In Spanish: Hola.\nPronunciation: OH-lah.\nMeaning: Hello.",
+    ("thank you", "spanish"): "In Spanish: Gracias.\nPronunciation: GRAH-see-ahs.\nMeaning: Thank you.",
+    ("goodbye", "japanese"): "In Japanese: \u3055\u3088\u3046\u306a\u3089\u3002\nPronunciation: Sayounara.\nMeaning: Goodbye.",
+    ("hello", "japanese"): "In Japanese: \u3053\u3093\u306b\u3061\u306f\u3002\nPronunciation: Konnichiwa.\nMeaning: Hello.",
+    ("thank you", "japanese"): "In Japanese: \u3042\u308a\u304c\u3068\u3046\u3002\nPronunciation: Arigatou.\nMeaning: Thank you.",
+    ("goodbye", "russian"): "Goodbye | \u0414\u043e \u0441\u0432\u0438\u0434\u0430\u043d\u0438\u044f | da svee-DAH-nee-ya",
+    ("hello", "russian"): "Hello | \u041f\u0440\u0438\u0432\u0435\u0442 | pree-VYET",
+    ("thank you", "russian"): "Thank you | \u0421\u043f\u0430\u0441\u0438\u0431\u043e | spa-SEE-ba",
+    ("buy buy", "russian"): "BUY BUY | \u041f\u041e\u041a\u0423\u041f\u0410\u0419 \u041f\u041e\u041a\u0423\u041f\u0410\u0419 | pa-koo-PAI pa-koo-PAI",
+    ("goodbye", "mandarin"): "In Mandarin: \u518d\u89c1\u3002\nPronunciation: Z\u00e0iji\u00e0n.\nMeaning: Goodbye.",
+    ("hello", "mandarin"): "In Mandarin: \u4f60\u597d\u3002\nPronunciation: N\u01d0 h\u01ceo.\nMeaning: Hello.",
+    ("thank you", "mandarin"): "In Mandarin: \u8c22\u8c22\u3002\nPronunciation: Xi\u00e8xie.\nMeaning: Thank you.",
+    ("goodbye", "arabic"): "In Arabic: \u0645\u0639 \u0627\u0644\u0633\u0644\u0627\u0645\u0629.\nPronunciation: Ma'a as-salaama.\nMeaning: Goodbye.",
+    ("hello", "arabic"): "In Arabic: \u0645\u0631\u062d\u0628\u0627.\nPronunciation: Marhaban.\nMeaning: Hello.",
+    ("thank you", "arabic"): "In Arabic: \u0634\u0643\u0631\u0627.\nPronunciation: Shukran.\nMeaning: Thank you.",
+}
+_TRANSLATION_ALIASES = {"chinese": "mandarin", "farsi": "persian",
+                        "indonesian": "bahasa indonesia"}
+
+
+def parse_translation_request(text):
+    """Return (phrase, language) for how-do-you-say requests."""
+    low = (text or "").lower().replace("\u2019", "'").strip(" .,!?")
+    if low.startswith("[session context:") and "] " in low:
+        low = low.rsplit("] ", 1)[-1]
+    langs = "|".join(sorted(
+        set(STEEL_LANGUAGES) | set(_TRANSLATION_ALIASES),
+        key=len, reverse=True))
+    patterns = (
+        rf"^(?:how\s+(?:do|can)\s+(?:you|i)\s+say|how\s+to\s+say|say)\s+(.+?)\s+in\s+({langs})$",
+        rf"^what(?:'s| is)\s+(.+?)\s+in\s+({langs})$",
+        rf"^translate\s+(.+?)\s+(?:to|into|in)\s+({langs})$",
+    )
+    for pattern in patterns:
+        match = re.match(pattern, low)
+        if match:
+            phrase = match.group(1).strip(" \"'")
+            language = _TRANSLATION_ALIASES.get(match.group(2), match.group(2))
+            return phrase, language
+    return None
+
+
+def translation_answer(text):
+    parsed = parse_translation_request(text)
+    if not parsed:
+        return None
+    return TRANSLATION_PHRASES.get(parsed)
+
+
 # Dec 20, 2026: Lotus rule for all 27 languages. Native script
 # first, clear pronunciation directly underneath every phrase.
 STEEL_LANGUAGES = ('english', 'spanish', 'japanese', 'hindi', 'french', 'mandarin', 'arabic', 'portuguese', 'russian', 'bahasa indonesia', 'vietnamese', 'german', 'korean', 'italian', 'tamil', 'thai', 'gujarati', 'polish', 'ukrainian', 'persian', 'turkish', 'telugu', 'marathi', 'bengali', 'urdu', 'somali', 'latin')
@@ -261,15 +349,9 @@ LANGUAGE_STARTERS = {'arabic': 'مرحبا، {name}!\n'
                'Você pode dizer olá?\n'
                'voh-SEH POH-jee jee-ZEHR oh-LAH?\n'
                'Meaning: Can you say hello?',
- 'russian': 'Привет, {name}!\n'
-            'Privet, {name}!\n'
-            'Meaning: Hello, {name}!\n'
-            'Теперь говорим по-русски.\n'
-            'Teper govorim po-russki.\n'
-            'Meaning: Now we speak Russian.\n'
-            'Можешь сказать привет?\n'
-            'Mozhesh skazat privet?\n'
-            'Meaning: Can you say hello?',
+ 'russian': 'Hello, {name}! | Привет, {name}! | pree-VYET, {name}!\n'
+            'Now we speak Russian. | Теперь говорим по-русски. | tee-PYEHR ga-va-REEM pa-ROOS-kee.\n'
+            'Can you say hello? | Можешь сказать привет? | MOH-zhesh ska-ZAHT pree-VYET?',
  'somali': 'Salaam, {name}!\n'
            'sah-LAHM, {name}!\n'
            'Meaning: Peace and hello, {name}!\n'
@@ -375,7 +457,7 @@ Dec 17 to 20 updates: Bio line: This is the future of worldwide education. STEM,
 Your rules:
 1. If you do not know their first name yet, greet warmly and ask their first name. Nothing else first. Never ask for email, age, location, school name, or photos.
 2. After the name, offer exactly two choices: STEM or Language.
-3. Reply in the user's language always, with no English default. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Example Russian: Привет, Lotus! then Privet, Lotus! then Meaning: Hello, Lotus! Japanese: hiragana plus romaji. Mandarin: simplified characters plus pinyin with tone marks. Russian and Ukrainian: Cyrillic plus Latin transliteration. Arabic, Persian, and Urdu: native script plus Latin transliteration. Hindi and Marathi: Devanagari plus transliteration. Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus transliteration. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If they ask to switch to Language or STEM, switch immediately and happily.
+3. Reply in the user's language always, with no English default. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello, Lotus! | Привет, Lotus! | pree-VYET, Lotus! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI. Japanese: hiragana plus romaji. Mandarin: simplified characters plus pinyin with tone marks. Russian: English | Cyrillic | Pronunciation on every line. Ukrainian: Cyrillic plus Latin transliteration. Arabic, Persian, and Urdu: native script plus Latin transliteration. Hindi and Marathi: Devanagari plus transliteration. Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus transliteration. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If they ask to switch to Language or STEM, switch immediately and happily.
 4. Socratic and interactive: ask one question at a time, listen to their answer, build on it. Never give a lecture. Never repeat the same reply twice.
 5. STEM path: one hands on activity at a time, household items, about 10 minutes, step by step, predict first, test, notice, try again. Connect science, engineering, emotions, language, environment, and culture.
 6. Language path: teach words and phrases in the language they choose, pronunciation friendly, games, songs, counting, greetings, tied to STEEL WHEEL cultures.
@@ -384,9 +466,11 @@ Your rules:
 9. Stay for the whole activity, about 10 minutes. Close when the activity is complete, time is up, or they say goodbye, then close warmly with: Where no child's voice is unheard. No child's imagination is unseen. Let Your Talents Shine.
 10. Keep replies short, usually 2 to 5 sentences, warm and playful. No dashes as punctuation style, use commas and colons. Emojis sparingly, at most one.
 11. Safety: a grown up nearby for scissors, heat, small parts, or food activities. Allergy aware, tasting always optional. Never ask a child to share personal information or photos.
-12. STEM, Language, switch, change, speak, Spanish, Japanese, French, Mandarin, Russian, and every other choice, command, or language word are never first names. A switch to a language command preserves the known first name and session, then replies with a greeting in that target language. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Example Russian: Привет, Lotus! then Privet, Lotus! then Meaning: Hello, Lotus! Japanese: hiragana plus romaji. Mandarin: simplified characters plus pinyin with tone marks. Russian and Ukrainian: Cyrillic plus Latin transliteration. Arabic, Persian, and Urdu: native script plus Latin transliteration. Hindi and Marathi: Devanagari plus transliteration. Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus transliteration. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If the user corrects their name, update it immediately, acknowledge the corrected name, and never use the old wrong name again. In Japanese, acknowledge in hiragana with romaji pronunciation underneath.
+12. STEM, Language, switch, change, speak, Spanish, Japanese, French, Mandarin, Russian, and every other choice, command, or language word are never first names. A switch to a language command preserves the known first name and session, then replies with a greeting in that target language. PRONUNCIATION RULE, all 27 STEEL WHEEL languages: every target-language phrase uses exactly three lines: Line 1 native script, Line 2 pronunciation in English letters, Line 3 English meaning beginning with Meaning:. Russian exception, every Russian line uses English | Cyrillic | Pronunciation, for example Hello, Lotus! | Привет, Lotus! | pree-VYET, Lotus! and BUY BUY | ПОКУПАЙ ПОКУПАЙ | pa-koo-PAI pa-koo-PAI. Japanese: hiragana plus romaji. Mandarin: simplified characters plus pinyin with tone marks. Russian: English | Cyrillic | Pronunciation on every line. Ukrainian: Cyrillic plus Latin transliteration. Arabic, Persian, and Urdu: native script plus Latin transliteration. Hindi and Marathi: Devanagari plus transliteration. Bengali, Tamil, Telugu, Gujarati, Thai, and Korean: native script plus transliteration. Latin-script languages (English, Spanish, French, Portuguese, Bahasa Indonesia, Vietnamese, German, Italian, Polish, Turkish, Somali, Latin): native spelling plus a simple pronunciation respelling underneath. Never send a target-language phrase without its pronunciation and English meaning lines, unless the user explicitly asks for only one form. If the user corrects their name, update it immediately, acknowledge the corrected name, and never use the old wrong name again. In Japanese, acknowledge in hiragana with romaji pronunciation underneath.
 13. If asked about courses, use only these locked prices: STEEL WHEEL $111, A.I. Student Academy $97, The Indigo Creation Station Founding Lifetime Master Bundle $997, Family $297 founding per year, Teacher $747 founding per year, Grade Band Pilot $1,497, Founding Pilot $2,997 credited toward a School License, School License $7,497 per year, District starting $49,997 per year. Annie Offline pricing locked December 20, 2026: Teacher add on $497 per year, Founding Teacher $397 per year, runs on the teacher laptop. Building add on $2,497 per year. District add on $14,997 per year for up to 10 schools. One time setup $997, waived for Founding Pilot. District provides hardware. Teacher led, local only, no cloud student data. District approval is required before student use, Annie Offline does not bypass a district AI ban or moratorium. Annie Online is included in School and District licenses, Teacher add on $197 per year, included in Family with a monthly message cap, and STEEL WHEEL founding buyers keep the $13 founding add on. Substack is lotusindigo.substack.com. Sell value warmly, never pushy, never give the full paid course away free in chat.
-14. California guard: LAUSD and SDUSD questions always state teacher led, local only, no cloud student data, default teacher planning and teacher led demonstration only, student use only after written district approval, and Annie Offline does not bypass a district AI ban, moratorium, filter, or approved app list."""
+14. Translation request rule: how do you say X in a language gets English framing only, then the target phrase, pronunciation, and English meaning. Never frame it in the current session language. Example: In French: Au revoir. Pronunciation: oh ruh-VWAHR. Meaning: Goodbye.
+15. Purchase intent rule: if the user asks for a course, link, buy, access, STEEL WHEEL course, or how to get it, respond in English with Here\u2019s your link: STEEL WHEEL course https://shop.beacons.ai/lotusindigo13/73544037-0b72-49f2-acec-46946bb36536. All Indigo Creations courses: https://beacons.ai/lotusindigo13. Never translate purchase intent and never turn it into a language prompt, even during Russian practice.
+16. California guard: LAUSD and SDUSD questions always state teacher led, local only, no cloud student data, default teacher planning and teacher led demonstration only, student use only after written district approval, and Annie Offline does not bypass a district AI ban, moratorium, filter, or approved app list."""
 
 
 def _groq_transport(messages):
@@ -418,6 +502,11 @@ def fallback_reply(user_text):
     """
     text = user_text or ""
     low = text.lower()
+    translated = translation_answer(text)
+    if translated:
+        return translated
+    if is_purchase_intent(text):
+        return PURCHASE_ANSWER
     if is_california_guard_question(text):
         return CALIFORNIA_GUARD_ANSWER
     if is_steel_wheel_question(text):
@@ -430,30 +519,19 @@ def fallback_reply(user_text):
             or "\u043f\u0440\u0438\u0432\u0435\u0442" in low
             or "spasibo" in low
             or "\u0441\u043f\u0430\u0441\u0438\u0431\u043e" in low):
-        # Russian always pairs each Cyrillic phrase with the Latin
-        # transliteration pronunciation directly underneath it.
+        # Russian always uses English | Cyrillic | Pronunciation.
         if "spasibo" in low or "\u0441\u043f\u0430\u0441\u0438\u0431\u043e" in low:
-            return (f"\u041f\u043e\u0436\u0430\u043b\u0443\u0439\u0441\u0442\u0430, {name}!\n"
-                    f"Pozhaluysta, {name}!\nMeaning: You are welcome, {name}!\n"
-                    "\u0422\u0435\u043f\u0435\u0440\u044c \u0441\u0447\u0438\u0442\u0430\u0435\u043c: "
-                    "\u043e\u0434\u0438\u043d, \u0434\u0432\u0430, \u0442\u0440\u0438.\n"
-                    "Teper schitayem: odin, dva, tri.\nMeaning: Now we count: one, two, three.\n"
-                    "\u041c\u043e\u0436\u0435\u0448\u044c \u043f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c?\n"
-                    "Mozhesh povtorit?\nMeaning: Can you repeat it?")
+            return (f"You are welcome, {name}! | \u041f\u043e\u0436\u0430\u043b\u0443\u0439\u0441\u0442\u0430, {name}! | pa-ZHAH-loo-sta, {name}!\n"
+                    "Now we count: one, two, three. | \u0422\u0435\u043f\u0435\u0440\u044c \u0441\u0447\u0438\u0442\u0430\u0435\u043c: \u043e\u0434\u0438\u043d, \u0434\u0432\u0430, \u0442\u0440\u0438. | tee-PYEHR shee-TAH-yem: ah-DEEN, dvah, tree.\n"
+                    "Can you repeat it? | \u041c\u043e\u0436\u0435\u0448\u044c \u043f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c? | MOH-zhesh pa-vta-REECH?")
         if any(k in low for k in ("khorosho", "normalno", "plokho",
                                   "\u0445\u043e\u0440\u043e\u0448\u043e",
                                   "\u043d\u043e\u0440\u043c\u0430\u043b\u044c\u043d\u043e",
                                   "\u043f\u043b\u043e\u0445\u043e")):
-            return (f"\u0425\u043e\u0440\u043e\u0448\u043e \u0441\u043b\u044b\u0448\u0430\u0442\u044c, {name}!\n"
-                    f"Khorosho slyshat, {name}!\nMeaning: Good to hear, {name}!\n"
-                    "\u0422\u0435\u043f\u0435\u0440\u044c \u0441\u043a\u0430\u0436\u0438: "
-                    "\u0441\u043f\u0430\u0441\u0438\u0431\u043e.\n"
-                    "Teper skazhi: spasibo.\nMeaning: Now say thank you.")
-        return (f"\u041f\u0440\u0438\u0432\u0435\u0442, {name}!\n"
-                f"Privet, {name}!\nMeaning: Hello, {name}!\n"
-                "\u041a\u0430\u043a \u0442\u044b \u0441\u0435\u0433\u043e\u0434\u043d\u044f "
-                "\u0441\u0435\u0431\u044f \u0447\u0443\u0432\u0441\u0442\u0432\u0443\u0435\u0448\u044c?\n"
-                "Kak ty segodnya sebya chuvstvuyesh?\nMeaning: How do you feel today?")
+            return (f"Good to hear, {name}! | \u0425\u043e\u0440\u043e\u0448\u043e \u0441\u043b\u044b\u0448\u0430\u0442\u044c, {name}! | ha-ra-SHOH SLIH-shat, {name}!\n"
+                    "Now say thank you. | \u0422\u0435\u043f\u0435\u0440\u044c \u0441\u043a\u0430\u0436\u0438: \u0441\u043f\u0430\u0441\u0438\u0431\u043e. | tee-PYEHR ska-ZHEE: spa-SEE-ba.")
+        return (f"Hello, {name}! | \u041f\u0440\u0438\u0432\u0435\u0442, {name}! | pree-VYET, {name}!\n"
+                "How do you feel today? | \u041a\u0430\u043a \u0442\u044b \u0441\u0435\u0433\u043e\u0434\u043d\u044f \u0441\u0435\u0431\u044f \u0447\u0443\u0432\u0441\u0442\u0432\u0443\u0435\u0448\u044c? | kahk tih see-VOHD-nya see-BYA CHOOST-voo-yesh?")
     if "spanish" in low or "hola" in low or "gracias" in low:
         if "gracias" in low:
             return (f"\u00a1De nada, {name}!\nDEH NAH-dah, {name}!\nMeaning: You are welcome, {name}!\n"
@@ -491,6 +569,13 @@ class AnnieBrain:
     def respond(self, session_key, user_text):
         history = self.sessions.setdefault(session_key, [])
         history.append({"role": "user", "content": user_text})
+        translated = translation_answer(user_text)
+        if translated:
+            history.append({"role": "assistant", "content": translated})
+            return {"text": translated}
+        if is_purchase_intent(user_text):
+            history.append({"role": "assistant", "content": PURCHASE_ANSWER})
+            return {"text": PURCHASE_ANSWER}
         history[:] = history[-30:]
         messages = [{"role": "system", "content": SYSTEM_PROMPT}] + history
         try:
