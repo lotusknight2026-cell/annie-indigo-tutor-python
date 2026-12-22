@@ -1164,7 +1164,7 @@ COMMON_PHRASE_TRANSLATIONS = {
 # phrase answers only, never new STEEL WHEEL lessons. Order:
 # hello, goodbye, cute, thank you.
 EXTRA_COMMON_PHRASE_TRANSLATIONS = {'amharic': (('ሰላም', 'sah-LAHM'),
-             ('ደህና ሁን', 'deh-NAH hoon'),
+             ('ደህና ሁን', 'deh-NAH hun'),
              ('ቆንጆ', 'kohn-JOH'),
              ('አመሰግናለሁ', 'ah-meh-seh-gee-NAH-leh-hoo')),
  'greek': (('Γεια σου', 'yah SOO'),
@@ -6833,6 +6833,24 @@ def _normalize_country_phrase_request(raw):
     """Child phrasing to the plain phrase-in-language shape."""
     langs = _LANGS_PATTERN
     text = re.sub(r"\s+", " ", (raw or "").strip())
+    # Dec 22, 2026 field failure: stacked triggers such as
+    # "say how to say goodbye in Amharic" made Annie treat
+    # "how to say goodbye" as the phrase, miss the phrasebook,
+    # and loop the did-not-catch fallback. Strip every outer
+    # trigger until one clean how-to-say request remains.
+    _how = r"(?:how\s+(?:do|can)\s+(?:you|i|we)\s+say|how\s+to\s+say)"
+    for _ in range(6):
+        stripped = re.sub(
+            r"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?(?:please\s+)?"
+            r"(?:say|tell\s+me(?:\s+say)?|can\s+you\s+say|could\s+you\s+say|"
+            r"would\s+you\s+say)\s+(?=" + _how + r"\b)",
+            "", text, flags=re.I)
+        stripped = re.sub(
+            r"^" + _how + r"\s+(?=" + _how + r"\b)",
+            "", stripped, flags=re.I)
+        if stripped == text:
+            break
+        text = stripped
     people = (
         (rf"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?(?:how\s+do|what\s+do)\s+(?:people|they|you)\s+in\s+({langs})\s+say\s+(?:for\s+)?(.+?)(?:\s+please)?[.!?]*$",
          r"how do you say \2 in \1"),
@@ -6994,6 +7012,21 @@ def parse_translation_request(text):
     return None
 
 
+
+TRANSLATION_PROMPT_ANSWER = (
+    "What words, and which language? Try: "
+    "How to say goodbye in Amharic.")
+
+def is_incomplete_translation_request(text):
+    """Trigger with no phrase/language: prompt, never fallback loop."""
+    raw = _normalize_country_phrase_request(text or "")
+    low = re.sub(r"\s+", " ", raw.lower()).strip(" .,!?")
+    low = re.sub(r"^annie(?:\s+indigo)?\s*[:,]?\s*", "", low)
+    low = re.sub(r"^please\s+", "", low)
+    return low in ("how to say", "how do you say", "how do i say",
+                   "how can i say", "how can you say", "say",
+                   "translate")
+
 def parse_bare_translation_request(text):
     """Phrase from say/translate X with no target language, or None.
 
@@ -7007,14 +7040,18 @@ def parse_bare_translation_request(text):
     raw = (text or "").strip()
     if raw.lower().startswith("[session context:") and "] " in raw:
         raw = raw.rsplit("] ", 1)[-1].strip()
+    raw = _normalize_country_phrase_request(raw)
     patterns = (
-        r"^(?:please\s+)?(?:can|could|would)\s+you\s+(?:please\s+)?say\s+(.+?)(?:\s+with\s+pronunciation)?[.!?]*$",
-        r"^(?:please\s+)?(?:how\s+(?:do|can)\s+(?:you|i)\s+say|how\s+to\s+say|tell\s+me\s+how\s+to\s+say|say|translate)\s+(.+?)(?:\s+with\s+pronunciation)?[.!?]*$",
+        r"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?(?:please\s+)?(?:can|could|would)\s+you\s+(?:please\s+)?say\s+(.+?)(?:\s+with\s+pronunciation)?[.!?]*$",
+        r"^(?:annie(?:\s+indigo)?\s*[:,]?\s*)?(?:please\s+)?(?:how\s+(?:do|can)\s+(?:you|i|we)\s+say|how\s+to\s+say|tell\s+me\s+how\s+to\s+say|say|translate)\s+(.+?)(?:\s+with\s+pronunciation)?[.!?]*$",
     )
     for pattern in patterns:
         match = re.match(pattern, raw, flags=re.I)
         if match:
             phrase = _clean_sentence(match.group(1))
+            if phrase.lower() in ("how to say", "how do you say",
+                                  "how do i say", "how can i say"):
+                return None
             if phrase and phrase.lower() not in STEEL_LANGUAGES:
                 return phrase
     return None
@@ -7322,6 +7359,17 @@ def known_translation_for_phrase(phrase, language):
             display, language,
             "\u0627\u0633\u0645\u064a " + native_name,
             "is-mee " + spoken_name)
+    # Native speaker check Dec 22, 2026: Amharic goodbye is
+    # dehna hun, literally be well or take care. It is not
+    # melkam qen, which means have a good day. Say both clearly
+    # so the two parting phrases never get mixed up.
+    if phrase.lower() == "goodbye" and language == "amharic":
+        return ("GOODBYE | \u12f0\u1205\u1293 \u1201\u1295 | "
+                "deh-NAH hun | Meaning: Goodbye, literally be well "
+                "or take care. To a woman say \u12f0\u1205\u1293 "
+                "\u1201\u129a, deh-NAH hoo-NYEE. "
+                "\u1218\u120d\u12ab\u121d \u1240\u1295, "
+                "mel-KAHM ken, means have a good day.")
     known = TRANSLATION_PHRASES.get((phrase.lower(), language))
     if known:
         return _known_translation_parts(phrase, language, known)

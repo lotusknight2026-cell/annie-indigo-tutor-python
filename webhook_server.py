@@ -48,7 +48,8 @@ from annie_brain import (CALIFORNIA_GUARD_ANSWER, CAPABILITIES_ANSWER, FALLBACK_
                          is_capability_question, is_greeting,
                          is_active_sentence_translation_candidate,
                          is_purchase_intent, known_translation_answer,
-                         parse_bare_translation_request,
+                         parse_bare_translation_request, is_incomplete_translation_request,
+                         TRANSLATION_PROMPT_ANSWER,
                          parse_translation_request, parse_translation_target_answer,
                          EXTRA_COMMON_PHRASE_TRANSLATIONS,
                          known_translation_for_phrase,
@@ -3416,6 +3417,10 @@ class AnnieService:
             sess["city_pending"] = None
             sess["stage"] = "awaiting_path"
             return 200, payload(CAPABILITIES_ANSWER,
+                                buttons=["STEM", "Language"])
+
+        if is_incomplete_translation_request(message):
+            return 200, payload(TRANSLATION_PROMPT_ANSWER,
                                 buttons=["STEM", "Language"])
 
         heart_reply = heart_answer(message)
